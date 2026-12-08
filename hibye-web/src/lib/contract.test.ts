@@ -6,6 +6,7 @@ import {
     buildPrintValues,
     contractStatus,
     copyForNew,
+    printFileName,
     groupTemplates,
     fillTemplate,
     itemAmount,
@@ -234,5 +235,12 @@ describe('groupTemplates', () => {
         expect(groups[0].items.map(i => i.id)).toEqual([2, 6]);
         expect(groups[2].items.map(i => i.id)).toEqual([1, 5]);
         expect(groupTemplates([])).toEqual([]);
+    });
+});
+
+describe('printFileName', () => {
+    it('작성일-종류-업체명, 작성일 없으면 등록 날짜, 공백·못 쓰는 글자 제거', () => {
+        expect(printFileName('estimate', { docDate: '2026-12-08', createdAt: '2026-11-01 09:00:00', companyName: '주식회사 체험단' })).toBe('20261208-견적서-주식회사체험단');
+        expect(printFileName('contract', { docDate: null, createdAt: '2026-11-01 09:00:00', companyName: 'A/B: "C"' })).toBe('20261101-계약서-ABC');
     });
 });

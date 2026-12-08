@@ -335,6 +335,14 @@ export function pickTemplate(templates: DocTemplateSummary[], kind: DocKind, cat
     );
 }
 
+// PDF 저장 기본 파일 이름: 작성일-종류-업체명 (예: 20261208-견적서-주식회사체험단)
+// 작성일 = 문서 작성일 → 없으면 등록 날짜, 업체명은 공백·파일 이름에 못 쓰는 글자를 뺌
+export function printFileName(kind: DocKind, c: Pick<ContractDetail, 'docDate' | 'createdAt' | 'companyName'>): string {
+    const date = (c.docDate || c.createdAt || '').slice(0, 10).replace(/-/g, '');
+    const company = c.companyName.replace(/[\s\\/:*?"<>|]+/g, '');
+    return [date, kind === 'estimate' ? '견적서' : '계약서', company].filter(Boolean).join('-');
+}
+
 // 인쇄 iframe의 sandbox — 스크립트 실행 불가(allow-scripts 없음)
 export const PRINT_SANDBOX = 'allow-same-origin allow-modals';
 

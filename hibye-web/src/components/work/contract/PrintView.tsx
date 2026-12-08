@@ -14,6 +14,7 @@ import {
     fillTemplate,
     groupTemplates,
     pickTemplate,
+    printFileName,
     PRINT_SANDBOX,
     renderItemTable,
     type ContractDetail,
@@ -56,8 +57,17 @@ export function PrintFrame({ html, title }: { html: string; title: string }) {
 }
 
 // 인쇄 — 같은 출처 iframe에서 브라우저 인쇄 창
-export function printFrame(root: HTMLElement | null) {
-    root?.querySelector('iframe')?.contentWindow?.print();
+// fileName: PDF로 저장할 때 기본 파일 이름 — 브라우저가 바깥 화면 제목을 쓰므로 인쇄하는 동안만 제목을 바꿨다가 되돌림
+export function printFrame(root: HTMLElement | null, fileName?: string) {
+    const win = root?.querySelector('iframe')?.contentWindow;
+    if (!win) return;
+    const before = document.title;
+    if (fileName) document.title = fileName;
+    try {
+        win.print(); // 인쇄 창이 닫힐 때까지 기다림
+    } finally {
+        document.title = before;
+    }
 }
 
 // 견적서·계약서 인쇄 화면
@@ -167,7 +177,7 @@ export function PrintView({ id, kind, templateId }: { id: string; kind: DocKind;
                                     ))}
                                 </select>
                             )}
-                            <Button disabled={!html} onClick={() => printFrame(frameBox.current)}>
+                            <Button disabled={!html} onClick={() => printFrame(frameBox.current, printFileName(kind, contract))}>
                                 인쇄
                             </Button>
                         </div>
