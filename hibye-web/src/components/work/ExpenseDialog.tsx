@@ -159,7 +159,7 @@ export function ExpenseDialog({
     const editable = detail?.isMine && detail.status === 'pending';
 
     return (
-        <Modal open title={title} size="lg" onClose={onClose} canClose={canClose}>
+        <Modal open side title={title} onClose={onClose} canClose={canClose}>
             {message && (
                 <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
                     {message}
@@ -213,7 +213,7 @@ export function ExpenseDialog({
                         />
                         {errors.body && <span className="text-xs font-normal text-rejected-fg">{errors.body}</span>}
                     </label>
-                    <div className="flex justify-end gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-2">
                         <Button variant="secondary" disabled={busy} onClick={() => canClose() && (isNew ? onClose() : setEditing(false))}>
                             취소
                         </Button>
@@ -235,10 +235,10 @@ export function ExpenseDialog({
                         </span>
                     </div>
                     <div>
-                        <p className="text-base font-bold">{detail.title}</p>
-                        <p className="mt-1 text-lg font-bold tabular-nums">{formatWon(detail.amount)}</p>
+                        <p className="text-lg font-bold">{detail.title}</p>
+                        <p className="mt-2 text-[26px] font-bold tabular-nums">{formatWon(detail.amount)}</p>
                     </div>
-                    <pre className="whitespace-pre-wrap break-words rounded-lg bg-surface px-3 py-2.5 font-sans">{detail.body || '(내용 없음)'}</pre>
+                    <pre className="whitespace-pre-wrap break-words rounded-xl bg-surface px-4 py-3.5 font-sans leading-relaxed">{detail.body || '(내용 없음)'}</pre>
                     {detail.history && (
                         <div>
                             <p className="mb-1 text-xs font-semibold text-muted">이력</p>
@@ -260,6 +260,8 @@ export function ExpenseDialog({
                                     <Button
                                         key={s}
                                         variant={s === detail.status ? 'primary' : 'secondary'}
+                                        // 지금 상태는 눌리지 않지만 흐리지 않게(시안: 진한 파랑)
+                                        className={s === detail.status ? 'disabled:cursor-default disabled:opacity-100' : ''}
                                         aria-pressed={s === detail.status}
                                         disabled={busy || s === detail.status}
                                         onClick={() => changeStatus(s)}
@@ -270,24 +272,28 @@ export function ExpenseDialog({
                             </div>
                         </div>
                     )}
-                    <div className="flex justify-end gap-2">
-                        {onCopy && (
+                    {/* 내가 쓴 대기 경비만 고치기·지우기 */}
+                    {editable && (
+                        <div className="flex gap-2">
+                            <Button variant="secondary" className="px-4 py-2" disabled={busy} onClick={startEdit}>
+                                수정
+                            </Button>
+                            <Button variant="ghost" className="px-4 py-2 text-rejected-fg" disabled={busy} onClick={remove}>
+                                삭제
+                            </Button>
+                        </div>
+                    )}
+                    {/* 시안: [복사] [닫기(검정)] */}
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                        {onCopy ? (
                             // 같은 내용으로 새 기안 — 날짜는 오늘, 상태는 새 기안(대기)
                             <Button variant="secondary" disabled={busy} onClick={() => onCopy({ ...toForm(detail), spentOn: kstDate(Date.now()) })}>
                                 복사
                             </Button>
+                        ) : (
+                            <span />
                         )}
-                        {editable && (
-                            <>
-                                <Button variant="ghost" className="text-rejected-fg" disabled={busy} onClick={remove}>
-                                    삭제
-                                </Button>
-                                <Button variant="secondary" disabled={busy} onClick={startEdit}>
-                                    수정
-                                </Button>
-                            </>
-                        )}
-                        <Button variant="secondary" onClick={() => canClose() && onClose()}>
+                        <Button className="bg-ink! hover:bg-ink/85!" onClick={() => canClose() && onClose()}>
                             닫기
                         </Button>
                     </div>
