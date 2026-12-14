@@ -21,6 +21,25 @@ exports.list = async (req, res) => {
     });
 };
 
+// 홈 숫자 카드용 내 근태 요약(토큰 주인만) — 올해 연차 사용(지난날)·예정(오늘부터), 이번 달 재택 횟수
+// 연차 = day 1 + half 0.5 (반차는 연차에서 차감 — applyModel과 같은 규칙). 날짜 기준은 목록 API와 같은 CURDATE()
+exports.summary = async (req, res) => {
+    try {
+        const [[row]] = await pool.query(
+            `SELECT
+                COALESCE(SUM(CASE WHEN date < CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 END), 0) AS used_stip,
+                COALESCE(SUM(CASE WHEN date >= CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 END), 0) AS planned_stip,
+                COALESCE(SUM(type = 'home' AND DATE_FORMAT(date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')), 0) AS home_month
+             FROM lk_vacation WHERE user_id = ? AND YEAR(date) = YEAR(CURDATE())`,
+            [req.userId],
+        );
+        res.set('Cache-Control', 'no-store').json({ usedStip: Number(row.used_stip), plannedStip: Number(row.planned_stip), homeThisMonth: Number(row.home_month), homeLimit: 2 });
+    } catch (err) {
+        console.error('vacation summary error:', err.message);
+        res.status(500).json({ error: 'Database query error' });
+    }
+};
+
 // 같은 회사 팀원 근태(본인 제외) — 근태 신청 달력에 '이날 쉬는 사람' 표시용
 // 직원은 이미 일정 화면(/calendar)에서 모두의 근태를 보므로 새로 공개되는 정보 없음. 이름·종류·날짜만
 const TEAM_MAX_DAYS = 62; // 월 달력 1~2달

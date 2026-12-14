@@ -4,6 +4,7 @@ const vacationController = require('../controllers/vacationController');
 
 router.post('/list', vacationController.list);
 router.get('/team', vacationController.team);
+router.get('/summary', vacationController.summary);
 router.post('/vcaWeeklyStatus', vacationController.vcaWeeklyStatus);
 router.post('/cancel', vacationController.cancel);
 

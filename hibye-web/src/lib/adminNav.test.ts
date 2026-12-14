@@ -24,15 +24,14 @@ describe('navFor — 권한별 사이드바 메뉴', () => {
     it('관리자: 내 업무·웹사이트·직원·설정, 업무 설정 탭에 암호화 키', () => {
         const groups = navFor(ALL);
         expect(groups.map(g => g.title)).toEqual(['내 업무', '웹사이트', '직원', '설정']);
-        expect(groups[2].items.map(i => i.href)).toEqual(['/admin', '/admin/pending', '/admin/members', '/admin/leaves', '/admin/balances', '/admin/org']);
+        expect(groups[2].items.map(i => i.href)).toEqual(['/admin/pending', '/admin/members', '/admin/leaves', '/admin/balances', '/admin/org']);
         expect(groups[3].items[1].tabs?.map(t => t.href)).toEqual(['/admin/work/categories', '/admin/work/items', '/admin/work/docs', '/admin/work/accounts', '/admin/security']);
     });
-    it('지금 주소의 메뉴: 탭 화면·하위 주소 포함, 홈·관리 현황은 정확히', () => {
+    it('지금 주소의 메뉴: 탭 화면·하위 주소 포함, 홈은 정확히', () => {
         const groups = navFor(ALL);
         expect(activeNavItem(groups, '/admin/homepage/customers')?.label).toBe('개인결제');
         expect(activeNavItem(groups, '/admin/security')?.label).toBe('업무 설정');
         expect(activeNavItem(groups, '/work/contracts/3/print')?.label).toBe('견적·계약서');
-        expect(activeNavItem(groups, '/admin')?.label).toBe('관리 현황');
         expect(activeNavItem(groups, '/admin/members')?.label).toBe('직원');
         expect(activeNavItem(groups, '/mypage')).toBeUndefined();
     });

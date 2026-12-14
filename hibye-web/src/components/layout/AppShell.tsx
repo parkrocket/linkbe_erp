@@ -1,10 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
-import { navFor, type NavPerms } from '@/lib/adminNav';
+import { navFor, permsOf } from '@/lib/adminNav';
 import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
-import { canManageHomepage } from '@/lib/homepage';
 import { canApproveExpense } from '@/lib/work';
-import { canClientSecret, canWorkDoc } from '@/lib/workDoc';
-import type { User } from '@/lib/types';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
 
 // 로그인 후 모든 화면의 공통 틀 — 왼쪽 사이드바(권한별 메뉴)·위쪽 막대·모바일 하단 탭
@@ -26,16 +23,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </ShellProvider>
     );
 }
-
-const permsOf = (u: User): NavPerms => {
-    const role = { user_role: u.user_role ?? 'member' };
-    return {
-        admin: u.user_role === 'admin',
-        homepage: canManageHomepage({ ...role, homepage_access: u.homepage_access }),
-        workDoc: canWorkDoc({ ...role, work_doc_access: u.work_doc_access }),
-        clientSecret: canClientSecret({ ...role, client_secret_access: u.client_secret_access }),
-    };
-};
 
 async function SidebarWithUser() {
     // API 장애면 메뉴 없이(본문은 각 화면·error.tsx가 안내)

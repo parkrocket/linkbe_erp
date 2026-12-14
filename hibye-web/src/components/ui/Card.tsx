@@ -7,13 +7,13 @@ type Props = {
     children: ReactNode;
 };
 
-// 대시보드 등에서 쓰는 기본 카드 — 제목 + 우측 액션(더보기 등)
+// 기본 카드(디자인 가이드: 흰 바탕·테두리 없음·모서리 16·안쪽 24) — 제목 + 우측 액션(더보기 등)
 export function Card({ title, action, className = '', children }: Props) {
     return (
-        <section className={`rounded-(--radius-card) border border-line bg-white p-5 ${className}`}>
+        <section className={`rounded-(--radius-card) bg-white p-5 lg:p-6 ${className}`}>
             {(title || action) && (
-                <div className="mb-3 flex items-center justify-between gap-2">
-                    {title && <h2 className="text-base font-bold text-ink">{title}</h2>}
+                <div className="mb-4 flex items-center justify-between gap-2">
+                    {title && <h2 className="text-[17px] font-bold text-ink">{title}</h2>}
                     {action}
                 </div>
             )}

@@ -1,3 +1,6 @@
+import { canManageHomepage } from './homepage';
+import type { User } from './types';
+import { canClientSecret, canWorkDoc } from './workDoc';
 // 관리 화면 메뉴 — 묶음·주소·이름·권한을 한 곳에서 (사이드 메뉴·모바일 선택 상자·예전 주소 이동이 함께 씀)
 
 export const HOMEPAGE_MENUS = [
@@ -37,6 +40,17 @@ export type NavItem = { href: string; label: string; badge?: NavBadge; tabs?: Na
 export type NavGroup = { title: string; items: NavItem[] };
 export type NavPerms = { admin: boolean; homepage: boolean; workDoc: boolean; clientSecret: boolean };
 
+// 로그인 사용자 → 메뉴 권한(관리자는 모든 권한을 가진 것으로 봄 — 서버 requireAuth와 같은 기준)
+export function permsOf(u: Pick<User, 'user_role' | 'homepage_access' | 'work_doc_access' | 'client_secret_access'>): NavPerms {
+    const role = { user_role: u.user_role ?? 'member' };
+    return {
+        admin: u.user_role === 'admin',
+        homepage: canManageHomepage({ ...role, homepage_access: u.homepage_access }),
+        workDoc: canWorkDoc({ ...role, work_doc_access: u.work_doc_access }),
+        clientSecret: canClientSecret({ ...role, client_secret_access: u.client_secret_access }),
+    };
+}
+
 const hp = (key: HomepageMenu): NavTab => ({ href: `/admin/homepage/${key}`, label: HOMEPAGE_MENUS.find(m => m.key === key)!.label });
 
 export function navFor(p: NavPerms): NavGroup[] {
@@ -74,7 +88,6 @@ export function navFor(p: NavPerms): NavGroup[] {
             {
                 title: '직원',
                 items: [
-                    { href: '/admin', label: '관리 현황' },
                     { href: '/admin/pending', label: '가입 승인', badge: 'pending' },
                     { href: '/admin/members', label: '직원' },
                     { href: '/admin/leaves', label: '근태 현황' },
@@ -97,8 +110,8 @@ export function navFor(p: NavPerms): NavGroup[] {
     return groups;
 }
 
-// 메뉴가 지금 주소를 담당하는지 — 홈('/')·관리 현황('/admin')은 정확히 그 주소, 나머지는 하위 주소·탭 화면까지
-const covers = (path: string, href: string) => (href === '/' || href === '/admin' ? path === href : path === href || path.startsWith(`${href}/`));
+// 메뉴가 지금 주소를 담당하는지 — 홈('/')은 정확히 그 주소, 나머지는 하위 주소·탭 화면까지
+const covers = (path: string, href: string) => (href === '/' ? path === href : path === href || path.startsWith(`${href}/`));
 export const isNavActive = (path: string, item: NavItem) => (item.tabs ?? [item]).some(t => covers(path, t.href));
 
 // 지금 주소의 메뉴(탭이 있으면 화면 위 탭을 그림)
