@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { calendarWeeks, shiftMonth } from '@/lib/calendar';
+import { LEAVE_TYPES } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
 import { gridQuery, kstTime, periodText, placeByDate, scheduleErrorMessage, type CalendarItem } from '@/lib/schedule';
 import type { LeaveType } from '@/lib/types';
@@ -73,58 +74,71 @@ export function SchedulePage() {
     };
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8 md:py-10">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-extrabold tracking-tight">일정</h1>
+        // 피그마 '관리자PC_03_일정' — 제목·설명 / 달 이동·색 안내 / 흰 카드 안 월 달력(얇은 칸 선, 오늘은 파란 알약)
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:px-10 lg:py-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">일정</h1>
+                    <p className="mt-1.5 text-sm text-muted">회사 캘린더 일정·근태·공휴일을 한눈에 봐요. 일정은 만든 사람과 관리자만 고칠 수 있어요.</p>
+                </div>
                 <Button onClick={() => setEditing({ mode: 'add', date: ym === today.slice(0, 7) ? today : `${ym}-01` })}>
                     <Plus aria-hidden className="size-4" />
                     일정 추가
                 </Button>
             </div>
-            <p className="mt-1 text-sm text-muted">
-                회사 캘린더 일정·근태·공휴일을 한눈에 봐요. 일정은 만든 사람과 관리자만 고칠 수 있어요.
-            </p>
 
             {notice && (
                 <p
                     role={notice.tone === 'error' ? 'alert' : 'status'}
-                    className={`mt-4 rounded-lg px-3 py-2.5 text-sm ${notice.tone === 'error' ? 'bg-rejected-bg text-rejected-fg' : 'bg-approved-bg text-approved-fg'}`}
+                    className={`rounded-lg px-3 py-2.5 text-sm ${notice.tone === 'error' ? 'bg-rejected-bg text-rejected-fg' : 'bg-approved-bg text-approved-fg'}`}
                 >
                     {notice.text}
                 </p>
             )}
 
-            <Card className="mt-4">
-                <div className="mb-3 flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1">
                     <IconButton label="이전 달" onClick={() => setYm(shiftMonth(ym, -1))}>
-                        <ChevronLeft className="size-4" />
+                        <ChevronLeft className="size-5" />
                     </IconButton>
-                    <span className="min-w-28 text-center text-base font-bold">
+                    <span className="min-w-32 text-center text-xl font-bold tabular-nums">
                         {ym.slice(0, 4)}년 {Number(ym.slice(5))}월
                     </span>
                     <IconButton label="다음 달" onClick={() => setYm(shiftMonth(ym, 1))}>
-                        <ChevronRight className="size-4" />
+                        <ChevronRight className="size-5" />
                     </IconButton>
                     {ym !== today.slice(0, 7) && (
-                        <Button variant="ghost" className="ml-1 px-2 py-1 text-xs" onClick={() => setYm(today.slice(0, 7))}>
+                        <Button variant="secondary" className="ml-2 px-3 py-1.5 text-xs" onClick={() => setYm(today.slice(0, 7))}>
                             오늘
                         </Button>
                     )}
                 </div>
+                {/* 색 안내 — 칸 안 표시와 같은 색 */}
+                <ul className="flex flex-wrap gap-1.5 text-xs font-semibold" aria-label="색 안내">
+                    <li className="rounded-md bg-rejected-bg px-2 py-0.5 text-rejected-fg">공휴일</li>
+                    {LEAVE_TYPES.map(t => (
+                        <li key={t.type} className={`rounded-md px-2 py-0.5 ${TONE_CLASS[LEAVE_TONE[t.type]]}`}>
+                            {t.label}
+                        </li>
+                    ))}
+                    <li className="rounded-md bg-primary-soft px-2 py-0.5 text-primary">일정</li>
+                </ul>
+            </div>
 
+            <Card className="p-3! lg:p-4!">
                 {state.status === 'loading' && <Skeleton className="h-[30rem] w-full" />}
                 {state.status === 'error' && <ErrorState onRetry={reload} />}
                 {state.status === 'ok' && (
-                    <div className="overflow-hidden rounded-lg border border-line">
-                        <div className="grid grid-cols-7 border-b border-line bg-surface text-center text-xs font-semibold text-muted">
+                    <div className="overflow-hidden">
+                        <div className="grid grid-cols-7 text-xs font-medium text-muted">
                             {WEEKDAYS.map((w, i) => (
-                                <div key={w} className={`py-2 ${i === 0 ? 'text-rejected-fg' : ''}`}>
+                                <div key={w} className={`px-2 py-2.5 ${i === 0 ? 'text-rejected-fg' : ''}`}>
                                     {w}
                                 </div>
                             ))}
                         </div>
                         {calendarWeeks(ym).map(week => (
-                            <div key={week[0]} className="grid grid-cols-7 border-b border-line last:border-b-0">
+                            <div key={week[0]} className="grid grid-cols-7 border-t border-line">
                                 {week.map((date, i) => {
                                     const items = byDate.get(date) ?? [];
                                     const inMonth = date.startsWith(ym);
@@ -132,21 +146,21 @@ export function SchedulePage() {
                                     return (
                                         <div
                                             key={date}
-                                            className={`flex min-h-24 min-w-0 flex-col gap-0.5 border-r border-line p-1 last:border-r-0 sm:min-h-28 ${inMonth ? 'bg-white' : 'bg-surface/60'}`}
+                                            className={`flex min-h-24 min-w-0 flex-col gap-1 border-l border-line p-1.5 first:border-l-0 sm:min-h-28 lg:min-h-[7.25rem] lg:p-2 ${inMonth ? 'bg-white' : 'bg-surface/50'}`}
                                         >
                                             {/* 날짜를 누르면 그날 목록(추가 가능) */}
                                             <button
                                                 type="button"
                                                 onClick={() => setDay(date)}
                                                 aria-label={`${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 일정 ${items.length}건`}
-                                                className={`self-start rounded px-1 text-xs hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary ${
+                                                className={`self-start rounded-full px-1.5 py-0.5 text-[13px] font-semibold tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary ${
                                                     date === today
-                                                        ? 'bg-primary font-bold text-white hover:bg-primary-hover'
+                                                        ? 'bg-primary text-white hover:bg-primary-hover'
                                                         : i === 0 || holiday
                                                           ? 'text-rejected-fg'
                                                           : inMonth
                                                             ? 'text-ink'
-                                                            : 'text-muted/60'
+                                                            : 'text-faint'
                                                 }`}
                                             >
                                                 {Number(date.slice(8))}
@@ -157,7 +171,7 @@ export function SchedulePage() {
                                                     type="button"
                                                     onClick={() => openDetail(it)}
                                                     title={it.title}
-                                                    className={`truncate rounded px-1 py-0.5 text-left text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-primary ${chipClass(it)}`}
+                                                    className={`truncate rounded-md px-1.5 py-0.5 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${chipClass(it)}`}
                                                 >
                                                     {!it.allDay && <span className="mr-0.5 font-normal">{kstTime(it.start)}</span>}
                                                     {it.title}
@@ -294,7 +308,7 @@ export function SchedulePage() {
             )}
             {/* 근태 신청 바로가기 — 근태는 일정 추가가 아니라 근태 화면에서 */}
             <p className="mt-4 text-center text-xs text-muted">
-                연차·반차·휴가·재택은{' '}
+                연차·반차·반반차·휴가·재택은{' '}
                 {/* 문장 속 링크 — 버튼 모양(안쪽 여백)을 쓰면 앞뒤가 벌어져 보임 */}
                 <Link href="/vaca" className="font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
                     근태 화면

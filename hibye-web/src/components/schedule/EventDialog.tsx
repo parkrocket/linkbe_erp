@@ -73,12 +73,12 @@ export function EventDialog({ editing, onClose, onSaved }: { editing: Editing; o
                     onChange={e => set('title', e.target.value)}
                     error={errors.title}
                 />
-                <label className="flex items-center gap-2 text-sm font-medium text-ink">
-                    <input
-                        type="checkbox"
-                        checked={form.allDay}
-                        onChange={e => set('allDay', e.target.checked)}
-                        className="size-4 accent-primary"
+                {/* 시안: '하루 종일' 스위치(체크박스를 스위치 모양으로 — 키보드·화면 낭독기는 그대로) */}
+                <label className="flex cursor-pointer items-center justify-end gap-2 text-[13px] text-muted">
+                    <input type="checkbox" role="switch" checked={form.allDay} onChange={e => set('allDay', e.target.checked)} className="peer sr-only" />
+                    <span
+                        aria-hidden
+                        className="relative h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4"
                     />
                     하루 종일
                 </label>
@@ -125,7 +125,7 @@ export function EventDialog({ editing, onClose, onSaved }: { editing: Editing; o
                         maxLength={500}
                         value={form.description}
                         onChange={e => set('description', e.target.value)}
-                        className="w-full resize-y rounded-lg border border-line bg-white px-3 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft"
+                        className="w-full resize-y rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft"
                     />
                     {errors.description && <span className="text-xs font-normal text-rejected-fg">{errors.description}</span>}
                 </label>
@@ -134,12 +134,13 @@ export function EventDialog({ editing, onClose, onSaved }: { editing: Editing; o
                         {error}
                     </p>
                 )}
-                <div className="flex justify-end gap-2">
+                <p className="text-xs text-faint">근태(연차·반차·재택 등)는 여기서 만들지 않고 근태 신청으로 올려요.</p>
+                <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" disabled={saving} onClick={onClose}>
                         취소
                     </Button>
                     <Button disabled={saving} onClick={save}>
-                        {saving ? '저장 중…' : '저장'}
+                        {saving ? '저장 중…' : editing.mode === 'add' ? '추가하기' : '저장'}
                     </Button>
                 </div>
             </div>
