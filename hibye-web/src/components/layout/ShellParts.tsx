@@ -188,11 +188,13 @@ export function SectionTabs({ groups }: { groups: NavGroup[] }) {
     const pathname = usePathname();
     const item = activeNavItem(groups, pathname);
     if (!item?.tabs || item.tabs.length < 2) return null;
+    // 가장 길게 맞는 탭 하나만 선택(/admin/recruit 와 /admin/recruit/applicants 가 같이 켜지지 않게)
+    const current = item.tabs.filter(t => pathname === t.href || pathname.startsWith(`${t.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
     return (
         <nav aria-label={`${item.label} 메뉴`} className="px-4 pt-6 lg:px-10">
             <ul className="flex gap-1 overflow-x-auto border-b border-line">
                 {item.tabs.map(t => {
-                    const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
+                    const active = t.href === current;
                     return (
                         <li key={t.href}>
                             <Link

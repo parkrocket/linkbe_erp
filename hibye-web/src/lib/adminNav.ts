@@ -33,7 +33,7 @@ export const HOMEPAGE_HOME = '/admin/homepage/inquiries';
 export const isHomepageMenu = (v: string): v is HomepageMenu => HOMEPAGE_MENUS.some(m => m.key === v);
 
 // ── 사이드바 메뉴(피그마 '관리자 권한별 메뉴' — 모든 구성원이 같은 화면, 권한에 따라 보이는 메뉴만 다름) ──
-export type NavBadge = 'pending' | 'inquiries' | 'orders' | 'expense';
+export type NavBadge = 'pending' | 'inquiries' | 'orders' | 'expense' | 'recruit';
 export type NavTab = { href: string; label: string };
 // tabs: 한 메뉴 안의 여러 화면(화면 위 탭으로 이동) — 메뉴는 그 화면들 어디서든 선택 표시
 export type NavItem = { href: string; label: string; badge?: NavBadge; tabs?: NavTab[] };
@@ -79,6 +79,8 @@ export function navFor(p: NavPerms): NavGroup[] {
             items: [
                 { href: hp('inquiries').href, label: '문의', badge: 'inquiries' },
                 { href: hp('orders').href, label: '개인결제', badge: 'orders', tabs: [hp('orders'), hp('products'), hp('customers')] },
+                // 채용 — 공고 목록·등록(/admin/recruit, /new, /<id>)과 지원자 관리
+                { href: '/admin/recruit', label: '채용', badge: 'recruit', tabs: [{ href: '/admin/recruit', label: '채용공고' }, { href: '/admin/recruit/applicants', label: '지원자 관리' }] },
                 { href: hp('notice').href, label: '게시판', tabs: [hp('notice'), hp('portfolio'), hp('faq')] },
                 { href: hp('popup').href, label: '팝업·안내 페이지', tabs: [hp('popup'), hp('pages')] },
             ],

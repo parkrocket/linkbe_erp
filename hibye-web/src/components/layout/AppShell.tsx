@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import { navFor, permsOf } from '@/lib/adminNav';
-import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
+import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
 import { canApproveExpense } from '@/lib/work';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
 
@@ -33,13 +33,14 @@ async function SidebarWithUser() {
     if (!user) return <SidebarFallback />;
     const p = permsOf(user);
     const approver = canApproveExpense({ user_role: user.user_role ?? 'member', expense_approver: user.expense_approver });
-    const [pending, inquiries, orders, expense] = await Promise.all([
+    const [pending, inquiries, orders, expense, recruit] = await Promise.all([
         p.admin ? getAdminPendingCount() : 0,
         p.homepage ? getNewInquiryCount() : 0,
         p.homepage ? getShopAwaitingCount() : 0,
         approver ? getWorkPendingCount() : 0,
+        p.homepage ? getRecruitReviewCount() : 0,
     ]);
-    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense }} userName={user.user_name} userSub={p.admin ? '관리자' : '직원'} />;
+    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit }} userName={user.user_name} userSub={p.admin ? '관리자' : '직원'} />;
 }
 
 async function TabsWithUser() {

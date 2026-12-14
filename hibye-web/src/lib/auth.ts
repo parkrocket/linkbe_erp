@@ -77,6 +77,18 @@ export const getShopAwaitingCount = cache(async (): Promise<number> => {
     }
 });
 
+// 채용 '서류 검토' 대기 지원자 수(사이드바 '채용' 배지) — 관리자·홈페이지 권한자만 부름
+export const getRecruitReviewCount = cache(async (): Promise<number> => {
+    const token = (await cookies()).get('x_auth')?.value;
+    if (!token) return 0;
+    try {
+        const res = await apiFetch<{ reviewCount: number }>('/api/admin/recruit/summary', { cookie: `x_auth=${token}` });
+        return Number(res.reviewCount) || 0;
+    } catch {
+        return 0;
+    }
+});
+
 // 토큰 만료 등으로 로그인에 보낼 주소 — proxy가 넘긴 지금 주소로 돌아오게(없으면 fallback). 열린 이동 검사는 로그인 화면 safeRedirect
 export async function loginPath(fallback: string): Promise<string> {
     const current = (await headers()).get(PATH_HEADER) ?? fallback;

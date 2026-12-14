@@ -19,7 +19,7 @@ describe('navFor — 권한별 사이드바 메뉴', () => {
         const groups = navFor({ ...NONE, homepage: true });
         expect(groups.map(g => g.title)).toEqual(['내 업무', '웹사이트']);
         const tabs = groups[1].items.flatMap(i => i.tabs ?? [i]).map(t => t.href);
-        expect([...tabs].sort()).toEqual(HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`).sort());
+        expect([...tabs].sort()).toEqual([...HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`), '/admin/recruit', '/admin/recruit/applicants'].sort());
     });
     it('관리자: 내 업무·웹사이트·직원·설정, 업무 설정 탭에 암호화 키', () => {
         const groups = navFor(ALL);
