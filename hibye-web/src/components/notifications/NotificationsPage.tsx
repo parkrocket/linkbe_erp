@@ -13,7 +13,7 @@ import { NotificationRow, useOpenNotification } from './NotificationRow';
 
 type Tab = NotificationCategory | '' | 'unread';
 type Page = { items: NotificationItem[]; hasMore: boolean };
-const CATS: NotificationCategory[] = ['inquiry', 'leave', 'pay', 'contract', 'system'];
+const CATS: NotificationCategory[] = ['inquiry', 'leave', 'pay', 'contract', 'recruit', 'system'];
 
 const pathOf = (t: Tab, before?: number) => {
     const p = new URLSearchParams();

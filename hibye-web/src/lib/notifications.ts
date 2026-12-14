@@ -1,15 +1,16 @@
 // 웹 알림 — 서버 /api/notifications 응답 모양과 시간 표기(KST)
-export type NotificationCategory = 'inquiry' | 'leave' | 'pay' | 'contract' | 'system';
+export type NotificationCategory = 'inquiry' | 'leave' | 'pay' | 'contract' | 'system' | 'recruit';
 export type NotificationItem = { id: number; category: NotificationCategory; title: string; body: string; href: string; createdAt: string; read: boolean };
 export type UnreadCount = { count: number; byCategory: Partial<Record<NotificationCategory, number>> };
 
-export const CATEGORY_LABEL: Record<NotificationCategory, string> = { inquiry: '문의', leave: '근태', pay: '결제', contract: '계약', system: '시스템' };
+export const CATEGORY_LABEL: Record<NotificationCategory, string> = { inquiry: '문의', leave: '근태', pay: '결제', contract: '계약', system: '시스템', recruit: '채용' };
 export const CATEGORY_TONE: Record<NotificationCategory, 'pending' | 'approved' | 'rejected' | 'info' | 'neutral'> = {
     inquiry: 'info',
     leave: 'pending',
     pay: 'approved',
     contract: 'rejected',
     system: 'neutral',
+    recruit: 'info',
 };
 
 const KST = 9 * 3600 * 1000;

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { CATEGORY_LABEL, timeLabel, type NotificationItem } from '@/lib/notifications';
 
-const CATEGORY_COLOR = { inquiry: 'text-primary', leave: 'text-pending-fg', pay: 'text-approved-fg', contract: 'text-rejected-fg', system: 'text-muted' } as const;
+const CATEGORY_COLOR = { inquiry: 'text-primary', leave: 'text-pending-fg', pay: 'text-approved-fg', contract: 'text-rejected-fg', system: 'text-muted', recruit: 'text-primary' } as const;
 
 // 읽음 처리 후 이동 — 읽음 실패해도 이동은 함(다음에 다시 읽음 처리)
 export function useOpenNotification(onRead?: (id: number) => void) {
