@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -32,10 +33,13 @@ export function MyPage() {
     const { state, reload, refresh } = useApiData<{ me: MyInfo }>('/api/users/me', undefined, 'GET');
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-10">
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink">마이페이지</h1>
-            <p className="mt-1 text-sm text-muted">내 정보를 확인하고 바꿀 수 있어요.</p>
-            <div className="mt-6 flex max-w-3xl flex-col gap-4">
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
+            <div>
+                <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">마이페이지</h1>
+                <p className="mt-1.5 text-sm text-muted">내 정보를 확인하고 바꿀 수 있어요.</p>
+            </div>
+            {/* 피그마 '관리자PC_09' — 왼쪽 내 정보 | 오른쪽 회사 정보·비밀번호 */}
+            <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
                 {state.status === 'loading' && (
                     <>
                         <Skeleton className="h-72" />
@@ -51,8 +55,10 @@ export function MyPage() {
                     <>
                         {/* 저장 후 서버 값으로 폼을 다시 채우도록 key에 값 포함 */}
                         <ProfileCard key={JSON.stringify(state.data.me)} me={state.data.me} onSaved={refresh} />
-                        <WorkInfoCard me={state.data.me} />
-                        <PasswordCard />
+                        <div className="flex flex-col gap-4 lg:gap-5">
+                            <WorkInfoCard me={state.data.me} />
+                            <PasswordCard />
+                        </div>
                     </>
                 )}
             </div>
@@ -91,33 +97,37 @@ function ProfileCard({ me, onSaved }: { me: MyInfo; onSaved: () => void }) {
     return (
         <Card title="내 정보">
             <form onSubmit={save} className="flex flex-col gap-4" noValidate>
-                <div>
-                    <p className="text-sm font-medium text-ink">이메일</p>
-                    <p className="mt-1 text-sm text-muted">{me.user_email ?? me.user_id} (로그인 아이디라 바꿀 수 없어요)</p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField label="이름" name="name" value={form.name} maxLength={50} autoComplete="name" error={errors.name} onChange={e => set({ name: e.target.value })} />
-                    <TextField label="연락처" name="phone" type="tel" value={form.phone} autoComplete="tel" placeholder="010-1234-5678" error={errors.phone} onChange={e => set({ phone: e.target.value })} />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <RadioGroup
-                        label="성별"
-                        name="gender"
-                        value={form.gender}
-                        options={Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }))}
-                        onChange={v => set({ gender: v as MyProfileForm['gender'] })}
-                    />
-                    <TextField label="생년월일" name="birth" type="date" value={form.birth} error={errors.birth} onChange={e => set({ birth: e.target.value })} />
-                </div>
-                <div className="flex items-center justify-end gap-3">
+                <p className="text-[13px] text-muted">
+                    이메일 <span className="ml-1 text-ink">{me.user_email ?? me.user_id}</span> (로그인 아이디라 바꿀 수 없어요)
+                </p>
+                <TextField label="이름" name="name" value={form.name} maxLength={50} autoComplete="name" error={errors.name} onChange={e => set({ name: e.target.value })} />
+                <TextField
+                    label="연락처"
+                    name="phone"
+                    type="tel"
+                    value={form.phone}
+                    autoComplete="tel"
+                    placeholder="010-1234-5678"
+                    error={errors.phone}
+                    onChange={e => set({ phone: e.target.value })}
+                />
+                <TextField label="생년월일" name="birth" type="date" value={form.birth} error={errors.birth} onChange={e => set({ birth: e.target.value })} />
+                <RadioGroup
+                    label="성별"
+                    name="gender"
+                    value={form.gender}
+                    options={Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }))}
+                    onChange={v => set({ gender: v as MyProfileForm['gender'] })}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button type="submit" disabled={saving}>
+                        {saving ? '저장 중…' : '저장'}
+                    </Button>
                     {message && (
                         <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-approved-fg' : 'text-rejected-fg'}`}>
                             {message.text}
                         </p>
                     )}
-                    <Button type="submit" disabled={saving}>
-                        {saving ? '저장 중…' : '저장'}
-                    </Button>
                 </div>
             </form>
         </Card>
@@ -139,15 +149,15 @@ function WorkInfoCard({ me }: { me: MyInfo }) {
             title="회사 정보"
             action={
                 <Link href="/vaca" className="text-sm font-medium text-primary hover:underline">
-                    근태 신청
+                    근태 신청 →
                 </Link>
             }
         >
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
                 {rows.map(([label, value]) => (
                     <div key={label}>
                         <dt className="text-xs text-muted">{label}</dt>
-                        <dd className="mt-0.5 text-sm font-medium text-ink">{value}</dd>
+                        <dd className="mt-1 text-base font-bold text-ink">{value}</dd>
                     </div>
                 ))}
             </dl>
@@ -160,6 +170,7 @@ const EMPTY_PASSWORD: PasswordForm = { current: '', next: '', confirm: '' };
 
 function PasswordCard() {
     const router = useRouter();
+    const [open, setOpen] = useState(false);
     const [form, setForm] = useState<PasswordForm>(EMPTY_PASSWORD);
     const [errors, setErrors] = useState<PasswordErrors>({});
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -176,6 +187,7 @@ function PasswordCard() {
         try {
             await apiFetch('/api/users/me/password', { method: 'POST', body: { current: form.current, next: form.next } });
             setForm(EMPTY_PASSWORD);
+            setOpen(false);
             setMessage({ ok: true, text: '비밀번호를 바꿨어요. 다른 기기에서는 로그아웃돼요.' });
         } catch (error) {
             if (error instanceof ApiError && error.status === 401) return router.replace('/login?redirect=/mypage');
@@ -185,34 +197,67 @@ function PasswordCard() {
         }
     }
 
+    // 시안 '비밀번호 · 보안' — 줄을 누르면 변경 칸이 열림(2단계 인증·Slack 알림·로그인 기록은 새 기능 단계에서)
     return (
-        <Card title="비밀번호 변경">
-            <form onSubmit={change} className="flex flex-col gap-4" noValidate>
-                <TextField label="현재 비밀번호" name="current" type="password" autoComplete="current-password" value={form.current} error={errors.current} onChange={e => set({ current: e.target.value })} />
-                <div className="grid gap-4 sm:grid-cols-2">
+        <Card title="비밀번호 · 보안">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(v => !v)}
+                className="flex w-full items-center justify-between rounded-lg py-2 text-left text-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            >
+                비밀번호 변경
+                <ChevronRight aria-hidden className={`size-4 text-muted transition-transform ${open ? 'rotate-90' : ''}`} />
+            </button>
+            {message?.ok && !open && (
+                <p role="status" className="mt-2 text-sm text-approved-fg">
+                    {message.text}
+                </p>
+            )}
+            {open && (
+                <form onSubmit={change} className="mt-3 flex flex-col gap-4" noValidate>
                     <TextField
-                        label="새 비밀번호"
-                        name="next"
+                        label="현재 비밀번호"
+                        name="current"
                         type="password"
-                        autoComplete="new-password"
-                        value={form.next}
-                        error={errors.next}
-                        hint="영문과 숫자 또는 특수문자를 섞어 8~15자"
-                        onChange={e => set({ next: e.target.value })}
+                        autoComplete="current-password"
+                        value={form.current}
+                        error={errors.current}
+                        onChange={e => set({ current: e.target.value })}
                     />
-                    <TextField label="새 비밀번호 확인" name="confirm" type="password" autoComplete="new-password" value={form.confirm} error={errors.confirm} onChange={e => set({ confirm: e.target.value })} />
-                </div>
-                <div className="flex items-center justify-end gap-3">
-                    {message && (
-                        <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-approved-fg' : 'text-rejected-fg'}`}>
-                            {message.text}
-                        </p>
-                    )}
-                    <Button type="submit" disabled={saving}>
-                        {saving ? '바꾸는 중…' : '비밀번호 변경'}
-                    </Button>
-                </div>
-            </form>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <TextField
+                            label="새 비밀번호"
+                            name="next"
+                            type="password"
+                            autoComplete="new-password"
+                            value={form.next}
+                            error={errors.next}
+                            hint="영문과 숫자 또는 특수문자를 섞어 8~15자"
+                            onChange={e => set({ next: e.target.value })}
+                        />
+                        <TextField
+                            label="새 비밀번호 확인"
+                            name="confirm"
+                            type="password"
+                            autoComplete="new-password"
+                            value={form.confirm}
+                            error={errors.confirm}
+                            onChange={e => set({ confirm: e.target.value })}
+                        />
+                    </div>
+                    <div className="flex items-center justify-end gap-3">
+                        {message && (
+                            <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-approved-fg' : 'text-rejected-fg'}`}>
+                                {message.text}
+                            </p>
+                        )}
+                        <Button type="submit" disabled={saving}>
+                            {saving ? '바꾸는 중…' : '비밀번호 변경'}
+                        </Button>
+                    </div>
+                </form>
+            )}
         </Card>
     );
 }

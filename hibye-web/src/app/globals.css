@@ -176,11 +176,7 @@ html:has(dialog[open]) {
     color: rgb(255 255 255 / 0.85);
 }
 
-/* 새 랜딩 — 공용 헤더·푸터 대신 랜딩 자체 내비·푸터 (data-landing이 있는 화면만, JS 없이) */
-body:has([data-landing]) > header,
-body:has([data-landing]) > footer {
-    display: none;
-}
+/* 새 랜딩 — 배경색 (data-landing이 있는 화면만, JS 없이) */
 body:has([data-landing]) {
     background: var(--color-lp-bg);
 }

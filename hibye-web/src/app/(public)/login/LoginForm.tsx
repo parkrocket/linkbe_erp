@@ -10,7 +10,7 @@ import { safeRedirect } from '@/lib/redirect';
 type LoginResponse = { loginSuccess: boolean; error?: string };
 
 const INPUT_CLASS =
-    'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+    'w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-ink placeholder:text-faint focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
 
 export function LoginForm() {
     const router = useRouter();
@@ -46,35 +46,37 @@ export function LoginForm() {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-2 text-[13px] font-semibold text-ink">
                 이메일
-                <input name="email" type="email" required autoComplete="email" className={INPUT_CLASS} />
+                <input name="email" type="email" required autoComplete="email" className={`${INPUT_CLASS} border-line`} />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <label className="flex flex-col gap-2 text-[13px] font-semibold text-ink">
                 비밀번호
                 <input
                     name="password"
                     type="password"
                     required
                     autoComplete="current-password"
-                    className={INPUT_CLASS}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    className={`${INPUT_CLASS} ${error ? 'border-error' : 'border-line'}`}
                 />
             </label>
-            {/* 기본은 꺼짐 — 공용 PC에서 30일 로그인이 남지 않게 */}
-            <label className="flex items-center gap-2 text-sm text-ink">
-                <input name="remember" type="checkbox" className="size-4 accent-primary" aria-describedby="remember-hint" />
-                로그인 상태 유지
-                <span id="remember-hint" className="text-xs text-muted">
-                    (30일, 공용 PC에서는 끄세요)
-                </span>
-            </label>
             {error && (
-                <p role="alert" className="text-sm text-rejected-fg">
+                <p id="login-error" role="alert" className="-mt-2 text-[13px] text-error">
                     {error}
                 </p>
             )}
-            <Button type="submit" disabled={submitting} className="mt-2 w-full">
+            {/* 기본은 꺼짐 — 공용 PC에서 30일 로그인이 남지 않게 */}
+            <label className="flex items-center gap-2 text-[13px] text-ink">
+                <input name="remember" type="checkbox" className="size-4 accent-primary" aria-describedby="remember-hint" />
+                로그인 유지 (이 기기)
+                <span id="remember-hint" className="text-xs text-faint">
+                    30일 · 공용 PC에서는 끄세요
+                </span>
+            </label>
+            <Button type="submit" disabled={submitting} className="mt-1 w-full py-3.5 text-[15px]">
                 {submitting ? '로그인 중…' : '로그인'}
             </Button>
         </form>
