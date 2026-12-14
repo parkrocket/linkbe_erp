@@ -9,7 +9,7 @@ import { copyForNew, formatMoneyInput, itemAmount, itemsTotal, parseMoney, recei
 import { fromFormItem, toFormItem, type FormItem, ItemsEditor } from './ItemsEditor';
 
 const MAX_AMOUNT = 2000000000;
-const INPUT = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+const INPUT = 'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-normal focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
 
 type FormManager = ContractManager & { key: number };
 type FormState = {
@@ -276,7 +276,7 @@ export function ContractForm({
 
     return (
         <form
-            className="flex flex-col gap-6"
+            className="flex flex-col gap-4"
             onSubmit={e => {
                 e.preventDefault();
                 void save();
@@ -304,174 +304,201 @@ export function ContractForm({
                 </div>
             )}
 
-            <Section title="기본 정보">
-                <Field label="문서번호" hint="비워 두면 저장할 때 자동으로 정해져요">
-                    <input maxLength={30} className={INPUT} {...text('docNo')} />
-                </Field>
-                <Field label="분류">
-                    <select className={INPUT} value={form.categoryId} onChange={e => set('categoryId', e.target.value)}>
-                        <option value="">분류 없음</option>
-                        {categories.map(c => (
-                            <option key={c.id} value={c.id}>
-                                {c.name}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <div
-                    className="relative"
-                    onBlur={e => !e.currentTarget.contains(e.relatedTarget) && closeSuggest()}
-                >
-                    <Field label="업체명 (필수)">
-                        <input
-                            required
-                            maxLength={100}
-                            autoComplete="off"
-                            className={INPUT}
-                            value={form.companyName}
-                            onChange={e => onCompanyInput(e.target.value)}
-                            onKeyDown={e => e.key === 'Escape' && closeSuggest()}
-                        />
-                    </Field>
-                    {suggest.length > 0 && (
-                        <ul onMouseDown={e => e.preventDefault()} className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-line bg-white text-sm shadow-lg" aria-label="업체 추천">
-                            {suggest.map((c, i) => (
-                                <li key={`${c.companyName}-${i}`}>
-                                    <button type="button" className="flex w-full gap-2 px-3 py-2 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary" onClick={() => pickCompany(c)}>
-                                        <span className="font-semibold">{c.companyName}</span>
-                                        <span className="text-muted">{c.ceoName}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-                <Field label="사업자번호">
-                    <input maxLength={30} className={INPUT} {...text('bizNo')} />
-                </Field>
-                <Field label="대표자">
-                    <input maxLength={50} className={INPUT} {...text('ceoName')} />
-                </Field>
-                <Field label="업체 이메일">
-                    <input type="email" maxLength={150} className={INPUT} {...text('companyEmail')} />
-                </Field>
-                <Field label="프로젝트명" wide>
-                    <input maxLength={200} className={INPUT} {...text('projectName')} />
-                </Field>
-                <Field label="작성일">
-                    <input type="date" className={INPUT} value={form.docDate} onChange={e => set('docDate', e.target.value)} />
-                </Field>
-                <Field label="계약일">
-                    <input type="date" className={INPUT} value={form.contractDate} onChange={e => set('contractDate', e.target.value)} />
-                </Field>
-                <Field label="납품일">
-                    <input type="date" className={INPUT} value={form.deliveryDate} onChange={e => set('deliveryDate', e.target.value)} />
-                </Field>
-                <Field label="작업기간">
-                    <input maxLength={100} className={INPUT} {...text('workPeriod')} />
-                </Field>
-            </Section>
+            {/* 피그마 '관리자PC_05-1_새_계약' — 왼쪽(기본 정보·담당자·품목) | 오른쪽(금액·상태·운영·기타·저장) */}
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-5">
+                <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+                    <Section title="기본 정보" cols={2}>
+                        <Field label="문서번호">
+                            <input maxLength={30} placeholder="비워 두면 저장할 때 자동으로 정해져요" className={INPUT} {...text('docNo')} />
+                        </Field>
+                        <Field label="분류">
+                            <select className={INPUT} value={form.categoryId} onChange={e => set('categoryId', e.target.value)}>
+                                <option value="">분류 없음</option>
+                                {categories.map(c => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        <div className="relative" onBlur={e => !e.currentTarget.contains(e.relatedTarget) && closeSuggest()}>
+                            <Field label="업체명 (필수)">
+                                <input
+                                    required
+                                    maxLength={100}
+                                    autoComplete="off"
+                                    className={INPUT}
+                                    value={form.companyName}
+                                    onChange={e => onCompanyInput(e.target.value)}
+                                    onKeyDown={e => e.key === 'Escape' && closeSuggest()}
+                                />
+                            </Field>
+                            {suggest.length > 0 && (
+                                <ul onMouseDown={e => e.preventDefault()} className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-line bg-white text-sm shadow-lg" aria-label="업체 추천">
+                                    {suggest.map((c, i) => (
+                                        <li key={`${c.companyName}-${i}`}>
+                                            <button type="button" className="flex w-full gap-2 px-3 py-2 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary" onClick={() => pickCompany(c)}>
+                                                <span className="font-semibold">{c.companyName}</span>
+                                                <span className="text-muted">{c.ceoName}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        <Field label="사업자번호">
+                            <input maxLength={30} placeholder="000-00-00000" className={INPUT} {...text('bizNo')} />
+                        </Field>
+                        <Field label="대표자">
+                            <input maxLength={50} className={INPUT} {...text('ceoName')} />
+                        </Field>
+                        <Field label="업체 이메일">
+                            <input type="email" maxLength={150} className={INPUT} {...text('companyEmail')} />
+                        </Field>
+                        <Field label="프로젝트명" wide>
+                            <input maxLength={200} className={INPUT} {...text('projectName')} />
+                        </Field>
+                        <Field label="작성일">
+                            <input type="date" className={INPUT} value={form.docDate} onChange={e => set('docDate', e.target.value)} />
+                        </Field>
+                        <Field label="계약일">
+                            <input type="date" className={INPUT} value={form.contractDate} onChange={e => set('contractDate', e.target.value)} />
+                        </Field>
+                        <Field label="납품일">
+                            <input type="date" className={INPUT} value={form.deliveryDate} onChange={e => set('deliveryDate', e.target.value)} />
+                        </Field>
+                        <Field label="작업기간">
+                            <input maxLength={100} className={INPUT} {...text('workPeriod')} />
+                        </Field>
+                    </Section>
 
-            <Section title="담당자" single>
-                {form.managers.map((m, i) => (
-                    <div key={m.key} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1.5fr_1.5fr_auto]">
-                        <input aria-label={`담당자 ${i + 1} 이름`} placeholder="이름" maxLength={50} className={INPUT} value={m.name} onChange={e => patchManager(m.key, { name: e.target.value })} />
-                        <input aria-label={`담당자 ${i + 1} 전화`} placeholder="전화" maxLength={50} className={INPUT} value={m.phone} onChange={e => patchManager(m.key, { phone: e.target.value })} />
-                        <input aria-label={`담당자 ${i + 1} 이메일`} placeholder="이메일" maxLength={150} className={INPUT} value={m.email} onChange={e => patchManager(m.key, { email: e.target.value })} />
-                        <input aria-label={`담당자 ${i + 1} 메모`} placeholder="메모" maxLength={255} className={INPUT} value={m.memo} onChange={e => patchManager(m.key, { memo: e.target.value })} />
-                        <Button variant="ghost" aria-label={`담당자 ${i + 1} 삭제`} onClick={() => set('managers', form.managers.filter(x => x.key !== m.key))}>
-                            삭제
+                    <Section title="담당자">
+                        {form.managers.map((m, i) => (
+                            <div key={m.key} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1.5fr_1.5fr_auto]">
+                                <input aria-label={`담당자 ${i + 1} 이름`} placeholder="이름" maxLength={50} className={INPUT} value={m.name} onChange={e => patchManager(m.key, { name: e.target.value })} />
+                                <input aria-label={`담당자 ${i + 1} 전화`} placeholder="전화" maxLength={50} className={INPUT} value={m.phone} onChange={e => patchManager(m.key, { phone: e.target.value })} />
+                                <input aria-label={`담당자 ${i + 1} 이메일`} placeholder="이메일" maxLength={150} className={INPUT} value={m.email} onChange={e => patchManager(m.key, { email: e.target.value })} />
+                                <input aria-label={`담당자 ${i + 1} 메모`} placeholder="메모" maxLength={255} className={INPUT} value={m.memo} onChange={e => patchManager(m.key, { memo: e.target.value })} />
+                                <Button variant="ghost" aria-label={`담당자 ${i + 1} 삭제`} onClick={() => set('managers', form.managers.filter(x => x.key !== m.key))}>
+                                    삭제
+                                </Button>
+                            </div>
+                        ))}
+                        <div>
+                            <button
+                                type="button"
+                                disabled={form.managers.length >= 20}
+                                onClick={() => set('managers', [...form.managers, emptyManager()])}
+                                className="text-sm font-semibold text-primary hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary"
+                            >
+                                + 담당자 추가
+                            </button>
+                        </div>
+                    </Section>
+
+                    <Section title="품목">
+                        <ItemsEditor items={form.items} templates={templates} onChange={items => set('items', items)} onApplyTotal={n => set('total', formatMoneyInput(String(n)))} />
+                    </Section>
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+                    <Section title="금액 (부가세 제외, 원)" cols={2}>
+                        <Field label="합계" wide>
+                            <input className={`${INPUT} text-right`} {...money('total')} />
+                        </Field>
+                        <Field label="계약금">
+                            <input className={`${INPUT} text-right`} {...money('deposit')} />
+                        </Field>
+                        <Field label="완료금">
+                            <input className={`${INPUT} text-right`} {...money('balance')} />
+                        </Field>
+                        <Field label="입금액" wide>
+                            <input className={`${INPUT} text-right`} {...money('paidAmount')} />
+                        </Field>
+                        <dl className="col-span-full grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-xl bg-surface px-4 py-3 text-[13px]" aria-live="polite">
+                            <dt className="text-muted">부가세</dt>
+                            <dd className="text-right font-semibold tabular-nums">{vat(totalNum).toLocaleString('ko-KR')}원</dd>
+                            <dt className="text-muted">총액</dt>
+                            <dd className="text-right font-semibold tabular-nums">{(totalNum + vat(totalNum)).toLocaleString('ko-KR')}원</dd>
+                            <dt className="text-muted">미수</dt>
+                            <dd className={`text-right font-semibold tabular-nums ${debt > 0 ? 'text-rejected-fg' : ''}`}>{debt.toLocaleString('ko-KR')}원</dd>
+                        </dl>
+                    </Section>
+
+                    <Section title="상태">
+                        <div role="group" aria-label="상태" className="flex flex-wrap gap-2">
+                            {([['isHold', '보류'], ['isCancelled', '취소'], ['isPaidFull', '완납']] as const).map(([key, label]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    aria-pressed={form[key]}
+                                    onClick={() => set(key, !form[key])}
+                                    className={`rounded-full border px-4 py-2 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-primary ${
+                                        form[key] ? 'border-primary bg-primary-soft text-primary' : 'border-line-strong bg-white text-ink hover:bg-surface'
+                                    }`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" className="size-4 accent-primary" checked={form.invoiceIssued} onChange={e => set('invoiceIssued', e.target.checked)} />
+                            계산서 발행
+                        </label>
+                        <p className="text-xs leading-relaxed text-faint">아무것도 고르지 않으면 &apos;진행&apos;, 미수가 남아 있으면 목록에 &apos;미수 있음&apos;으로 보여요.</p>
+                    </Section>
+
+                    <Section title="운영·기타" cols={2}>
+                        <Field label="운영서버 1">
+                            <textarea rows={2} maxLength={10000} className={INPUT} value={form.opsServer1} onChange={e => set('opsServer1', e.target.value)} />
+                        </Field>
+                        <Field label="운영서버 2">
+                            <textarea rows={2} maxLength={10000} className={INPUT} value={form.opsServer2} onChange={e => set('opsServer2', e.target.value)} />
+                        </Field>
+                        <Field label="운영비용" wide>
+                            <textarea rows={2} maxLength={10000} className={INPUT} value={form.opsSpend} onChange={e => set('opsSpend', e.target.value)} />
+                        </Field>
+                        <Field label="운영 사이트" wide>
+                            <input maxLength={500} className={INPUT} {...text('opsSite')} />
+                        </Field>
+                        <Field label="링크 1" wide>
+                            <input maxLength={500} placeholder="https://" className={INPUT} {...text('link1')} />
+                        </Field>
+                        <Field label="링크 2" wide>
+                            <input maxLength={500} placeholder="https://" className={INPUT} {...text('link2')} />
+                        </Field>
+                        <Field label="메모" wide>
+                            <textarea rows={4} maxLength={10000} placeholder="특이사항을 적어 주세요" className={INPUT} value={form.memo} onChange={e => set('memo', e.target.value)} />
+                        </Field>
+                    </Section>
+
+                    <div className="grid grid-cols-2 gap-2">
+                        <Button variant="secondary" disabled={busy} onClick={() => (onCancel ? onCancel() : router.push('/work/contracts'))}>
+                            취소
+                        </Button>
+                        <Button type="submit" disabled={busy}>
+                            {busy ? '저장 중…' : '저장'}
                         </Button>
                     </div>
-                ))}
-                <div>
-                    <Button variant="secondary" disabled={form.managers.length >= 20} onClick={() => set('managers', [...form.managers, emptyManager()])}>
-                        담당자 추가
-                    </Button>
                 </div>
-            </Section>
-
-            <Section title="품목" single>
-                <ItemsEditor items={form.items} templates={templates} onChange={items => set('items', items)} onApplyTotal={n => set('total', formatMoneyInput(String(n)))} />
-            </Section>
-
-            <Section title="금액 (부가세 제외, 원)">
-                <Field label="합계">
-                    <input className={`${INPUT} text-right`} {...money('total')} />
-                </Field>
-                <Field label="계약금">
-                    <input className={`${INPUT} text-right`} {...money('deposit')} />
-                </Field>
-                <Field label="완료금">
-                    <input className={`${INPUT} text-right`} {...money('balance')} />
-                </Field>
-                <Field label="입금액">
-                    <input className={`${INPUT} text-right`} {...money('paidAmount')} />
-                </Field>
-                <p className="col-span-full rounded-lg bg-surface px-3 py-2.5 text-sm" aria-live="polite">
-                    부가세 <strong className="tabular-nums">{vat(totalNum).toLocaleString('ko-KR')}원</strong> · 총액{' '}
-                    <strong className="tabular-nums">{(totalNum + vat(totalNum)).toLocaleString('ko-KR')}원</strong> · 미수{' '}
-                    <strong className="tabular-nums">{debt.toLocaleString('ko-KR')}원</strong>
-                </p>
-                <fieldset className="col-span-full flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    <legend className="sr-only">상태</legend>
-                    {([['isHold', '보류'], ['isCancelled', '취소'], ['isPaidFull', '완납'], ['invoiceIssued', '계산서 발행']] as const).map(([key, label]) => (
-                        <label key={key} className="flex items-center gap-1.5">
-                            <input type="checkbox" checked={form[key]} onChange={e => set(key, e.target.checked)} />
-                            {label}
-                        </label>
-                    ))}
-                </fieldset>
-            </Section>
-
-            <Section title="운영·기타">
-                <Field label="운영서버 1" wide>
-                    <textarea rows={3} maxLength={10000} className={INPUT} value={form.opsServer1} onChange={e => set('opsServer1', e.target.value)} />
-                </Field>
-                <Field label="운영서버 2" wide>
-                    <textarea rows={3} maxLength={10000} className={INPUT} value={form.opsServer2} onChange={e => set('opsServer2', e.target.value)} />
-                </Field>
-                <Field label="운영비용" wide>
-                    <textarea rows={3} maxLength={10000} className={INPUT} value={form.opsSpend} onChange={e => set('opsSpend', e.target.value)} />
-                </Field>
-                <Field label="운영 사이트">
-                    <input maxLength={500} className={INPUT} {...text('opsSite')} />
-                </Field>
-                <Field label="링크 1">
-                    <input maxLength={500} placeholder="https://" className={INPUT} {...text('link1')} />
-                </Field>
-                <Field label="링크 2">
-                    <input maxLength={500} placeholder="https://" className={INPUT} {...text('link2')} />
-                </Field>
-                <Field label="메모" wide>
-                    <textarea rows={4} maxLength={10000} className={INPUT} value={form.memo} onChange={e => set('memo', e.target.value)} />
-                </Field>
-            </Section>
-
-            <div className="flex justify-end gap-2">
-                <Button variant="secondary" disabled={busy} onClick={() => (onCancel ? onCancel() : router.push('/work/contracts'))}>
-                    취소
-                </Button>
-                <Button type="submit" disabled={busy}>
-                    {busy ? '저장 중…' : '저장'}
-                </Button>
             </div>
         </form>
     );
 }
 
-function Section({ title, single, children }: { title: string; single?: boolean; children: React.ReactNode }) {
+// 흰 카드 구획 — cols=2면 칸 두 줄(좁은 화면은 한 줄)
+function Section({ title, cols, children }: { title: string; cols?: 2; children: React.ReactNode }) {
     return (
-        <fieldset className="rounded-lg border border-line p-4">
-            <legend className="px-2 text-sm font-bold">{title}</legend>
-            <div className={single ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-3'}>{children}</div>
+        <fieldset className="min-w-0 rounded-(--radius-card) bg-white p-5 lg:p-6">
+            <legend className="float-left mb-4 w-full text-[17px] font-bold">{title}</legend>
+            <div className={`clear-both ${cols === 2 ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'flex flex-col gap-3'}`}>{children}</div>
         </fieldset>
     );
 }
 
 function Field({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
     return (
-        <label className={`flex flex-col gap-1 text-sm font-medium ${wide ? 'sm:col-span-3' : ''}`}>
+        <label className={`flex min-w-0 flex-col gap-1.5 text-[13px] font-medium ${wide ? 'sm:col-span-2' : ''}`}>
             {label}
             {children}
             {hint && <span className="text-xs font-normal text-muted">{hint}</span>}

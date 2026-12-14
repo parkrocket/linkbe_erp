@@ -76,14 +76,14 @@ export function ItemsEditor({
 
     return (
         <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">품목</span>
+            {/* 제목은 바깥 카드(품목)가 보여 줌 — 여기는 버튼만 오른쪽에 */}
+            <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
                 <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" disabled={!templates.length} onClick={() => setShowTemplates(v => !v)} aria-expanded={showTemplates}>
-                        품목 문구 불러오기
+                        + 품목 문구 불러오기
                     </Button>
                     <Button variant="secondary" onClick={() => onChange([...items, emptyItem()])}>
-                        품목 추가
+                        + 품목 추가
                     </Button>
                 </div>
             </div>
