@@ -192,7 +192,7 @@ export function LedgerDialog({
     const total = parseMoney(form.supply) + parseMoney(form.tax);
 
     return (
-        <Modal open title={isNew ? '새 장부' : '장부 수정'} size="lg" onClose={onClose} canClose={canClose}>
+        <Modal open title={isNew ? '새 장부' : '장부 수정'} onClose={onClose} canClose={canClose}>
             {(message || conflict) && (
                 <div role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
                     {message}
@@ -292,12 +292,12 @@ export function LedgerDialog({
                         메모
                         <textarea rows={4} maxLength={5000} className={FIELD_CLASS} value={form.memo} onChange={e => set('memo', e.target.value)} />
                     </label>
-                    <div className="flex justify-end gap-2">
-                        {!isNew && (
-                            <Button variant="ghost" className="text-rejected-fg" disabled={busy} onClick={remove}>
-                                삭제
-                            </Button>
-                        )}
+                    {!isNew && (
+                        <Button variant="ghost" className="self-start px-3 py-1.5 text-rejected-fg" disabled={busy} onClick={remove}>
+                            이 장부 삭제
+                        </Button>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
                         <Button variant="secondary" disabled={busy} onClick={() => canClose() && onClose()}>
                             취소
                         </Button>

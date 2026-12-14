@@ -1,7 +1,9 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -14,7 +16,7 @@ import { LedgerDialog } from './LedgerDialog';
 type ListResponse = { entries: LedgerRow[]; total: number; page: number; size: number; summary: LedgerSummary };
 
 const SELECT_CLASS =
-    'rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+    'rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
 const SIZE = 20;
 
 type Filters = { year: string; month: string; side: string; accountId: string; q: string };
@@ -55,10 +57,15 @@ export function LedgerPage() {
     const sides: Side[] = draft.side ? [draft.side as Side] : ['sales', 'purchase'];
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-bold">매출/매입</h1>
+        // 피그마 '관리자PC_06_매출·매입' — 제목·설명 / 검색 / 매출·매입·차액 숫자 카드 / 표, 쓰기는 팝업
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">매출/매입</h1>
+                    <p className="mt-1.5 text-sm text-muted">매출·매입 장부를 정리해요. 기간·구분·계정과목별로 합계를 봐요.</p>
+                </div>
                 <Button disabled={!accountsReady} onClick={() => setDialog('new')}>
+                    <Plus aria-hidden className="size-4" />
                     새 장부
                 </Button>
             </div>
@@ -119,77 +126,72 @@ export function LedgerPage() {
                     value={draft.q}
                     onChange={e => set('q', e.target.value)}
                 />
-                <Button type="submit" variant="secondary">
+                <Button type="submit" className="bg-ink! hover:bg-ink/85!">
                     조회
                 </Button>
             </form>
 
-            {acc.state.status === 'error' && (
-                <div className="mt-4">
-                    <ErrorState onRetry={acc.reload} />
-                </div>
-            )}
-            {list.state.status === 'loading' && <Skeleton className="mt-4 h-72 w-full" />}
-            {list.state.status === 'error' && (
-                <div className="mt-4">
-                    <ErrorState onRetry={list.reload} />
-                </div>
-            )}
+            {acc.state.status === 'error' && <ErrorState onRetry={acc.reload} />}
+            {list.state.status === 'loading' && <Skeleton className="h-72 w-full" />}
+            {list.state.status === 'error' && <ErrorState onRetry={list.reload} />}
 
             {data && (
                 <>
-                    <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <dl className="grid gap-3 sm:grid-cols-3 lg:gap-4">
                         {(
                             [
                                 ['매출 합계', data.summary.sales],
                                 ['매입 합계', data.summary.purchase],
                                 ['차액 (매출 − 매입)', data.summary.diff],
                             ] as [string, number][]
-                        ).map(([label, n]) => (
-                            <div key={label} className="rounded-lg bg-surface px-4 py-3">
-                                <dt className="text-xs text-muted">{label}</dt>
-                                <dd className="mt-1 text-lg font-bold" aria-live="polite">
-                                    <Money n={n} />
+                        ).map(([label, n], i) => (
+                            // 시안 색: 매출 파랑·매입 검정·차액 초록(음수는 빨강)
+                            <div key={label} className="min-w-0 rounded-(--radius-card) bg-white p-4 lg:p-5">
+                                <dt className="text-[13px] font-semibold text-muted">{label}</dt>
+                                <dd className={`mt-1.5 truncate text-[22px] font-bold tabular-nums lg:text-[26px] ${n < 0 ? 'text-rejected-fg' : i === 0 ? 'text-primary' : i === 2 ? 'text-approved-fg' : ''}`} aria-live="polite">
+                                    {formatWon(n)}
                                 </dd>
                             </div>
                         ))}
                     </dl>
-                    {applied.q.trim() && <p className="mt-2 text-xs text-muted">요약은 검색어와 관계없이 기간·구분·계정과목 기준이에요</p>}
+                    {applied.q.trim() && <p className="-mt-2 text-xs text-muted">요약은 검색어와 관계없이 기간·구분·계정과목 기준이에요</p>}
 
                     <ByAccount accounts={accounts} byAccount={data.summary.byAccount} side={applied.side} />
 
-                    <div className="mt-4">
+                    <div className="rounded-(--radius-card) bg-white p-2 lg:p-3">
                         {data.entries.length ? (
-                            <div className="overflow-x-auto rounded-lg border border-line">
+                            <div className="overflow-x-auto">
                                 <table className="w-full min-w-[44rem] text-left text-sm">
                                     <caption className="sr-only">매출/매입 장부 목록</caption>
-                                    <thead className="bg-surface text-xs text-muted">
+                                    <thead className="text-xs text-muted [&_th]:bg-surface [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg">
                                         <tr>
                                             {['날짜', '구분', '계정과목', '제목', '공급가', '부가세', '합계'].map(h => (
-                                                <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
+                                                <th key={h} scope="col" className={`whitespace-nowrap px-4 py-3 font-medium ${['공급가', '부가세', '합계'].includes(h) ? 'text-right' : ''}`}>
                                                     {h}
                                                 </th>
                                             ))}
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-line">
+                                    <tbody className="[&_tr]:border-b [&_tr]:border-surface [&_tr:last-child]:border-0">
                                         {data.entries.map(r => (
                                             <tr key={r.id} className="hover:bg-surface">
-                                                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.entryDate}</td>
-                                                <td className="px-3 py-2.5">{SIDE_LABEL[r.side]}</td>
-                                                <td className="px-3 py-2.5 text-muted">{accountName(r.accountId)}</td>
-                                                <td className="max-w-56 truncate px-3 py-2.5">
-                                                    <button type="button" disabled={!accountsReady} className="font-semibold text-primary hover:underline disabled:cursor-wait disabled:opacity-60" onClick={() => setDialog(r.id)}>
+                                                <td className="whitespace-nowrap px-4 py-3.5 tabular-nums">{r.entryDate.slice(5).replace('-', '/')}</td>
+                                                <td className="px-4 py-3.5">
+                                                    <Badge tone={r.side === 'sales' ? 'info' : 'rejected'}>{SIDE_LABEL[r.side]}</Badge>
+                                                </td>
+                                                <td className="px-4 py-3.5 text-muted">{accountName(r.accountId)}</td>
+                                                <td className="max-w-56 truncate px-4 py-3.5">
+                                                    <button type="button" disabled={!accountsReady} className="font-medium hover:text-primary hover:underline disabled:cursor-wait disabled:opacity-60" onClick={() => setDialog(r.id)}>
                                                         {r.title}
                                                     </button>
                                                 </td>
-                                                <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                                                <td className="whitespace-nowrap px-4 py-3.5 text-right">
                                                     <Money n={r.supply} />
                                                 </td>
-                                                <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                                                <td className="whitespace-nowrap px-4 py-3.5 text-right">
                                                     <Money n={r.tax} />
                                                 </td>
-                                                <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">
+                                                <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold">
                                                     <Money n={r.total} />
                                                 </td>
                                             </tr>
@@ -203,14 +205,14 @@ export function LedgerPage() {
                     </div>
 
                     {data.total > data.size && (
-                        <nav aria-label="페이지 이동" className="mt-4 flex items-center justify-center gap-3 text-sm">
-                            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                        <nav aria-label="페이지 이동" className="flex items-center justify-center gap-2 text-[13px]">
+                            <Button variant="ghost" className="px-3 py-1.5" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                                 이전
                             </Button>
                             <span aria-live="polite">
                                 {page} / {lastPage}
                             </span>
-                            <Button variant="secondary" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
+                            <Button variant="ghost" className="px-3 py-1.5" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
                                 다음
                             </Button>
                         </nav>
@@ -245,7 +247,7 @@ function ByAccount({ accounts, byAccount, side }: { accounts: Account[]; byAccou
     );
     if (!blocks.length) return null;
     return (
-        <details className="mt-4 rounded-lg border border-line px-4 py-3 text-sm">
+        <details className="rounded-(--radius-card) bg-white px-5 py-4 text-sm">
             <summary className="cursor-pointer font-semibold">계정과목별 합계</summary>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 {blocks.map(b => (
