@@ -64,7 +64,8 @@ export function OrgTab() {
                     {notice.text}
                 </p>
             )}
-            <div className="grid gap-6 md:grid-cols-2">
+            {/* 시안 '관리자PC_14_조직': 부서 | 직급 흰 카드 두 장 */}
+            <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-5">
                 {(['departments', 'positions'] as const).map(kind => (
                     <OrgList
                         key={kind}
@@ -171,12 +172,12 @@ function OrgList({ kind, items, act, onView }: { kind: OrgKind; items: OrgItem[]
     };
 
     return (
-        <section aria-label={`${label} 목록`}>
-            <h2 className="mb-2 text-sm font-bold">{label}</h2>
+        <section aria-label={`${label} 목록`} className="rounded-(--radius-card) bg-white p-5 lg:p-6">
+            <h2 className="mb-3 text-[17px] font-bold">{label}</h2>
             {!items.length ? (
                 <EmptyState message={`아직 ${label}이(가) 없어요`} />
             ) : (
-                <ul className="divide-y divide-line rounded-lg border border-line">
+                <ul className="divide-y divide-line border-b border-line">
                     {items.map((item, i) => (
                         <OrgRow
                             key={item.id}
@@ -197,9 +198,9 @@ function OrgList({ kind, items, act, onView }: { kind: OrgKind; items: OrgItem[]
                     maxLength={50}
                     value={name}
                     onChange={e => setName(e.target.value)}
-                    className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft"
+                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft"
                 />
-                <Button type="submit" variant="secondary" disabled={!name.trim()}>
+                <Button type="submit" className="bg-ink! hover:bg-ink/85!" disabled={!name.trim()}>
                     추가
                 </Button>
             </form>

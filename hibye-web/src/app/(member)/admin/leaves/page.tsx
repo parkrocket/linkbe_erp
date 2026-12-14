@@ -21,7 +21,7 @@ async function Body() {
     await requireAdminPage();
     return (
         <>
-            <AdminHeading title="근태" desc="월별 근태를 보고, 오늘 이후 근태를 대신 취소해요." />
+            <AdminHeading title="근태 현황" desc="월별 근태를 보고, 오늘 이후 근태를 대신 취소해요." />
             <Card><LeavesTab /></Card>
         </>
     );

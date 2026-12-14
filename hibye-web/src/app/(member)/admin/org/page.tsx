@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AdminHeading } from '@/components/admin/AdminHeading';
 import { OrgTab } from '@/components/admin/OrgTab';
-import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { requireAdminPage } from '@/lib/adminPage';
 
@@ -21,8 +20,8 @@ async function Body() {
     await requireAdminPage();
     return (
         <>
-            <AdminHeading title="조직" desc="부서와 직급을 관리해요." />
-            <Card><OrgTab /></Card>
+            <AdminHeading title="조직" desc="부서와 직급을 관리해요. 순서는 화살표로 바꾸고, 사용 중인 항목은 지울 수 없어요." />
+            <OrgTab />
         </>
     );
 }

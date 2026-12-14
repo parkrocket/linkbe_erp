@@ -49,7 +49,7 @@ export function validateBalance(kind: 'stip' | 'vaca', value: string): string | 
     if (!value.trim()) return '숫자를 입력해 주세요';
     const n = Number(value);
     if (!Number.isFinite(n) || n < 0 || n > MAX_BALANCE) return '0~365 사이로 입력해 주세요';
-    if (kind === 'stip' && !Number.isInteger(n * 2)) return '0.5일 단위로 입력해 주세요';
+    if (kind === 'stip' && !Number.isInteger(n * 4)) return '0.25일 단위로 입력해 주세요'; // 반반차(0.25) 때문에
     if (kind === 'vaca' && !Number.isInteger(n)) return '정수로 입력해 주세요';
     return null;
 }

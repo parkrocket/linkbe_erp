@@ -6,7 +6,8 @@ describe('validateBalance', () => {
         expect(validateBalance('stip', '')).toBe('숫자를 입력해 주세요');
         expect(validateBalance('stip', '  ')).toBe('숫자를 입력해 주세요');
         for (const v of ['abc', '-1', '366']) expect(validateBalance('stip', v)).toBe('0~365 사이로 입력해 주세요');
-        expect(validateBalance('stip', '15.3')).toBe('0.5일 단위로 입력해 주세요');
+        expect(validateBalance('stip', '15.3')).toBe('0.25일 단위로 입력해 주세요');
+        expect(validateBalance('stip', '7.25')).toBeNull(); // 반반차를 쓴 잔여
         expect(validateBalance('vaca', '1.5')).toBe('정수로 입력해 주세요');
     });
 

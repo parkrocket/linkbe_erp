@@ -20,7 +20,7 @@ async function Body() {
     const user = await requireAdminPage();
     return (
         <>
-            <AdminHeading title="직원 관리" desc="직원 정보·권한·상태를 관리해요. 모든 조치는 #hibye-관리에 기록돼요." />
+            <AdminHeading title="직원" desc="직원 정보·권한·상태를 관리해요. 모든 조치는 #hibye-관리에 기록돼요." />
             <MembersScreen myUserId={user.user_id} />
         </>
     );

@@ -21,7 +21,7 @@ async function Body() {
     await requireAdminPage();
     return (
         <>
-            <AdminHeading title="연차·휴가" desc="남은 연차·휴가 일수를 덮어쓰고 이력을 확인해요." />
+            <AdminHeading title="연차·휴가" desc="남은 연차·휴가 일수를 고치고 기록을 확인해요. 연차는 0.25일 단위, 휴가는 하루 단위예요." />
             <Card><BalancesTab /></Card>
         </>
     );

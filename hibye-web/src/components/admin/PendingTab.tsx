@@ -15,39 +15,58 @@ export function PendingTab({ users, run }: { users: AdminUser[]; run: RunAction 
 
     return (
         <>
-            <ul className="divide-y divide-line">
-                {users.map(u => (
-                    <li key={u.mb_no} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                        <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold">{u.user_name}</p>
-                            <p className="truncate text-xs text-muted">
-                                {u.user_id} · {u.user_phone ?? '-'} · {joinedAt(u.user_datetime)} 신청
-                            </p>
-                        </div>
-                        <div className="flex gap-2">
-                            <Button variant="secondary" onClick={() => setRejectTarget(u)}>
-                                거절
-                            </Button>
-                            <Button onClick={() => run(() => changeStatus(u.mb_no, 'approved'), `${u.user_name}님을 승인했어요.`)}>
-                                승인
-                            </Button>
-                        </div>
-                    </li>
-                ))}
-            </ul>
+            {/* 시안 '관리자PC_10_가입_승인' — 신청자·연락처·신청일 표, [승인] [거절] */}
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[40rem] text-left text-sm">
+                    <caption className="sr-only">가입 신청 목록</caption>
+                    <thead className="text-xs text-muted [&_th]:bg-surface [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg">
+                        <tr>
+                            <th scope="col" className="px-4 py-3 font-medium">신청자</th>
+                            <th scope="col" className="px-4 py-3 font-medium">연락처</th>
+                            <th scope="col" className="px-4 py-3 font-medium">신청일</th>
+                            <th scope="col" className="px-4 py-3">
+                                <span className="sr-only">조치</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="[&_tr]:border-b [&_tr]:border-surface [&_tr:last-child]:border-0">
+                        {users.map(u => (
+                            <tr key={u.mb_no}>
+                                <td className="px-4 py-3.5">
+                                    <span className="font-bold">{u.user_name}</span>
+                                    <span className="ml-2 text-xs text-faint">{u.user_id}</span>
+                                </td>
+                                <td className="px-4 py-3.5 tabular-nums">{u.user_phone ?? '-'}</td>
+                                <td className="px-4 py-3.5 tabular-nums">{joinedAt(u.user_datetime)}</td>
+                                <td className="px-4 py-3.5">
+                                    <div className="flex justify-end gap-2">
+                                        <Button className="px-4 py-2 text-[13px]" onClick={() => run(() => changeStatus(u.mb_no, 'approved'), `${u.user_name}님을 승인했어요.`)}>
+                                            승인
+                                        </Button>
+                                        <Button variant="secondary" className="border-rejected-fg/40 px-4 py-2 text-[13px] text-rejected-fg" onClick={() => setRejectTarget(u)}>
+                                            거절
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
-            <Modal open={rejectTarget !== null} title="가입을 거절할까요?" onClose={() => setRejectTarget(null)}>
+            <Modal open={rejectTarget !== null} title="가입을 거절할까요?" size="sm" onClose={() => setRejectTarget(null)}>
                 {rejectTarget && (
                     <div className="flex flex-col gap-5">
                         <p className="text-sm">
                             <b>{rejectTarget.user_name}</b>({rejectTarget.user_id})님의 가입을 거절해요. 같은 이메일로는 다시 가입할 수
                             없고, 필요하면 직원 관리에서 다시 승인할 수 있어요.
                         </p>
-                        <div className="flex justify-end gap-2">
+                        <div className="grid grid-cols-2 gap-2">
                             <Button variant="secondary" onClick={() => setRejectTarget(null)}>
                                 닫기
                             </Button>
                             <Button
+                                variant="danger"
                                 onClick={async () => {
                                     const target = rejectTarget;
                                     setRejectTarget(null);

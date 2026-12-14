@@ -45,7 +45,9 @@ const body = (changes, reason = '2027년 연차 부여') => ({ reason, changes }
     for (const changes of [undefined, 'x', [], Array.from({ length: 201 }, (_, i) => ({ ...ok, mbNo: i + 1 })), [ok, ok], [{ ...ok, mbNo: 0 }], [{ ...ok, mbNo: '3' }], [null]]) {
         assert.deepStrictEqual(validateAdjust(body(changes)), { error: 'Invalid changes' }, JSON.stringify(changes)?.slice(0, 40));
     }
-    for (const bad of [{ stip: 15.3 }, { stip: -1 }, { stip: 366 }, { stip: '15' }, { stip: NaN }, { stip: Infinity }, { vaca: 1.5 }, { vaca: -1 }, { expectedStip: '2' }]) {
+    // 반반차(12-14) 때문에 연차는 0.25 단위까지 허용, 그보다 잘게는 거절
+    assert.ok(!validateAdjust(body([{ ...ok, stip: 7.25 }])).error, '0.25 단위 허용');
+    for (const bad of [{ stip: 15.3 }, { stip: 7.1 }, { stip: -1 }, { stip: 366 }, { stip: '15' }, { stip: NaN }, { stip: Infinity }, { vaca: 1.5 }, { vaca: -1 }, { expectedStip: '2' }]) {
         assert.deepStrictEqual(validateAdjust(body([{ ...ok, ...bad }])), { error: 'Invalid balance' }, JSON.stringify(bad));
     }
     // 기대값(화면을 연 때 값)은 옛 경로가 남긴 음수·0.5 단위 아닌 값도 허용 — 그런 행을 바로잡을 수 있어야 함

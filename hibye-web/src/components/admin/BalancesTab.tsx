@@ -85,7 +85,7 @@ export function BalancesTab() {
                     {notice.text}
                 </p>
             )}
-            <p className="mb-3 text-xs text-muted">입력한 값으로 남은 일수를 덮어써요. 연차는 0.5일 단위, 휴가는 하루 단위예요.</p>
+            <p className="mb-3 text-xs text-muted">입력한 값으로 남은 일수를 덮어써요. 연차는 0.25일 단위(반반차), 휴가는 하루 단위예요.</p>
 
             {!rows.length ? (
                 <EmptyState message="직원이 없어요" />
@@ -113,7 +113,7 @@ export function BalancesTab() {
                                     key={kind}
                                     id={`balance-${row.mb_no}-${kind}`}
                                     label={kind === 'stip' ? '연차' : '휴가'}
-                                    step={kind === 'stip' ? 0.5 : 1}
+                                    step={kind === 'stip' ? 0.25 : 1}
                                     value={valueOf(row, kind)}
                                     changed={draft[row.mb_no]?.[kind] !== undefined && Number(valueOf(row, kind)) !== CURRENT[kind](row)}
                                     error={errorOf(row, kind)}

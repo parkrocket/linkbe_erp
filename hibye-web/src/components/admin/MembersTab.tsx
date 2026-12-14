@@ -1,56 +1,103 @@
 'use client';
 
 import { useState } from 'react';
+import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { RunAction } from './useAdminUsers';
 import { MemberDialog } from './MemberDialog';
 import { Ban, Trash2 } from 'lucide-react';
-import { blockIp, changeRole, changeStatus, deleteApplicant, joinedAt, STATUS_LABEL, STATUS_TONE, type AdminUser } from './adminApi';
+import { blockIp, changeRole, changeStatus, deleteApplicant, joinedAt, STATUS_LABEL, STATUS_TONE, type AdminUser, type OrgLists } from './adminApi';
 
+// 상태 탭(시안 '관리자PC_11_직원') — 재직 = 승인
 const FILTERS: { value: AdminUser['user_status'] | 'all'; label: string }[] = [
     { value: 'all', label: '전체' },
     { value: 'pending', label: '승인 대기' },
-    { value: 'approved', label: '승인' },
+    { value: 'approved', label: '재직' },
     { value: 'inactive', label: '비활성' },
     { value: 'rejected', label: '거절' },
 ];
+const FIELD = 'rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
 
-
-// 직원 관리 탭 — 상태 필터, 비활성화·다시 활성화·관리자 지정/해제
+// 직원 관리 — 상태 탭(건수)·부서·검색, 표(이름·부서·직급·가입일·권한·상태·조치), 줄을 누르면 상세 팝업
 export function MembersTab({ users, myUserId, run, onChanged }: { users: AdminUser[]; myUserId: string; run: RunAction; onChanged: () => void }) {
     const [opened, setOpened] = useState<number | null>(null);
     const [filter, setFilter] = useState<(typeof FILTERS)[number]['value']>('all');
-    const shown = filter === 'all' ? users : users.filter(u => u.user_status === filter);
+    const [dept, setDept] = useState('');
+    const [q, setQ] = useState('');
+    const org = useApiData<Partial<OrgLists>>('/api/admin/org', undefined, 'GET');
+    const depts = org.state.status === 'ok' ? (org.state.data.departments ?? []) : [];
+    const positions = org.state.status === 'ok' ? (org.state.data.positions ?? []) : [];
+    const nameOf = (list: { id: number; name: string }[], id: number | null) => (id ? (list.find(x => x.id === id)?.name ?? '') : '');
+    const word = q.trim().toLowerCase();
+    const shown = users.filter(
+        u => (filter === 'all' || u.user_status === filter) && (!dept || String(u.dept_id ?? '') === dept) && (!word || u.user_name.toLowerCase().includes(word) || u.user_id.toLowerCase().includes(word)),
+    );
+    const count = (v: (typeof FILTERS)[number]['value']) => (v === 'all' ? users.length : users.filter(u => u.user_status === v).length);
 
     return (
         <>
-            <div role="group" aria-label="상태 필터" className="mb-3 flex flex-wrap gap-1.5">
-                {FILTERS.map(f => (
-                    <button
-                        key={f.value}
-                        type="button"
-                        aria-pressed={filter === f.value}
-                        onClick={() => setFilter(f.value)}
-                        className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
-                            filter === f.value ? 'border-primary bg-primary-soft font-bold text-primary' : 'border-line text-muted hover:text-ink'
-                        }`}
-                    >
-                        {f.label}
-                    </button>
-                ))}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div role="group" aria-label="상태 필터" className="flex flex-wrap gap-2">
+                    {FILTERS.map(f => (
+                        <button
+                            key={f.value}
+                            type="button"
+                            aria-pressed={filter === f.value}
+                            onClick={() => setFilter(f.value)}
+                            className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-primary ${
+                                filter === f.value ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:bg-surface'
+                            }`}
+                        >
+                            {f.label} {count(f.value)}
+                        </button>
+                    ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <select aria-label="부서" className={FIELD} value={dept} onChange={e => setDept(e.target.value)}>
+                        <option value="">전체 부서</option>
+                        {depts.map(d => (
+                            <option key={d.id} value={d.id}>
+                                {d.name}
+                            </option>
+                        ))}
+                    </select>
+                    <input type="search" aria-label="이름·이메일 검색" placeholder="이름·이메일 검색" maxLength={100} className={`${FIELD} w-full sm:w-56`} value={q} onChange={e => setQ(e.target.value)} />
+                </div>
             </div>
 
             {!shown.length ? (
                 <EmptyState message="해당하는 직원이 없어요" />
             ) : (
-                <ul className="divide-y divide-line">
-                    {shown.map(u => (
-                        <MemberRow key={u.mb_no} user={u} isMe={u.user_id === myUserId} run={run} onOpen={() => setOpened(u.mb_no)} />
-                    ))}
-                </ul>
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[56rem] text-left text-sm">
+                        <caption className="sr-only">직원 목록</caption>
+                        <thead className="text-xs text-muted [&_th]:bg-surface [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg">
+                            <tr>
+                                {['이름', '부서 · 직급', '가입일', '권한', '상태', ''].map((h, i) => (
+                                    <th key={i} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
+                                        {h || <span className="sr-only">조치</span>}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="[&_tr]:border-b [&_tr]:border-surface [&_tr:last-child]:border-0">
+                            {shown.map(u => (
+                                <MemberRow
+                                    key={u.mb_no}
+                                    user={u}
+                                    deptPos={[nameOf(depts, u.dept_id), nameOf(positions, u.position_id)].filter(Boolean).join(' · ')}
+                                    isMe={u.user_id === myUserId}
+                                    run={run}
+                                    onOpen={() => setOpened(u.mb_no)}
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             )}
+            <p className="mt-3 text-xs text-faint">비활성화하면 그 즉시 로그인이 막히고, 거래처 접속정보도 볼 수 없어요. 모든 조치는 #hibye-관리에 기록돼요.</p>
             {opened !== null && <MemberDialog mbNo={opened} onClose={() => setOpened(null)} onChanged={onChanged} />}
         </>
     );
@@ -95,54 +142,59 @@ function IconActions({ user: u, run }: { user: AdminUser; run: RunAction }) {
     );
 }
 
-function MemberRow({ user: u, isMe, run, onOpen }: { user: AdminUser; isMe: boolean; run: RunAction; onOpen: () => void }) {
-    // 자기 자신은 변경 불가 (서버도 409) — 버튼 대신 이유 안내
-    const actions = isMe ? null : (
-        <div className="flex flex-wrap gap-2">
-            {u.user_status === 'approved' && (
-                <Button variant="secondary" onClick={() => run(() => changeStatus(u.mb_no, 'inactive'), `${u.user_name}님을 비활성화했어요.`)}>
-                    비활성화
-                </Button>
-            )}
-            {(u.user_status === 'inactive' || u.user_status === 'rejected') && (
-                <Button variant="secondary" onClick={() => run(() => changeStatus(u.mb_no, 'approved'), `${u.user_name}님을 다시 활성화했어요.`)}>
-                    다시 활성화
-                </Button>
-            )}
-            {u.user_status === 'approved' &&
-                (u.user_role === 'admin' ? (
-                    <Button variant="ghost" onClick={() => run(() => changeRole(u.mb_no, 'member'), `${u.user_name}님의 관리자 권한을 해제했어요.`)}>
-                        관리자 해제
-                    </Button>
-                ) : (
-                    <Button variant="ghost" onClick={() => run(() => changeRole(u.mb_no, 'admin'), `${u.user_name}님을 관리자로 지정했어요.`)}>
-                        관리자로 지정
-                    </Button>
-                ))}
-        </div>
-    );
-
+function MemberRow({ user: u, deptPos, isMe, run, onOpen }: { user: AdminUser; deptPos: string; isMe: boolean; run: RunAction; onOpen: () => void }) {
+    const btn = 'px-3.5 py-2 text-[13px]';
     return (
-        <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-            {/* 이름 영역을 누르면 상세 팝업 (버튼이라 키보드로도 열림) */}
-            <button
-                type="button"
-                onClick={onOpen}
-                aria-label={`${u.user_name}님 정보 보기`}
-                className="-m-1 min-w-0 flex-1 rounded-lg p-1 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
-            >
-                <span className="flex flex-wrap items-center gap-1.5 text-sm font-bold">
-                    {u.user_name}
-                    {isMe && <span className="text-xs font-normal text-muted">(나)</span>}
-                    <Badge tone={STATUS_TONE[u.user_status]}>{STATUS_LABEL[u.user_status]}</Badge>
-                    {u.user_role === 'admin' && <Badge tone="info">관리자</Badge>}
-                </span>
-                <span className="block truncate text-xs text-muted">
-                    {u.user_id} · {joinedAt(u.user_datetime)} 가입 · {u.last_login_ip ? `접속 IP ${u.last_login_ip}` : 'IP 기록 없음(11-25 이전 가입·로그인)'}
-                </span>
-            </button>
-            {actions ?? <span className="text-xs text-muted">자기 자신은 변경할 수 없어요</span>}
-            {!isMe && <IconActions user={u} run={run} />}
-        </li>
+        <tr>
+            <td className="px-4 py-3.5">
+                {/* 이름을 누르면 상세 팝업(키보드로도 열림) */}
+                <button type="button" onClick={onOpen} aria-label={`${u.user_name}님 정보 보기`} className="text-left focus-visible:outline-2 focus-visible:outline-primary">
+                    <span className="font-bold hover:text-primary hover:underline">{u.user_name}</span>
+                    {isMe && <span className="ml-1 text-xs text-muted">(나)</span>}
+                    <span className="ml-2 text-xs text-faint">{u.user_id}</span>
+                </button>
+                <span className="mt-0.5 block text-[11px] text-faint">{u.last_login_ip ? `접속 IP ${u.last_login_ip}` : 'IP 기록 없음(11-25 이전 가입·로그인)'}</span>
+            </td>
+            <td className="px-4 py-3.5 whitespace-nowrap">{deptPos || '-'}</td>
+            <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{joinedAt(u.user_datetime)}</td>
+            <td className="px-4 py-3.5">{u.user_role === 'admin' ? <Badge tone="info">관리자</Badge> : <Badge tone="neutral">직원</Badge>}</td>
+            <td className="px-4 py-3.5">
+                <Badge tone={STATUS_TONE[u.user_status]}>{u.user_status === 'approved' ? '재직' : STATUS_LABEL[u.user_status]}</Badge>
+            </td>
+            <td className="px-4 py-3.5">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button variant="secondary" className={btn} onClick={onOpen}>
+                        수정
+                    </Button>
+                    {isMe ? (
+                        <span className="text-xs text-muted">자기 자신은 변경할 수 없어요</span>
+                    ) : (
+                        <>
+                            {u.user_status === 'approved' &&
+                                (u.user_role === 'admin' ? (
+                                    <Button variant="secondary" className={btn} onClick={() => run(() => changeRole(u.mb_no, 'member'), `${u.user_name}님의 관리자 권한을 해제했어요.`)}>
+                                        권한 해제
+                                    </Button>
+                                ) : (
+                                    <Button variant="secondary" className={btn} onClick={() => run(() => changeRole(u.mb_no, 'admin'), `${u.user_name}님을 관리자로 지정했어요.`)}>
+                                        관리자로 지정
+                                    </Button>
+                                ))}
+                            {u.user_status === 'approved' && (
+                                <Button variant="secondary" className={`${btn} border-rejected-fg/40 text-rejected-fg`} onClick={() => run(() => changeStatus(u.mb_no, 'inactive'), `${u.user_name}님을 비활성화했어요.`)}>
+                                    비활성화
+                                </Button>
+                            )}
+                            {(u.user_status === 'inactive' || u.user_status === 'rejected') && (
+                                <Button variant="secondary" className={btn} onClick={() => run(() => changeStatus(u.mb_no, 'approved'), `${u.user_name}님을 다시 활성화했어요.`)}>
+                                    다시 활성화
+                                </Button>
+                            )}
+                            <IconActions user={u} run={run} />
+                        </>
+                    )}
+                </div>
+            </td>
+        </tr>
     );
 }

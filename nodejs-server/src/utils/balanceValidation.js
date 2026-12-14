@@ -6,7 +6,7 @@ const MAX_CHANGES = 200;
 const MAX_REASON = 200;
 
 const inRange = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_BALANCE;
-const isStip = v => inRange(v) && Number.isInteger(v * 2); // 연차는 반차 때문에 0.5 단위
+const isStip = v => inRange(v) && Number.isInteger(v * 4); // 연차는 반차(0.5)·반반차(0.25, 12-14) 때문에 0.25 단위
 const isVaca = v => inRange(v) && Number.isInteger(v);
 // 화면을 열 때 값(비교용) — NULL 잔여, 옛 경로가 남긴 음수·0.5 단위 아닌 값도 허용 (그런 행을 바로잡을 수 있어야 함)
 const isExpected = v => v === null || (typeof v === 'number' && Number.isFinite(v));
