@@ -3,7 +3,7 @@ const Notification = require('../models/notificationModel');
 const pool = require('../config/dbPromise');
 
 const AUDIENCES = ['admin', 'homepage', 'expense', 'workdoc', 'user'];
-const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system'];
+const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system', 'recruit'];
 
 // n = { cpId, audience, targetMbNo?, category, title, body?, href, dedupeKey? }
 async function notify(n) {

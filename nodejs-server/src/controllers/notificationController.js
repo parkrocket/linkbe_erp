@@ -1,7 +1,7 @@
 // 웹 알림 API /api/notifications — 로그인한 직원 본인 기준(보이는 규칙은 notificationModel.visible)
 const Notification = require('../models/notificationModel');
 
-const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system'];
+const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system', 'recruit'];
 const fail = (res, code, error) => res.status(code).json({ error });
 const positiveId = v => (typeof v === 'string' && /^[1-9]\d{0,9}$/.test(v) ? Number(v) : null);
 

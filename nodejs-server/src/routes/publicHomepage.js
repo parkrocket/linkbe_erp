@@ -18,4 +18,15 @@ router.get('/pages/:slug', ctrl.getPage);
 router.get('/files/:id', ctrl.getFile);
 router.post('/inquiries/:kind', attachments, ctrl.createInquiry);
 
+// 채용 — 모집 중 공고·지원(이력서 resume 1개 필수 + files 최대 2개, 각 10MB)
+const recruit = require('../controllers/publicRecruitController');
+const applyFiles = (req, res, next) =>
+    upload.fields([
+        { name: 'resume', maxCount: 1 },
+        { name: 'files', maxCount: 2 },
+    ])(req, res, error => (error ? res.status(400).json({ error: 'Invalid file' }) : next()));
+router.get('/jobs', recruit.listJobs);
+router.get('/jobs/:id', recruit.getJob);
+router.post('/jobs/:id/apply', applyFiles, recruit.apply);
+
 module.exports = router;

@@ -91,6 +91,74 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
     assert.strictEqual(await Recruit.closeExpired('2026-12-15'), 2);
     assert.ok(/status = 'open' AND period_type = 'deadline' AND auto_close = 1 AND deadline < \?/.test(calls[0].sql));
 
+    // ── 공개 API ──
+    const uploads = require('../src/utils/uploads');
+    const saved = [];
+    const removed = [];
+    uploads.saveUpload = (f, vis) => (saved.push(vis), { originalName: f.originalname, storedName: `s-${saved.length}.pdf`, mime: 'application/pdf', size: f.size });
+    uploads.removeUpload = name => removed.push(name);
+    const slack = require('../src/utils/slack');
+    const slackSent = [];
+    slack.sendSlackMessage = async (ch, text) => slackSent.push([ch, text]);
+    const pub = require('../src/controllers/publicRecruitController');
+    const call = async (fn, req) => {
+        const res = { code: 200, headers: {} };
+        res.status = c => ((res.code = c), res);
+        res.json = b => ((res.body = b), res);
+        res.set = (k, v) => ((res.headers[k] = v), res);
+        await fn({ params: {}, query: {}, body: {}, files: {}, ip: '9.9.9.9', ...req }, res);
+        return res;
+    };
+    const PDF = { originalname: 'cv.pdf', size: 100, buffer: Buffer.from('%PDF-1.4 test') };
+    const JOBROW = { id: 7, title: '프론트엔드', job_group: '개발', career: '3년', employment_type: '정규직', period_type: 'always', deadline: null, duties: 'd', requirements: '', preferred: '', conditions: '', stages: '서류,면접', want_portfolio: 1, want_intro: 1, notify_email: 'x@y.kr', status: 'open', sort_order: 0, published_at: null, updated_at: 'u', auto_close: 1 };
+    const body = { ...APP, website: '', startedAt: String(Date.now() - 10000) };
+
+    // 목록·상세: 화면용 칸만(알림 메일·상태 등 관리 칸 없음)
+    answer = async () => [[JOBROW]];
+    let res = await call(pub.listJobs, {});
+    assert.deepStrictEqual(Object.keys(res.body.jobs[0]), ['id', 'title', 'jobGroup', 'career', 'employmentType', 'periodType', 'deadline']);
+    res = await call(pub.getJob, { params: { id: '7' } });
+    assert.deepStrictEqual(res.body.job.stages, ['서류', '면접']);
+    assert.ok(!('notifyEmail' in res.body.job) && !('status' in res.body.job));
+    answer = async () => [[]];
+    assert.strictEqual((await call(pub.getJob, { params: { id: '7' } })).code, 404, '모집 중 아님 → 404');
+
+    // 지원: 모집 중 아닌 공고 → 404, 파일 저장 안 함
+    saved.length = 0;
+    answer = async () => [[]];
+    res = await call(pub.apply, { params: { id: '7' }, body, files: { resume: [PDF] } });
+    assert.deepStrictEqual([res.code, saved.length], [404, 0]);
+
+    // 스팸(숨김 칸·너무 빠름) → 저장 없이 성공 응답
+    answer = async sql => (/FROM hp_job/.test(sql) ? [[JOBROW]] : /COUNT\(\*\)/.test(sql) ? [[{ n: 0 }]] : [{ insertId: 40 }]);
+    for (const b of [{ ...body, website: 'x' }, { ...body, startedAt: String(Date.now()) }]) {
+        saved.length = 0;
+        res = await call(pub.apply, { params: { id: '7' }, body: b, files: { resume: [PDF] } });
+        assert.deepStrictEqual([res.body, saved.length], [{ ok: true }, 0]);
+    }
+    // 이력서 없음 → 400, 잘못된 파일 → 400
+    assert.deepStrictEqual((await call(pub.apply, { params: { id: '7' }, body, files: {} })).body, { error: 'Resume required' });
+    assert.deepStrictEqual((await call(pub.apply, { params: { id: '7' }, body, files: { resume: [{ ...PDF, originalname: 'a.exe' }] } })).body, { error: 'Invalid file' });
+
+    // 정상 지원: 비공개 저장, Slack(연락처 없음) + 웹 알림(채용)
+    saved.length = 0;
+    slackSent.length = 0;
+    calls.length = 0;
+    res = await call(pub.apply, { params: { id: '7' }, body, files: { resume: [PDF], files: [PDF] } });
+    assert.deepStrictEqual([res.body, saved], [{ ok: true }, ['private', 'private']]);
+    assert.ok(slackSent[0][1].includes('프론트엔드') && !slackSent[0][1].includes('010-1234-5678') && !slackSent[0][1].includes('a@b.kr'));
+    const noti = calls.find(c => /INSERT IGNORE INTO lk_notification/.test(c.sql));
+    assert.ok(noti && noti.params.includes('recruit') && noti.params.includes('homepage'));
+
+    // DB 저장 실패 → 써 둔 파일 지움
+    removed.length = 0;
+    answer = async sql => (/FROM hp_job/.test(sql) ? [[JOBROW]] : /COUNT\(\*\)/.test(sql) ? [[{ n: 0 }]] : Promise.reject(new Error('db down')));
+    const origErr = console.error;
+    console.error = () => {};
+    res = await call(pub.apply, { params: { id: '7' }, body, files: { resume: [PDF] } });
+    console.error = origErr;
+    assert.deepStrictEqual([res.code, removed.length], [500, 1]);
+
     console.log('checkRecruit: 모든 점검 통과');
 })().catch(e => {
     console.error(e);
