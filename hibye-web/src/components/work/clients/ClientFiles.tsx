@@ -46,7 +46,7 @@ export function ClientFiles({ clientId, files, onChanged }: { clientId: number; 
     };
 
     return (
-        <section aria-labelledby="client-files" className="mt-8">
+        <section aria-labelledby="client-files" className="rounded-(--radius-card) bg-white p-5 lg:p-6">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 id="client-files" className="text-lg font-bold">
                     첨부

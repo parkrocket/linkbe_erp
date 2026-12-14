@@ -1,5 +1,6 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -14,7 +15,7 @@ import { apiFetch } from '@/lib/api';
 import { clientErrorText, CLIENT_KIND_LABEL, validateClientName, type ClientKind, type ClientRow } from '@/lib/clients';
 
 const SELECT_CLASS =
-    'rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+    'rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
 
 // 업체 목록 — 이름·구분 검색, 새 업체
 export function ClientList() {
@@ -51,15 +52,21 @@ export function ClientList() {
     };
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-bold">거래처 접속정보</h1>
-                <Button onClick={() => setCreating(true)}>새 업체</Button>
+        // 피그마 '관리자PC_08_거래처_접속정보' — 제목·설명 / 검색 / 흰 카드 업체 표(별표·업체·구분·항목·첨부)
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">거래처 접속정보</h1>
+                    <p className="mt-1.5 text-sm text-muted">비밀번호·메모를 보거나 복사하면 누가 언제 봤는지 기록이 남아요.</p>
+                </div>
+                <Button onClick={() => setCreating(true)}>
+                    <Plus aria-hidden className="size-4" />
+                    새 업체
+                </Button>
             </div>
-            <p className="mb-4 text-xs text-muted">비밀번호·메모를 보거나 복사하면 누가 언제 봤는지 기록이 남아요.</p>
 
             <form onSubmit={submit} className="flex flex-wrap items-center gap-2" role="search" aria-label="업체 검색">
-                <input type="search" aria-label="검색어 (업체·항목 이름·주소·아이디·메모·첨부)" placeholder="업체·아이디·주소·메모 검색" maxLength={100} className={`${SELECT_CLASS} w-64`} value={q} onChange={e => setQ(e.target.value)} />
+                <input type="search" aria-label="검색어 (업체·항목 이름·주소·아이디·메모·첨부)" placeholder="업체·아이디·주소·메모 검색" maxLength={100} className={`${SELECT_CLASS} w-full sm:w-72`} value={q} onChange={e => setQ(e.target.value)} />
                 <select aria-label="구분" className={SELECT_CLASS} value={kind} onChange={e => setKind(e.target.value)}>
                     <option value="">전체 구분</option>
                     {(Object.keys(CLIENT_KIND_LABEL) as ClientKind[]).map(k => (
@@ -68,40 +75,36 @@ export function ClientList() {
                         </option>
                     ))}
                 </select>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" className="bg-ink! hover:bg-ink/85!">
                     조회
                 </Button>
             </form>
 
             {message && (
-                <p role="alert" className="mt-4 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
+                <p role="alert" className="rounded-lg bg-rejected-bg px-3 py-3.5 text-sm text-rejected-fg">
                     {message}
                 </p>
             )}
-            {list.state.status === 'loading' && <Skeleton className="mt-4 h-72 w-full" />}
-            {list.state.status === 'error' && (
-                <div className="mt-4">
-                    <ErrorState onRetry={list.reload} />
-                </div>
-            )}
+            {list.state.status === 'loading' && <Skeleton className="h-72 w-full" />}
+            {list.state.status === 'error' && <ErrorState onRetry={list.reload} />}
             {clients &&
                 (clients.length ? (
-                    <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                    <div className="overflow-x-auto rounded-(--radius-card) bg-white p-2 lg:p-3">
                         <table className="w-full min-w-[36rem] text-left text-sm">
                             <caption className="sr-only">업체 목록</caption>
-                            <thead className="bg-surface text-xs text-muted">
+                            <thead className="text-xs text-muted [&_th]:bg-surface [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg">
                                 <tr>
                                     <th scope="col" className="w-10 px-3 py-2">
                                         <span className="sr-only">별표</span>
                                     </th>
                                     {['업체', '구분', '항목', '첨부', '예전 메모'].map(h => (
-                                        <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
+                                        <th key={h} scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
                                             {h}
                                         </th>
                                     ))}
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-line">
+                            <tbody className="[&_tr]:border-b [&_tr]:border-surface [&_tr:last-child]:border-0">
                                 {clients.map(c => (
                                     <tr key={c.id} className="hover:bg-surface">
                                         <td className="py-1 pl-3">
@@ -111,21 +114,21 @@ export function ClientList() {
                                                 aria-label={`${c.name} 별표`}
                                                 title={c.starred ? '별표 끄기' : '별표 — 목록 위로 올리기'}
                                                 disabled={starBusy}
-                                                className={`rounded px-1.5 py-1 text-lg leading-none hover:bg-line focus-visible:outline-2 focus-visible:outline-primary ${c.starred ? 'text-pending-fg' : 'text-muted'}`}
+                                                className={`rounded px-1.5 py-1 text-lg leading-none hover:bg-line focus-visible:outline-2 focus-visible:outline-primary ${c.starred ? 'text-ink' : 'text-faint'}`}
                                                 onClick={() => toggleStar(c)}
                                             >
                                                 {c.starred ? '★' : '☆'}
                                             </button>
                                         </td>
-                                        <td className="px-3 py-2.5">
-                                            <Link href={`/work/clients/${c.id}`} className="font-semibold text-primary hover:underline">
+                                        <td className="px-3 py-3.5">
+                                            <Link href={`/work/clients/${c.id}`} className="font-semibold hover:text-primary hover:underline">
                                                 {c.name}
                                             </Link>
                                         </td>
-                                        <td className="px-3 py-2.5 text-muted">{CLIENT_KIND_LABEL[c.kind]}</td>
-                                        <td className="px-3 py-2.5 tabular-nums">{c.credentialCount}</td>
-                                        <td className="px-3 py-2.5 tabular-nums">{c.fileCount}</td>
-                                        <td className="px-3 py-2.5 text-muted">{c.hasLegacyMemo ? '있음' : '-'}</td>
+                                        <td className="px-3 py-3.5 text-muted">{CLIENT_KIND_LABEL[c.kind]}</td>
+                                        <td className="px-3 py-3.5 tabular-nums">{c.credentialCount}</td>
+                                        <td className="px-3 py-3.5 tabular-nums">{c.fileCount}</td>
+                                        <td className="px-3 py-3.5 text-muted">{c.hasLegacyMemo ? '있음' : '-'}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -181,7 +184,7 @@ export function ClientFormDialog({
     return (
         <Modal open title={client ? '업체 고치기' : '새 업체'} onClose={onClose} canClose={() => !busy}>
             {message && (
-                <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
+                <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-3.5 text-sm text-rejected-fg">
                     {message}
                 </p>
             )}

@@ -29,7 +29,7 @@ export function ClientMemo({ clientId, memo, unreadable, onChanged }: { clientId
     };
 
     return (
-        <section aria-labelledby="client-memo" className="mt-8">
+        <section aria-labelledby="client-memo" className="rounded-(--radius-card) bg-white p-5 lg:p-6">
             <h2 id="client-memo" className="mb-2 text-lg font-bold">
                 메모
             </h2>

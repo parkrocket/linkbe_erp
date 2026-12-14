@@ -107,13 +107,18 @@ export function ClientDetail({ id }: { id: string }) {
     };
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">
-            <Link href="/work/clients" className="text-sm text-muted hover:text-ink hover:underline">
-                ← 업체 목록
-            </Link>
-            <div className="mt-2 mb-5 flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-bold">{client.name}</h1>
-                <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold text-muted">{CLIENT_KIND_LABEL[client.kind]}</span>
+        // 피그마 '관리자PC_08' 상세 쪽 — 경로·제목·버튼 / 흰 카드 구획(접속정보·예전 메모·첨부·메모·최근 기록)
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
+            <nav aria-label="경로" className="-mb-2 text-[13px] text-muted">
+                <Link href="/work/clients" className="hover:text-ink hover:underline">
+                    거래처 접속정보
+                </Link>
+                <span className="mx-2">/</span>
+                <span className="font-semibold text-primary">{client.name}</span>
+            </nav>
+            <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">{client.name}</h1>
+                <span className="rounded-full border border-line-strong bg-white px-2.5 py-0.5 text-xs font-medium">{CLIENT_KIND_LABEL[client.kind]}</span>
                 <span className="ml-auto flex gap-2">
                     <Button variant="secondary" onClick={() => setDialog('client')}>
                         업체 고치기
@@ -125,12 +130,12 @@ export function ClientDetail({ id }: { id: string }) {
             </div>
 
             {message && (
-                <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
+                <p role="alert" className="rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
                     {message}
                 </p>
             )}
 
-            <section aria-labelledby="client-credentials">
+            <section aria-labelledby="client-credentials" className="rounded-(--radius-card) bg-white p-5 lg:p-6">
                 <div className="mb-2 flex items-center justify-between gap-2">
                     <h2 id="client-credentials" className="text-lg font-bold">
                         접속정보
@@ -151,7 +156,7 @@ export function ClientDetail({ id }: { id: string }) {
             </section>
 
             {client.hasLegacyMemo && (
-                <section aria-labelledby="client-legacy" className="mt-8">
+                <section aria-labelledby="client-legacy" className="rounded-(--radius-card) bg-white p-5 lg:p-6">
                     <h2 id="client-legacy" className="mb-2 text-lg font-bold">
                         예전 메모
                     </h2>
@@ -176,7 +181,7 @@ export function ClientDetail({ id }: { id: string }) {
 
             <ClientMemo clientId={clientId} memo={client.memo} unreadable={client.memoUnreadable} onChanged={refresh} />
 
-            <section aria-labelledby="client-logs" className="mt-8">
+            <section aria-labelledby="client-logs" className="rounded-(--radius-card) bg-white p-5 lg:p-6">
                 <h2 id="client-logs" className="mb-2 text-lg font-bold">
                     최근 기록
                 </h2>
