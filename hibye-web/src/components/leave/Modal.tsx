@@ -39,13 +39,13 @@ export function Modal({ open, title, onClose, children, size = 'md', canClose }:
             aria-labelledby="modal-title"
             // 배경(백드롭) 클릭 시 닫기
             onClick={event => event.target === ref.current && requestClose()}
-            className={`m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} rounded-2xl bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40`}
+            className={`m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} rounded-3xl bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40`}
         >
             {/* 제목은 고정, 본문만 스크롤 — 스크롤바는 팝업 가장자리 쪽(mr-1.5)에 두고 내용과 18px 띄움
                 (팝업마다 스크롤 영역을 따로 만들지 않음 — 모든 팝업 같은 간격) */}
             <div className="flex max-h-[85vh] flex-col">
-                <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-5">
-                    <h2 id="modal-title" className="text-lg font-bold">
+                <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-5 sm:px-8 sm:pt-8">
+                    <h2 id="modal-title" className="text-xl font-bold">
                         {title}
                     </h2>
                     <button
@@ -57,7 +57,7 @@ export function Modal({ open, title, onClose, children, size = 'md', canClose }:
                         <X className="size-5" />
                     </button>
                 </div>
-                <div className="mr-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pl-6 pr-[18px]">{children}</div>
+                <div className="mr-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pl-6 pr-[18px] sm:pb-8 sm:pl-8 sm:pr-[26px]">{children}</div>
             </div>
         </dialog>
     );

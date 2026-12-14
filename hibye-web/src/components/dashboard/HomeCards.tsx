@@ -33,24 +33,31 @@ const MoreLink = ({ href, children }: { href: string; children: ReactNode }) => 
 // ── 숫자 카드 4개: 남은 연차·남은 휴가·이번 달 재택·내 경비 ──
 type Summary = { usedStip: number; plannedStip: number; homeThisMonth: number; homeLimit: number };
 
-export function StatCards({ stip, vaca }: { stip: number | string | null; vaca: number | string | null }) {
-    const [month] = useState(() => kstDate(Date.now()).slice(0, 7));
+// withExpense: 홈은 내 경비까지 4장, 근태 화면은 근태 3장
+export function StatCards({ stip, vaca, withExpense = true }: { stip: number | string | null; vaca: number | string | null; withExpense?: boolean }) {
     const summary = useApiData<Summary>('/api/vacation/summary', undefined, 'GET');
-    const expenses = useApiData<{ expenses?: ExpenseItem[] }>(`/api/work/expenses?month=${month}`, undefined, 'GET');
     const s = summary.state.status === 'ok' ? summary.state.data : null;
-    const mine = expenses.state.status === 'ok' ? (expenses.state.data.expenses ?? []).filter(e => e.isMine) : null;
     return (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <div className={`grid grid-cols-2 gap-3 lg:gap-4 ${withExpense ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
             <Stat label="남은 연차" value={days(Number(stip ?? 0))} accent sub={s ? `올해 사용 ${days(s.usedStip)} · 예정 ${days(s.plannedStip)}` : ' '} />
             <Stat label="남은 휴가" value={days(Number(vaca ?? 0))} sub="경조·포상 휴가" />
             <Stat label="이번 달 재택" value={s ? `${s.homeThisMonth} / ${s.homeLimit}회` : '-'} sub={`한 달 최대 ${s?.homeLimit ?? 2}회`} />
-            <Stat
-                label="이번 달 내 경비"
-                value={mine ? `${mine.length}건 · ${won(mine.reduce((t, e) => t + e.amount, 0))}` : '-'}
-                sub={mine ? `승인 대기 ${mine.filter(e => e.status === 'pending').length}건` : ' '}
-                href="/work/expense"
-            />
+            {withExpense && <ExpenseStat />}
         </div>
+    );
+}
+
+function ExpenseStat() {
+    const [month] = useState(() => kstDate(Date.now()).slice(0, 7));
+    const { state } = useApiData<{ expenses?: ExpenseItem[] }>(`/api/work/expenses?month=${month}`, undefined, 'GET');
+    const mine = state.status === 'ok' ? (state.data.expenses ?? []).filter(e => e.isMine) : null;
+    return (
+        <Stat
+            label="이번 달 내 경비"
+            value={mine ? `${mine.length}건 · ${won(mine.reduce((t, e) => t + e.amount, 0))}` : '-'}
+            sub={mine ? `승인 대기 ${mine.filter(e => e.status === 'pending').length}건` : ' '}
+            href="/work/expense"
+        />
     );
 }
 

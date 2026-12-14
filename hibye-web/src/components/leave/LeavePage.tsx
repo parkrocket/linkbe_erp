@@ -11,7 +11,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
-import { balanceAfter, fromLocalDay, leaveLabel, localDay, toDays } from '@/lib/leave';
+import { StatCards } from '@/components/dashboard/HomeCards';
+import { dayLabel } from '@/lib/adminDashboard';
+import { balanceAfter, fromLocalDay, HOME_LIMIT_PER_MONTH, leaveLabel, localDay } from '@/lib/leave';
 import type { User, VacationRecord } from '@/lib/types';
 import { ApplyDialog } from './ApplyDialog';
 import { Modal } from './Modal';
@@ -28,19 +30,23 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
     const [cancelTarget, setCancelTarget] = useState<VacationRecord | null>(null);
 
     // 신청·취소 후: 목록 다시 불러오고, 남은 일수(서버의 사용자 정보)도 새로 그림
+    // 숫자 카드(사용·예정·재택 횟수)도 다시 불러오게 key를 바꿈
+    const [version, setVersion] = useState(0);
     const refresh = () => {
+        setVersion(v => v + 1);
         reload();
         router.refresh();
     };
 
     const list = state.status === 'ok' ? [...(state.data.vacationList ?? [])].sort((a, b) => a.date.localeCompare(b.date)) : [];
 
+    // 피그마 '관리자PC_02_근태' — 제목·숫자 카드·예정 근태 표·자동 규칙, 신청은 팝업
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8 md:py-10">
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-extrabold tracking-tight">내 근태</h1>
-                    <p className="mt-1 text-sm text-muted">연차·반차·휴가·재택을 신청하고 확인해요.</p>
+                    <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">근태</h1>
+                    <p className="mt-1.5 text-sm text-muted">연차·반차·휴가·재택을 신청하고, 예정된 근태를 취소할 수 있어요. 신청하면 회사 캘린더에 함께 등록돼요.</p>
                 </div>
                 <Button onClick={() => setApplyOpen(true)}>
                     <Plus aria-hidden className="size-4" />
@@ -48,33 +54,57 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
                 </Button>
             </div>
 
-            <dl className="mt-6 grid grid-cols-2 gap-3">
-                <Balance label="남은 연차" value={toDays(user.user_stip)} />
-                <Balance label="남은 휴가" value={toDays(user.user_vaca)} />
-            </dl>
+            <StatCards key={version} stip={user.user_stip ?? null} vaca={user.user_vaca ?? null} withExpense={false} />
 
-            <Card title="예정된 근태" className="mt-4">
+            <Card title={state.status === 'ok' ? `예정된 근태 ${list.length}` : '예정된 근태'}>
                 {state.status === 'loading' && <Skeleton className="h-32 w-full" />}
                 {state.status === 'error' && <ErrorState onRetry={reload} />}
                 {state.status === 'ok' &&
                     (list.length ? (
-                        <ul className="divide-y divide-line">
-                            {list.map(v => (
-                                <li key={v.id ?? v.date} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                                    <span className="min-w-40 text-sm font-medium">{DATE_LABEL.format(new Date(v.date))}</span>
-                                    <LeaveBadge type={v.type} />
-                                    <span className="text-xs text-muted">
-                                        {v.va_datetime && `${APPLIED_LABEL.format(new Date(v.va_datetime))} 신청`}
-                                    </span>
-                                    <Button variant="ghost" className="ml-auto px-3 py-1.5" onClick={() => setCancelTarget(v)}>
-                                        취소
-                                    </Button>
-                                </li>
-                            ))}
-                        </ul>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[32rem] text-sm">
+                                <thead>
+                                    <tr className="bg-surface text-left text-xs text-muted">
+                                        <th className="rounded-l-lg px-4 py-3 font-medium">날짜</th>
+                                        <th className="px-4 py-3 font-medium">종류</th>
+                                        <th className="px-4 py-3 font-medium">일수</th>
+                                        <th className="px-4 py-3 font-medium">신청일</th>
+                                        <th className="rounded-r-lg px-4 py-3">
+                                            <span className="sr-only">취소</span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {list.map(v => (
+                                        <tr key={v.id ?? v.date} className="border-b border-surface last:border-0">
+                                            <td className="px-4 py-4 font-medium tabular-nums">{dayLabel(localDay(v.date))}</td>
+                                            <td className="px-4 py-4">
+                                                <LeaveBadge type={v.type} />
+                                            </td>
+                                            <td className="px-4 py-4 tabular-nums">{DAYS_OF[v.type]}</td>
+                                            <td className="px-4 py-4 text-muted tabular-nums">{v.va_datetime ? APPLIED_LABEL.format(new Date(v.va_datetime)) : '—'}</td>
+                                            <td className="px-4 py-4 text-right">
+                                                <Button variant="secondary" className="px-4 py-2" onClick={() => setCancelTarget(v)}>
+                                                    취소
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     ) : (
                         <EmptyState message="예정된 근태가 없어요" />
                     ))}
+            </Card>
+
+            <Card title="자동 규칙">
+                <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted">
+                    <li>· 매달 1일, 올해 입사한 직원에게 월차 1일이 자동으로 더해져요.</li>
+                    <li>· 재택은 한 달에 {HOME_LIMIT_PER_MONTH}회까지예요. 넘으면 신청할 때 바로 알려줘요.</li>
+                    <li>· 주말·공휴일·지난 날짜는 신청할 수 없어요. 연차·휴가 일수가 바뀌면 누가 왜 바꿨는지 기록에 남아요.</li>
+                    <li>· 반차는 0.5일이 남은 연차에서 빠져요. 지난 근태를 바꿔야 하면 관리자에게 말해 주세요.</li>
+                </ul>
             </Card>
 
             <ApplyDialog
@@ -94,17 +124,8 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
     );
 }
 
-function Balance({ label, value }: { label: string; value: number }) {
-    return (
-        <div className="rounded-(--radius-card) border border-line bg-white px-5 py-4">
-            <dt className="text-xs text-muted">{label}</dt>
-            <dd className="mt-1 text-3xl font-extrabold tabular-nums">
-                {value}
-                <span className="ml-0.5 text-base font-medium text-muted">일</span>
-            </dd>
-        </div>
-    );
-}
+// 표의 '일수' — 재택은 차감이 없어 '—'
+const DAYS_OF: Record<VacationRecord['type'], string> = { day: '1일', half: '0.5일', vacation: '1일', home: '—' };
 
 type CancelProps = { target: VacationRecord | null; user: User; onClose: () => void; onCanceled: () => void };
 

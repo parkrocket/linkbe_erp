@@ -1,6 +1,5 @@
 'use client';
 
-import { ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState } from 'react';
 import { DayButton, DayPicker, type DayButtonProps } from 'react-day-picker';
@@ -26,9 +25,7 @@ import {
 import type { LeaveType, User } from '@/lib/types';
 import { Modal } from './Modal';
 
-// 팀원 근태 점은 한 가지 색(사람 수만) — 종류별 색을 쓰면 '이미 신청'(주황 점)·공휴일(빨강)과 헷갈림.
-// 종류는 툴팁과 아래 명단(배지 색)에서 보여 줌
-const MAX_DOTS = 3; // 칸 하나에 찍는 최대 점, 나머지는 +N
+// 팀원 근태는 날짜 아래 사람 수('팀 N')만 — 종류는 툴팁과 아래 명단(배지 색)에서 보여 줌
 
 // 날짜별 팀원 근태 — 날짜 칸(TeamDayButton)이 읽음. 칸 컴포넌트를 렌더마다 새로 만들면
 // 버튼이 다시 마운트돼 키보드 포커스가 풀리므로, 컴포넌트는 고정하고 데이터만 context로 전달
@@ -44,11 +41,9 @@ function TeamDayButton({ day, modifiers, children, ...props }: DayButtonProps) {
             {show && (
                 <>
                     <span className="sr-only">, 팀원 {team.length}명 근태</span>
-                    <span aria-hidden className="hibye-team-dots">
-                        {team.slice(0, MAX_DOTS).map((_, i) => (
-                            <span key={i} className="hibye-team-dot" />
-                        ))}
-                        {team.length > MAX_DOTS && <span className="hibye-team-more">+{team.length - MAX_DOTS}</span>}
+                    {/* 시안: 날짜 아래 '팀 N'(주황) — 이름·종류는 툴팁과 아래 명단 */}
+                    <span aria-hidden className="hibye-team-count">
+                        팀 {team.length}
                     </span>
                 </>
             )}
@@ -68,12 +63,6 @@ const startOfToday = () => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
-const DATE_LABEL = new Intl.DateTimeFormat('ko-KR', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-});
-
 type Props = {
     open: boolean;
     user: User;
@@ -83,10 +72,9 @@ type Props = {
     onApplied: () => void;
 };
 
-// 1단계: 종류 + 달력에서 여러 날 선택 → 2단계: 최종 확인 후 신청 (사용자 요청)
+// 종류 + 달력에서 여러 날 선택 → 안내 상자에서 차감·남는 일수 확인 후 신청 (12-14 시안: 확인 단계를 한 화면에 합침)
 export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Props) {
     const router = useRouter();
-    const [step, setStep] = useState<'select' | 'confirm'>('select');
     const [type, setType] = useState<LeaveType>('day');
     const [selected, setSelected] = useState<Date[]>([]);
     const [error, setError] = useState('');
@@ -111,7 +99,6 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
     const blocked = dates.length > 0 && preview !== null && !preview.enough;
 
     function close() {
-        setStep('select');
         setSelected([]);
         setMonth(startOfToday());
         setError('');
@@ -135,41 +122,36 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
                 return;
             }
             setError(applyErrorMessage(e));
-            setStep('select');
         } finally {
             setSubmitting(false);
         }
     }
 
-    return (
-        <Modal open={open} title={step === 'select' ? '근태 신청' : '이대로 신청할까요?'} onClose={close}>
-            {step === 'select' ? (
-                <div className="flex flex-col gap-4">
-                    <fieldset>
-                        <legend className="mb-1.5 text-sm font-medium">종류</legend>
-                        <div className="grid grid-cols-4 gap-2">
-                            {LEAVE_TYPES.map(({ type: value, label }) => (
-                                <label
-                                    key={value}
-                                    className="flex cursor-pointer flex-col items-center rounded-lg border border-line px-2 py-2 text-sm transition-colors has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:outline-2 has-focus-visible:outline-primary"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="type"
-                                        value={value}
-                                        checked={type === value}
-                                        onChange={() => setType(value)}
-                                        className="sr-only"
-                                    />
-                                    <span className="font-bold">{label}</span>
-                                    <span className="text-xs text-muted">{COST_LABEL[value]}</span>
-                                </label>
-                            ))}
-                        </div>
-                    </fieldset>
+    const remove = (d: Date) => setSelected(prev => prev.filter(x => x.getTime() !== d.getTime()));
 
-                    <div>
-                        <p className="mb-1 text-sm font-medium">날짜 (여러 날 선택 가능)</p>
+    // 피그마 '관리자PC_02_근태' 신청 팝업 — 한 화면에서 종류·날짜를 고르고, 아래 안내 상자에서 차감·남는 일수를 확인한 뒤 신청
+    return (
+        <Modal open={open} title="근태 신청" onClose={close}>
+            <div className="flex flex-col gap-5">
+                <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">종류</legend>
+                    <div className="flex flex-wrap gap-2">
+                        {LEAVE_TYPES.map(({ type: value, label }) => (
+                            <label
+                                key={value}
+                                title={COST_LABEL[value]}
+                                className="cursor-pointer rounded-lg border border-transparent bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors has-checked:border-primary has-checked:bg-primary-soft has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-primary"
+                            >
+                                <input type="radio" name="type" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+
+                <div>
+                    <p className="mb-2 text-sm font-semibold">날짜 (여러 날 선택 가능)</p>
+                    <div className="rounded-xl border border-line px-3 pt-2 pb-3">
                         <TeamContext.Provider value={team}>
                             <DayPicker
                                 className="hibye-calendar"
@@ -185,95 +167,64 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
                                 disabled={[{ dayOfWeek: [0, 6] }, { before: startOfToday() }, ...takenDates, ...holidayDates]}
                                 // 지난 달로는 이동하지 않음
                                 startMonth={startOfToday()}
-                                modifiers={{
-                                    taken: takenDates,
-                                    holiday: holidayDates,
-                                }}
-                                modifiersClassNames={{
-                                    taken: 'hibye-taken',
-                                    holiday: 'hibye-holiday',
-                                }}
+                                modifiers={{ taken: takenDates, holiday: holidayDates }}
+                                modifiersClassNames={{ taken: 'hibye-taken', holiday: 'hibye-holiday' }}
                             />
                         </TeamContext.Provider>
-                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                            <span>
-                                <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-primary" />
-                                선택
-                            </span>
-                            <span>
-                                <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-pending-fg" />
-                                이미 신청
-                            </span>
-                            <span>
-                                <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-rejected-fg" />
-                                공휴일
-                            </span>
-                            <span className="inline-flex items-center">
-                                <span aria-hidden className="mr-1 inline-flex gap-0.5">
-                                    <span className="hibye-team-dot" />
-                                    <span className="hibye-team-dot" />
-                                </span>
-                                팀원 근태
-                            </span>
-                            <span>주말·공휴일·지난 날짜 선택 불가</span>
+                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-muted">
+                            <Legend color="bg-primary">선택</Legend>
+                            <Legend color="bg-primary-soft">이미 신청</Legend>
+                            <Legend color="bg-dusk">팀원 근태</Legend>
+                            <Legend color="bg-faint">공휴일·주말</Legend>
                         </p>
-                    </div>
-
-                    <Summary count={dates.length} preview={preview} blocked={blocked} type={type} />
-                    {overlaps.length > 0 && <TeamOverlap overlaps={overlaps} />}
-
-                    {error && (
-                        <p role="alert" className="text-sm text-rejected-fg">
-                            {error}
-                        </p>
-                    )}
-
-                    <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={close}>
-                            닫기
-                        </Button>
-                        <Button disabled={dates.length === 0 || blocked} onClick={() => setStep('confirm')}>
-                            다음
-                        </Button>
                     </div>
                 </div>
-            ) : (
-                <div className="flex flex-col gap-4">
-                    <ul className="max-h-60 divide-y divide-line overflow-y-auto">
+
+                {dates.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-primary">선택 {dates.length}일</span>
                         {dates.map(d => (
-                            <li key={d.getTime()} className="flex justify-between py-2.5 text-sm">
-                                <span>{DATE_LABEL.format(d)}</span>
-                                <b className="text-primary">{leaveLabel(type)}</b>
-                            </li>
+                            <button
+                                key={d.getTime()}
+                                type="button"
+                                onClick={() => remove(d)}
+                                aria-label={`${SHORT_DATE.format(d)} 빼기`}
+                                className="rounded-md bg-primary-soft px-2 py-1 text-xs font-medium text-primary hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                            >
+                                {SHORT_DATE.format(d)} ×
+                            </button>
                         ))}
-                    </ul>
-                    <p className="rounded-lg bg-surface px-3 py-2.5 text-sm">
-                        {preview ? (
-                            <>
-                                총 <b>{preview.days}일</b> 차감 · 남은 {preview.label}{' '}
-                                <b>
-                                    {preview.before}일 → {preview.after}일
-                                </b>
-                            </>
-                        ) : (
-                            <>재택 {dates.length}일 · 남은 일수 차감 없음</>
-                        )}
-                        <span className="mt-0.5 block text-xs text-muted">회사 캘린더에 {dates.length}건이 등록돼요.</span>
-                    </p>
-                    <div className="flex justify-between gap-2">
-                        <Button variant="ghost" onClick={() => setStep('select')}>
-                            <ChevronLeft aria-hidden className="size-4" />
-                            날짜 다시 고르기
-                        </Button>
-                        <Button onClick={submit} disabled={submitting}>
-                            {submitting ? '신청 중…' : `${dates.length}일 신청하기`}
-                        </Button>
                     </div>
+                )}
+
+                {overlaps.length > 0 && <TeamOverlap overlaps={overlaps} />}
+                <Summary count={dates.length} preview={preview} blocked={blocked} type={type} />
+
+                {error && (
+                    <p role="alert" className="text-sm text-rejected-fg">
+                        {error}
+                    </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                    <Button variant="secondary" onClick={close}>
+                        취소
+                    </Button>
+                    <Button onClick={submit} disabled={dates.length === 0 || blocked || submitting}>
+                        {submitting ? '신청 중…' : dates.length ? `${dates.length}일 신청하기` : '신청하기'}
+                    </Button>
                 </div>
-            )}
+            </div>
         </Modal>
     );
 }
+
+const Legend = ({ color, children }: { color: string; children: string }) => (
+    <span className="inline-flex items-center gap-1">
+        <span aria-hidden className={`inline-block size-2 rounded-full ${color}`} />
+        {children}
+    </span>
+);
 
 const SHORT_DATE = new Intl.DateTimeFormat('ko-KR', {
     month: 'numeric',
@@ -313,15 +264,16 @@ type SummaryProps = {
 
 // 선택 요약 — 몇 일, 신청 후 남는 일수, 부족하면 이유
 function Summary({ count, preview, blocked, type }: SummaryProps) {
-    const tone = blocked ? 'bg-rejected-bg text-rejected-fg' : 'bg-surface text-muted';
+    const tone = blocked ? 'bg-rejected-bg text-rejected-fg' : count ? 'bg-primary-soft text-ink' : 'bg-surface text-muted';
     let text: string;
     if (count === 0) text = '달력에서 날짜를 눌러 선택해 주세요.';
-    else if (!preview) text = `${count}일 선택 · 재택은 한 달에 최대 ${HOME_LIMIT_PER_MONTH}회까지 신청할 수 있어요.`;
+    else if (!preview) text = `재택 ${count}일 · 남은 일수는 그대로예요. 재택은 한 달에 최대 ${HOME_LIMIT_PER_MONTH}회까지 신청할 수 있어요.`;
     else if (blocked) text = `${count}일 선택 · 남은 ${preview.label}가 ${preview.before}일이라 신청할 수 없어요.`;
-    else text = `${count}일 선택 · 남은 ${preview.label} ${preview.before}일 → ${preview.after}일`;
+    else text = `남은 ${preview.label} ${preview.before}일 → ${preview.after}일 · ${preview.days}일 차감돼요.`;
     return (
-        <p aria-live="polite" className={`rounded-lg px-3 py-2.5 text-sm ${tone}`}>
+        <p aria-live="polite" className={`rounded-[10px] px-4 py-3 text-[13px] leading-relaxed ${tone}`}>
             {text}
+            {count > 0 && !blocked && ` 신청하면 회사 캘린더에 ${count}건이 등록돼요.`}
             {type === 'half' && count > 0 && <span className="block text-xs">반차는 하루 0.5일씩 차감돼요.</span>}
         </p>
     );

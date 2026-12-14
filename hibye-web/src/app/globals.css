@@ -90,12 +90,22 @@ html:has(dialog[open]) {
     }
 }
 
-/* 근태 신청 달력(react-day-picker) — 대표색 적용. 라이브러리 CSS가 나중에 로드되므로 .rdp-root로 우선순위 높임 */
+/* 근태 신청 달력(react-day-picker) — 피그마 '관리자PC_02_근태' 팝업: 네모 칸, 고른 날 파란 칸, 이미 신청 옅은 파랑, 오늘 테두리, 팀원 'N명'(주황)
+   라이브러리 CSS가 나중에 로드되므로 .rdp-root로 우선순위 높임 */
 .rdp-root.hibye-calendar {
     --rdp-accent-color: var(--color-primary);
     --rdp-accent-background-color: var(--color-primary-soft);
-    --rdp-day-height: 40px;
-    --rdp-day-width: 40px;
+    --rdp-day-height: 46px;
+    --rdp-day-width: 48px;
+    --rdp-today-color: var(--color-ink);
+}
+/* 휴대폰: 7칸이 팝업 안에 들어가게 칸을 줄임 */
+@media (max-width: 480px) {
+    .rdp-root.hibye-calendar {
+        --rdp-day-width: 36px;
+        --rdp-day-height: 42px;
+        --rdp-nav-height: 2.25rem;
+    }
 }
 /* 창 너비에 맞춤 — 기본 max-width: fit-content 때문에 왼쪽에 몰려 오른쪽이 비어 보였음 */
 .rdp-root.hibye-calendar .rdp-months,
@@ -104,75 +114,66 @@ html:has(dialog[open]) {
     width: 100%;
     max-width: none;
 }
-/* 칸은 균등 분배, 날짜 원은 40px로 각 칸 가운데 */
+.rdp-root.hibye-calendar .rdp-month_caption {
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+}
+.rdp-root.hibye-calendar .rdp-weekday {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-muted);
+}
+.rdp-root.hibye-calendar .rdp-weekday:first-child {
+    color: var(--color-rejected-fg);
+}
+/* 칸은 균등 분배, 날짜 칸은 둥근 네모로 각 칸 가운데 */
 .rdp-root.hibye-calendar .rdp-day {
     width: auto;
 }
 .rdp-root.hibye-calendar .rdp-day_button {
+    position: relative;
+    flex-direction: column;
+    gap: 1px;
     width: var(--rdp-day-width);
+    max-width: 100%;
     height: var(--rdp-day-height);
     margin: 0 auto;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 0;
 }
-/* 선택한 날: 채운 원 (기본은 테두리만이라 잘 안 보임) */
+.rdp-root.hibye-calendar .rdp-disabled .rdp-day_button {
+    color: var(--color-faint);
+    font-weight: 400;
+}
+.rdp-root.hibye-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+    box-shadow: inset 0 0 0 1.5px var(--color-primary);
+}
+/* 고른 날: 채운 파란 칸 */
 .rdp-root.hibye-calendar .rdp-selected .rdp-day_button {
     background: var(--color-primary);
     color: #fff;
-    border-color: var(--color-primary);
 }
-/* 공휴일: 빨간 글자 (선택 불가라 흐려지는 기본 스타일 위에서도 구분되게) */
+/* 공휴일: 빨간 글자 */
 .rdp-root.hibye-calendar .hibye-holiday .rdp-day_button {
     color: var(--color-rejected-fg);
-    font-weight: 700;
 }
-/* 팀원 근태: 날짜 아래 작은 점(사람 수, 최대 3 + N) — 고른 날(채운 원)에서는 흰 점 */
-.hibye-team-dot {
-    display: inline-block;
-    width: 4px;
-    height: 4px;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--color-primary) 45%, transparent);
-}
-.rdp-root.hibye-calendar .rdp-day_button {
-    position: relative;
-}
-.rdp-root.hibye-calendar .hibye-team-dots {
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    pointer-events: none;
-}
-.rdp-root.hibye-calendar .hibye-team-more {
-    font-size: 8px;
-    line-height: 1;
-    font-weight: 700;
+/* 이미 신청한 날: 옅은 파랑 칸 */
+.rdp-root.hibye-calendar .hibye-taken .rdp-day_button {
+    background: var(--color-primary-soft);
     color: var(--color-primary);
 }
-.rdp-root.hibye-calendar .rdp-selected .hibye-team-dot {
-    background: rgb(255 255 255 / 0.85);
+/* 팀원 근태: 날짜 아래 '팀 N' — 고른 날(파란 칸)에서는 흰 글자 */
+.hibye-team-count {
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--color-dusk);
 }
-.rdp-root.hibye-calendar .rdp-selected .hibye-team-more {
-    color: #fff;
-}
-/* 이미 신청한 날: 회색 + 주황 점 */
-.rdp-root.hibye-calendar .hibye-taken .rdp-day_button {
-    background: var(--color-neutral-bg);
-    text-decoration: line-through;
-    position: relative;
-}
-.rdp-root.hibye-calendar .hibye-taken .rdp-day_button::after {
-    content: '';
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    width: 4px;
-    height: 4px;
-    margin-left: -2px;
-    border-radius: 9999px;
-    background: var(--color-pending-fg);
+.rdp-root.hibye-calendar .rdp-selected .hibye-team-count {
+    color: rgb(255 255 255 / 0.85);
 }
 
 /* 새 랜딩 — 공용 헤더·푸터 대신 랜딩 자체 내비·푸터 (data-landing이 있는 화면만, JS 없이) */
