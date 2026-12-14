@@ -28,7 +28,7 @@ exports.list = handle(async (req, res) => {
     if (before !== undefined && !beforeId) return fail(res, 400, 'Invalid before');
     const r = await Notification.list(whoOf(req), { category: category ?? null, unread: unread === '1', before: beforeId });
     res.json({
-        items: r.items.map(x => ({ id: x.id, category: x.category, title: x.title, body: x.body, href: x.href, createdAt: x.created_at, read: Boolean(Number(x.read)) })),
+        items: r.items.map(x => ({ id: x.id, category: x.category, title: x.title, body: x.body, href: x.href, createdAt: new Date(Number(x.created_sec) * 1000).toISOString(), read: Boolean(Number(x.read)) })),
         hasMore: r.hasMore,
     });
 });

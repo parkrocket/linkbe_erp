@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, Suspense, useContext, useState, type ReactNode } from 'react';
 import { apiFetch } from '@/lib/api';
 import { GlobalSearch } from './GlobalSearch';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { activeNavItem, isNavActive, type NavBadge, type NavGroup } from '@/lib/adminNav';
 
 // 로그인 후 공통 틀(피그마 Page 2_최종 '관리자PC' 사이드바·Top Bar·관리자M 하단 탭)의 화면 쪽 조각
@@ -165,6 +166,10 @@ export function TopBar() {
             <Link href="/vaca" className="rounded-full bg-primary px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 근태 신청
             </Link>
+            {/* 알림 버튼은 화면 이동 때 건수를 다시 받으려고 usePathname → Suspense 안 */}
+            <Suspense fallback={null}>
+                <NotificationBell />
+            </Suspense>
             <a
                 href={SITE_URL}
                 target="_blank"

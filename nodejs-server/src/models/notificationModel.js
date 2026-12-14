@@ -36,7 +36,7 @@ Notification.list = async (who, { category = null, unread = false, before = null
     if (before) conds.push('n.id < ?') && params.push(before);
     if (unread) conds.push('r.mb_no IS NULL');
     const [rows] = await pool.query(
-        `SELECT n.id, n.category, n.title, n.body, n.href, n.created_at, (r.mb_no IS NOT NULL) AS \`read\`
+        `SELECT n.id, n.category, n.title, n.body, n.href, UNIX_TIMESTAMP(n.created_at) AS created_sec, (r.mb_no IS NOT NULL) AS \`read\`
          FROM lk_notification n LEFT JOIN lk_notification_read r ON r.notification_id = n.id AND r.mb_no = ?
          WHERE ${conds.join(' AND ')} ORDER BY n.id DESC LIMIT ${size + 1}`,
         params,

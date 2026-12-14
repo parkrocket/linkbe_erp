@@ -74,9 +74,10 @@ const last = () => calls[calls.length - 1];
         return res;
     };
     for (const query of [{ category: 'x' }, { before: 'abc' }, { before: '0' }]) assert.deepStrictEqual((await call(ctrl.list, { query })).code, 400, JSON.stringify(query));
-    answer = async sql => (/LIMIT/.test(sql) ? [[{ id: 9, category: 'pay', title: 't', body: '', href: '/x', created_at: 'c', read: 1 }]] : [[]]);
+    answer = async sql => (/LIMIT/.test(sql) ? [[{ id: 9, category: 'pay', title: 't', body: '', href: '/x', created_sec: 1765700000, read: 1 }]] : [[]]);
     let res = await call(ctrl.list, { query: { category: 'pay', unread: '1' } });
-    assert.deepStrictEqual(res.body, { items: [{ id: 9, category: 'pay', title: 't', body: '', href: '/x', createdAt: 'c', read: true }], hasMore: false });
+    // 시각은 UNIX 초 → ISO(UTC) — 서버·DB 시간대 설정과 무관
+    assert.deepStrictEqual(res.body, { items: [{ id: 9, category: 'pay', title: 't', body: '', href: '/x', createdAt: '2025-12-14T08:13:20.000Z', read: true }], hasMore: false });
     assert.strictEqual(res.headers['Cache-Control'], 'no-store');
     // 관리자면 권한 4개 모두 켜짐 → visible params에 회사 3번 3개
     await call(ctrl.list, { userRole: 'admin', expenseApprover: true, workDoc: true }); // requireAuth는 관리자에게 두 권한을 켬
