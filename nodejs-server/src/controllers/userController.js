@@ -8,6 +8,7 @@ const { escapeSlack } = require('../utils/slackEscape');
 const Company = require('../models/companyModel');
 const { normalizeIp } = require('../utils/ipBlock');
 const slack = require('../utils/slack'); // 호출 시점에 slack.sendSlackMessage 참조 (점검 스크립트에서 가짜 교체 가능)
+const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
 const ADMIN_URL = 'https://hibye.kr/admin/pending'; // 가입 승인 화면
 
@@ -96,6 +97,7 @@ exports.register = async (req, res) => {
 
     // 알림 실패는 가입 결과에 영향 없음 (sendSlackMessage가 오류를 기록만 함)
     await slack.sendSlackMessage('#hibye-관리', `${escapeSlack(input.name)}님이 가입 승인을 기다리고 있어요 → ${ADMIN_URL}`);
+    await notify({ cpId: input.cpId, audience: 'admin', category: 'system', title: `새 직원 가입 신청 · ${input.name}`, body: '가입 승인에서 승인하거나 거절해 주세요', href: '/admin/pending' });
     return res.status(200).json({ registerSuccess: true });
 };
 

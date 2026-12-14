@@ -9,6 +9,7 @@ const Gtw = require('../models/gtwModel');
 const Vca = require('../models/vacationModel');
 const Apply = require('../models/applyModel');
 const { escapeSlack } = require('../utils/slackEscape');
+const { notifyLeave } = require('../utils/notify');
 const moment = require('moment');
 const { WebClient } = require('@slack/web-api');
 
@@ -150,6 +151,7 @@ const handleInteractions = async (req, res) => {
 
             // 알림은 신청이 성공한 뒤에만 (알림 실패가 신청 결과를 바꾸지 않도록 기록만)
             await sendSlackMessage('#출퇴근', message).catch(e => console.error('slack notify failed:', e.message));
+            await notifyLeave(userEmail, selectedOption, [selectedDate]); // 관리자 웹 알림(실패해도 throw 없음)
             return res.status(200).json({ response_action: 'clear' });
         }
         return res.status(200).json({

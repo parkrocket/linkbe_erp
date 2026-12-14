@@ -28,6 +28,7 @@ if (process.env.NODE_ENV === 'production') {
     require('./controllers/homepageCron.js'); // 홈페이지 문의 3년 보관 후 삭제
     require('./controllers/shopCron.js'); // 개인결제 주문 5년 보관·결제 대기 7일 후 삭제
     require('./controllers/holidayCron.js'); // 공휴일(특일정보 API) 매일 갱신
+    require('./controllers/notificationCron.js'); // 계약 만료 알림·90일 지난 알림 정리
 }
 
 app.use(requestIp.mw());

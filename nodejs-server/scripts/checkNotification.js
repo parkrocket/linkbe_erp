@@ -91,6 +91,28 @@ const last = () => calls[calls.length - 1];
     answer = async () => [[{ category: 'pay', n: 2 }, { category: 'leave', n: 1 }]];
     assert.deepStrictEqual((await call(ctrl.unreadCount, {})).body, { count: 3, byCategory: { pay: 2, leave: 1 } });
 
+    // ── 계약 만료 크론: D-60·30·7인 진행 중 계약만, 같은 날 두 번 돌려도 dedupe 키가 같음 ──
+    const cron = require('../src/controllers/notificationCron');
+    calls.length = 0;
+    answer = async sql =>
+        /FROM wk_site_contract/.test(sql) ? [[{ id: 4, cp_id: 3, company_name: '업체A', end_date: '2027-01-13', d: 30 }]] : [{ affectedRows: 1 }];
+    await cron.contractAlerts('2026-12-14');
+    await cron.contractAlerts('2026-12-14');
+    const sel = calls.find(c => /FROM wk_site_contract/.test(c.sql));
+    assert.ok(/status = 'run'/.test(sel.sql) && /IN \(60, 30, 7\)/.test(sel.sql));
+    assert.deepStrictEqual(sel.params, ['2026-12-14']);
+    const inserts = calls.filter(c => /INSERT IGNORE INTO lk_notification /.test(c.sql));
+    assert.strictEqual(inserts.length, 2);
+    assert.ok(inserts.every(c => c.params.includes('site-contract:4:2027-01-13:D-30')), 'dedupe 키');
+    assert.ok(inserts[0].params.includes('workdoc') && inserts[0].params.includes(3));
+
+    // 근태 알림: 이름·회사를 찾아 관리자 알림, 날짜 MM/DD
+    const { notifyLeave } = require('../src/utils/notify');
+    calls.length = 0;
+    answer = async sql => (/FROM lk_user/.test(sql) ? [[{ user_name: '박OO', cp_id: 3 }]] : [{ affectedRows: 1 }]);
+    await notifyLeave('a@x.kr', 'half', ['2026-12-24', '2026-12-26']);
+    assert.ok(last().params.includes('반차 신청 · 박OO') && last().params.includes('12/24, 12/26') && last().params.includes('admin'));
+
     console.log('checkNotification: 모든 점검 통과');
 })().catch(e => {
     console.error(e);

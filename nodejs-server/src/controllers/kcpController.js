@@ -4,6 +4,7 @@ const Order = require('../models/orderModel');
 const kcp = require('../utils/kcp'); // 호출 시점 참조 (점검에서 가짜 교체)
 const { notify, kstStamp } = require('./shopController');
 const { escapeSlack } = require('../utils/slackEscape');
+const { notify: webNotify } = require('../utils/notify'); // 웹 알림(Slack notify와 별개, 실패해도 throw 없음)
 
 // KCP 결제창이 돌아오는 곳(POST /api/public/shop/kcp/return?order=…) — 여기서 실제 승인. 금액은 DB 값만, 고객 화면엔 KCP 메시지를 넘기지 않음
 const ORDER_NO = /^LB\d{16}$/;
@@ -181,5 +182,13 @@ async function handleReturn(req, res, no, result) {
     await notify(
         `[결제 완료] ${escapeSlack(order.product_title)} ${amount.toLocaleString('en-US')}원 ${METHOD_LABEL[order.pay_method] || order.pay_method} — ${escapeSlack(order.buyer_name)}님`,
     );
+    await webNotify({
+        cpId: null,
+        audience: 'homepage',
+        category: 'pay',
+        title: `결제 완료 · ${order.buyer_name}`,
+        body: `${order.product_title} · ${amount.toLocaleString('ko-KR')}원 · ${METHOD_LABEL[order.pay_method] || order.pay_method}`,
+        href: `/admin/homepage/orders?open=${order.id}`,
+    });
     res.redirect(303, result('?pay=ok'));
 }

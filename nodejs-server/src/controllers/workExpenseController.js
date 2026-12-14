@@ -4,6 +4,7 @@ const { EXPENSE_STATUSES, validateExpense, parseMonth } = require('../utils/expe
 const { escapeSlack } = require('../utils/slackEscape');
 const slackDm = require('../utils/slackDm'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
 const slack = require('../utils/slack'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
+const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
 // 경비 API — requireAuth 뒤. 모든 조회·변경은 req.userCpId 범위, 권한 판단은 req.expenseApprover
 
@@ -93,6 +94,14 @@ exports.create = handle(async (req, res) => {
     // #결제 채널에 알림(11-05 사용자 결정 — 예전엔 승인 권한자 개인 DM). 실패해도 이미 응답함
     const text = `새 경비 기안: ${escapeSlack(checked.value.title)} · ${won(checked.value.amount)} · ${escapeSlack(me.user_name)} → https://hibye.kr/work/expense`;
     await slack.sendSlackMessage(process.env.SLACK_SHOP_CHANNEL || '#결제', text).catch(() => {});
+    await notify({
+        cpId: req.userCpId,
+        audience: 'expense',
+        category: 'pay',
+        title: `새 경비 기안 · ${me.user_name}`,
+        body: `${checked.value.title} · ${won(checked.value.amount)}`,
+        href: '/work/expense',
+    });
 });
 
 exports.update = handle(async (req, res) => {
@@ -134,6 +143,18 @@ exports.changeStatus = handle(async (req, res) => {
     // 기안자에게 DM (본인이 바꿨거나 이메일이 없으면 생략)
     if (row.writer_email && row.writer_no !== me.mb_no) {
         await dm(row.writer_email, `경비 '${escapeSlack(row.title)}'이 ${STATUS_PHRASE[to]} (${won(row.amount)})`);
+    }
+    // 웹 알림도 기안자 본인에게(본인이 바꾼 건 생략)
+    if (row.writer_no && row.writer_no !== me.mb_no) {
+        await notify({
+            cpId: req.userCpId,
+            audience: 'user',
+            targetMbNo: row.writer_no,
+            category: 'pay',
+            title: `내 경비가 ${STATUS_PHRASE[to]}`,
+            body: `${row.title} · ${won(row.amount)} · ${me.user_name}`,
+            href: '/work/expense',
+        });
     }
 });
 

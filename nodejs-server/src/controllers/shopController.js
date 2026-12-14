@@ -7,6 +7,7 @@ const rateLimit = require('../utils/rateLimit');
 const { escapeSlack } = require('../utils/slackEscape');
 const { publicFileUrl } = require('../utils/uploads');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
+const { notify: webNotify } = require('../utils/notify'); // 웹 알림(Slack notify와 별개, 실패해도 throw 없음)
 
 // 고객 상품 조회·주문 API(/api/public/shop/*) — 금액·상품명·주문자는 항상 DB 값, 화면이 보낸 amount 등은 읽지 않음
 const HOUR = 60 * 60 * 1000;
@@ -188,10 +189,11 @@ exports.createOrder = handle(async (req, res) => {
     };
     // 주문번호 중복(같은 초·같은 난수)이면 한 번만 다시 시도
     let orderNo;
+    let orderId;
     for (let attempt = 0; ; attempt++) {
         orderNo = makeOrderNo();
         try {
-            await Order.create({ ...row, order_no: orderNo, history: `${kstStamp()} 주문 생성` });
+            orderId = await Order.create({ ...row, order_no: orderNo, history: `${kstStamp()} 주문 생성` });
             break;
         } catch (error) {
             if (error.code !== 'ER_DUP_ENTRY' || attempt >= 1) throw error;
@@ -200,6 +202,14 @@ exports.createOrder = handle(async (req, res) => {
 
     if (isDeposit) {
         await notify(`[무통장 주문] ${escapeSlack(product.title)} ${row.amount.toLocaleString('en-US')}원 — ${escapeSlack(member.name)}님 (입금자: ${escapeSlack(depositName)})`);
+        await webNotify({
+            cpId: null,
+            audience: 'homepage',
+            category: 'pay',
+            title: `입금 확인 필요 · ${member.name}`,
+            body: `${product.title} · ${row.amount.toLocaleString('ko-KR')}원 · 무통장입금`,
+            href: `/admin/homepage/orders?open=${orderId}`,
+        });
         return res.json({ orderNo });
     }
 

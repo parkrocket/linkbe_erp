@@ -4,6 +4,7 @@ const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, remove
 const { validateInquiry, KINDS } = require('../utils/inquiryValidation');
 const { escapeSlack } = require('../utils/slackEscape');
 const slack = require('../utils/slack'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
+const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
 const MAX_FILES = 3;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -127,14 +128,23 @@ exports.createInquiry = handle(async (req, res) => {
     if (files.length > MAX_FILES || !files.every(fileOk)) return res.status(400).json({ error: 'Invalid file' });
 
     const stored = files.map(f => saveUpload(f, 'private'));
+    let inquiryId;
     try {
-        await Homepage.createInquiryWithFiles({ ...input.value, ip: clientIp }, stored);
+        inquiryId = await Homepage.createInquiryWithFiles({ ...input.value, ip: clientIp }, stored);
     } catch (error) {
         stored.forEach(f => removeUpload(f.storedName, 'private')); // DB 저장 실패 → 써 둔 파일 정리
         throw error;
     }
 
     // 알림은 저장 후 — 연락처·내용은 넣지 않음(개인정보), 실패해도 접수는 성공
+    await notify({
+        cpId: null,
+        audience: 'homepage',
+        category: 'inquiry',
+        title: `새 ${KIND_LABEL[kind]} · ${input.value.company}`,
+        body: `${input.value.name}님`,
+        href: `/admin/homepage/inquiries?open=${inquiryId}`,
+    });
     try {
         const v = input.value;
         await slack.sendSlackMessage('#hibye-관리', `[${KIND_LABEL[kind]}] ${escapeSlack(v.company)} ${escapeSlack(v.name)}님 → https://hibye.kr/admin/homepage/inquiries`);
