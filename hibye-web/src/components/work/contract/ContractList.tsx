@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
+import { Plus } from 'lucide-react';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -23,7 +24,11 @@ type ListResponse = {
 
 const STATUS_TONE: Record<ContractStatus, BadgeTone> = { active: 'info', unpaid: 'pending', paid: 'approved', hold: 'neutral', cancelled: 'rejected' };
 const SELECT_CLASS =
-    'rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+    'rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+// 목록 위 요약(GET /api/work/contracts/summary) — 회사 전체 값
+type Summary = { total: number; byStatus: Record<ContractStatus, number>; monthCount: number; monthTotal: number; receivable: number; noInvoice: number };
+// 상태 탭 순서(시안): 전체·진행·미수 있음·완납·보류·취소
+const STATUS_TABS: ContractStatus[] = ['active', 'unpaid', 'paid', 'hold', 'cancelled'];
 const SIZE = 20;
 
 type Filters = { categoryId: string; status: string; from: string; to: string; q: string };
@@ -41,6 +46,8 @@ export function ContractList() {
 
     const list = useApiData<ListResponse>(`/api/work/contracts?${params}`, undefined, 'GET');
     const cats = useApiData<{ categories: Category[] }>('/api/work/doc-settings', undefined, 'GET');
+    const sum = useApiData<Summary>('/api/work/contracts/summary', undefined, 'GET');
+    const summary = sum.state.status === 'ok' ? sum.state.data : null;
     const data = list.state.status === 'ok' ? list.state.data : null;
     const categories = cats.state.status === 'ok' ? cats.state.data.categories : [];
     const [today] = useState(() => kstDate(Date.now())); // 화면을 연 시점의 KST 오늘
@@ -52,14 +59,42 @@ export function ContractList() {
         setPage(1);
     };
     const set = (key: keyof Filters, value: string) => setDraft(prev => ({ ...prev, [key]: value }));
+    // 상태 탭은 누르면 바로 조회(다른 입력 칸은 조회 버튼으로)
+    const pickStatus = (status: string) => {
+        setDraft(prev => ({ ...prev, status }));
+        setApplied(prev => ({ ...prev, status }));
+        setPage(1);
+    };
 
     return (
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-bold">견적·계약서</h1>
+        // 피그마 '관리자PC_05_견적·계약서_목록' — 제목·설명 / 상태 탭(건수) / 검색 / 숫자 카드 3장 / 표
+        <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">견적·계약서</h1>
+                    <p className="mt-1.5 text-sm text-muted">견적서와 계약서를 한곳에서 관리해요. 입금·미수·계산서 발행까지 함께 봐요.</p>
+                </div>
                 <Link href="/work/contracts/new" className={buttonClass('primary')}>
+                    <Plus aria-hidden className="size-4" />
                     새 계약
                 </Link>
+            </div>
+
+            <div role="group" aria-label="상태" className="flex flex-wrap gap-2">
+                {[{ key: '', label: '전체', n: summary?.total }, ...STATUS_TABS.map(k => ({ key: k, label: CONTRACT_STATUS_LABEL[k], n: summary?.byStatus[k] }))].map(t => (
+                    <button
+                        key={t.key || 'all'}
+                        type="button"
+                        aria-pressed={applied.status === t.key}
+                        onClick={() => pickStatus(t.key)}
+                        className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-primary ${
+                            applied.status === t.key ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:bg-surface'
+                        }`}
+                    >
+                        {t.label}
+                        {t.n !== undefined && ` ${t.n.toLocaleString('ko-KR')}`}
+                    </button>
+                ))}
             </div>
 
             <form onSubmit={submit} className="flex flex-wrap items-center gap-2" role="search" aria-label="계약 검색">
@@ -68,14 +103,6 @@ export function ContractList() {
                     {categories.map(c => (
                         <option key={c.id} value={c.id}>
                             {c.name}
-                        </option>
-                    ))}
-                </select>
-                <select aria-label="상태" className={SELECT_CLASS} value={draft.status} onChange={e => set('status', e.target.value)}>
-                    <option value="">전체 상태</option>
-                    {(Object.keys(CONTRACT_STATUS_LABEL) as ContractStatus[]).map(s => (
-                        <option key={s} value={s}>
-                            {CONTRACT_STATUS_LABEL[s]}
                         </option>
                     ))}
                 </select>
@@ -89,59 +116,67 @@ export function ContractList() {
                     aria-label="업체명"
                     placeholder="업체명"
                     maxLength={100}
-                    className={`${SELECT_CLASS} w-40`}
+                    className={`${SELECT_CLASS} w-48`}
                     value={draft.q}
                     onChange={e => set('q', e.target.value)}
                 />
-                <Button type="submit" variant="secondary">
+                <Button type="submit" className="bg-ink! hover:bg-ink/85!">
                     조회
                 </Button>
             </form>
 
+            {summary && (
+                <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+                    <SumCard label="이번 달 계약" value={`${summary.monthCount}건 · ${formatWon(summary.monthTotal)}`} sub="계약일 기준 · 총액(VAT 포함)" />
+                    <SumCard label="미수 합계" value={formatWon(summary.receivable)} accent />
+                    <SumCard label="계산서 미발행" value={`${summary.noInvoice}건`} sub="미수 있는 계약 기준" />
+                </div>
+            )}
+
             {data?.companyTotals && (
-                <p className="mt-4 rounded-lg bg-surface px-4 py-3 text-sm" aria-live="polite">
+                <p className="rounded-lg bg-white px-4 py-3 text-sm" aria-live="polite">
                     이 업체 입금 합계 <strong>{formatWon(data.companyTotals.paid)}</strong> · 미수 합계 <strong>{formatWon(data.companyTotals.receivable)}</strong>
                 </p>
             )}
 
-            <div className="mt-4">
+            <div className="rounded-(--radius-card) bg-white p-2 lg:p-3">
                 {list.state.status === 'loading' && <Skeleton className="h-72 w-full" />}
                 {list.state.status === 'error' && <ErrorState onRetry={list.reload} />}
                 {/* 칸이 11개라 본문 폭(max-w-page) 안에 들어가도록 칸 여백·긴 글 칸 폭을 줄임 — 더 좁은 화면은 표 안에서만 가로로 밀림 */}
                 {data &&
                     (data.contracts.length ? (
-                        <div className="overflow-x-auto rounded-lg border border-line">
+                        <div className="overflow-x-auto">
                             <table className="w-full min-w-[56rem] text-left text-sm">
                                 <caption className="sr-only">견적·계약서 목록</caption>
-                                <thead className="bg-surface text-xs text-muted">
+                                <thead className="text-xs text-muted [&_th]:bg-surface [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg">
                                     <tr>
                                         {['문서번호', '분류', '업체명', '프로젝트명', '계약일', '총액(VAT 포함)', '입금', '미수', '상태', '계산서', '납품'].map(h => (
-                                            <th key={h} scope="col" className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3 font-semibold">
+                                            <th key={h} scope="col" className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3 font-medium">
                                                 {h}
                                             </th>
                                         ))}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-line">
+                                <tbody className="[&_tr]:border-b [&_tr]:border-surface [&_tr:last-child]:border-0">
                                     {data.contracts.map(r => (
                                         <tr key={r.id} className="hover:bg-surface">
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 tabular-nums">
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 tabular-nums">
                                                 <Link href={`/work/contracts/${r.id}`} className="font-semibold text-primary hover:underline">
                                                     {r.docNo}
                                                 </Link>
                                             </td>
-                                            <td className="max-w-28 truncate whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 text-xs text-muted" title={r.categoryName || undefined}>{r.categoryName || '-'}</td>
-                                            <td className="max-w-40 truncate whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 font-semibold" title={r.companyName}>{r.companyName}</td>
-                                            <td className="max-w-48 truncate whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5" title={r.projectName}>{r.projectName}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 tabular-nums">{r.contractDate || '-'}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.total + vat(r.total))}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.paidAmount)}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.receivable)}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5">
+                                            <td className="max-w-28 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-xs text-muted" title={r.categoryName || undefined}>{r.categoryName || '-'}</td>
+                                            <td className="max-w-40 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 font-semibold" title={r.companyName}>{r.companyName}</td>
+                                            <td className="max-w-48 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5" title={r.projectName}>{r.projectName}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 tabular-nums">{r.contractDate || '-'}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.total + vat(r.total))}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.paidAmount)}</td>
+                                            <td className={`whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-right tabular-nums ${r.receivable > 0 ? 'text-rejected-fg' : ''}`}>{formatWon(r.receivable)}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5">
                                                 <Badge tone={STATUS_TONE[r.status]}>{CONTRACT_STATUS_LABEL[r.status]}</Badge>
                                             </td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5">{r.invoiceIssued ? '발행' : '-'}</td>
-                                            <td className="whitespace-nowrap px-1.5 py-2 first:pl-3 last:pr-3.5 tabular-nums">{deliveryDday(r, today)}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-center">{r.invoiceIssued ? '발행' : '-'}</td>
+                                            <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 tabular-nums">{deliveryDday(r, today)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -153,24 +188,34 @@ export function ContractList() {
             </div>
 
             {data && data.total > data.size && (
-                <nav aria-label="페이지 이동" className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm sm:gap-3">
-                    <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(1)}>
+                <nav aria-label="페이지 이동" className="flex flex-wrap items-center justify-center gap-1 text-[13px] sm:gap-2">
+                    <Button variant="ghost" className="px-3 py-1.5" disabled={page <= 1} onClick={() => setPage(1)}>
                         처음
                     </Button>
-                    <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                    <Button variant="ghost" className="px-3 py-1.5" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                         이전
                     </Button>
                     <span aria-live="polite">
                         {page} / {lastPage}
                     </span>
-                    <Button variant="secondary" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
+                    <Button variant="ghost" className="px-3 py-1.5" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
                         다음
                     </Button>
-                    <Button variant="secondary" disabled={page >= lastPage} onClick={() => setPage(lastPage)}>
+                    <Button variant="ghost" className="px-3 py-1.5" disabled={page >= lastPage} onClick={() => setPage(lastPage)}>
                         마지막
                     </Button>
                 </nav>
             )}
         </main>
+    );
+}
+
+function SumCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
+    return (
+        <div className="min-w-0 rounded-(--radius-card) bg-white p-4 lg:p-5">
+            <p className="truncate text-[13px] font-semibold text-muted">{label}</p>
+            <p className={`mt-1.5 truncate text-[22px] font-bold tabular-nums lg:text-[26px] ${accent ? 'text-primary' : ''}`}>{value}</p>
+            {sub && <p className="mt-1 truncate text-xs text-faint">{sub}</p>}
+        </div>
     );
 }

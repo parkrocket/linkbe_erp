@@ -61,6 +61,31 @@ Contract.list = async (cpId, { categoryId, status, from, to, q, page = 1, size =
     return { rows, total: Number(count.n) };
 };
 
+// 목록 위 요약(12-14 시안) — 상태별 건수, 이번 달(KST) 계약 건수·총액(VAT 포함), 미수 합계, 미수 있는데 계산서 미발행 건수
+// 필터와 무관한 회사 전체 값. 부가세는 contractCalc와 같은 floor
+Contract.summary = async cpId => {
+    const sum = cond => `COALESCE(SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END), 0)`;
+    const thisMonth = "DATE_FORMAT(contract_date, '%Y-%m') = DATE_FORMAT(CONVERT_TZ(NOW(), @@session.time_zone, '+09:00'), '%Y-%m')";
+    const [[r]] = await pool.query(
+        `SELECT COUNT(*) AS total,
+                ${Object.entries(STATUS_SQL).map(([k, cond]) => `${sum(cond)} AS st_${k}`).join(', ')},
+                ${sum(thisMonth)} AS month_count,
+                COALESCE(SUM(CASE WHEN ${thisMonth} THEN total + IF(total >= 0, FLOOR(total * 0.1), -FLOOR(-total * 0.1)) ELSE 0 END), 0) AS month_total,
+                COALESCE(SUM(CASE WHEN ${STATUS_SQL.unpaid} THEN ${RECEIVABLE_SQL} ELSE 0 END), 0) AS receivable,
+                ${sum(`${STATUS_SQL.unpaid} AND invoice_issued = 0`)} AS no_invoice
+         FROM wk_contract WHERE cp_id = ?`,
+        [cpId],
+    );
+    return {
+        total: Number(r.total),
+        byStatus: Object.fromEntries(Object.keys(STATUS_SQL).map(k => [k, Number(r[`st_${k}`])])),
+        monthCount: Number(r.month_count),
+        monthTotal: Number(r.month_total),
+        receivable: Number(r.receivable),
+        noInvoice: Number(r.no_invoice),
+    };
+};
+
 Contract.companyTotals = async (cpId, q) => {
     const conds = ['cp_id = ?'];
     const params = [cpId];

@@ -107,6 +107,11 @@ exports.list = handle(async (req, res) => {
     res.json({ contracts: rows.map(toRow), total, page, size, companyTotals });
 });
 
+// 목록 위 요약(상태별 건수·이번 달·미수·계산서 미발행) — 회사 전체
+exports.summary = handle(async (req, res) => {
+    res.json(await Contract.summary(req.userCpId));
+});
+
 exports.companies = handle(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     if (!q) return res.json({ companies: [] });

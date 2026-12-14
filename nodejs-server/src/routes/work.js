@@ -32,6 +32,7 @@ router.delete('/site-contracts/:id', siteContract.remove);
 
 router.get('/contracts', contract.list);
 router.get('/contracts/companies', contract.companies); // :id보다 먼저
+router.get('/contracts/summary', contract.summary); // :id보다 먼저
 router.post('/contracts', contract.create);
 router.get('/contracts/:id', contract.detail);
 router.post('/contracts/:id', contract.update);
