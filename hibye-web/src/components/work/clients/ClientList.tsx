@@ -19,7 +19,7 @@ const SELECT_CLASS =
 
 // 거래처 접속정보 공통 틀(피그마 '관리자PC_08_거래처_접속정보') — 제목·검색 / 왼쪽 업체 목록 | 오른쪽 상세(children)
 // /work/clients·/work/clients/[id]가 같은 layout에서 이 틀을 써서, 업체를 바꿔도 목록은 다시 불러오지 않음
-// 모바일(1024px 미만)은 목록 또는 상세 하나만 보임
+// 모바일(1024px 미만)은 목록 또는 상세 하나만 보임. 폭은 시안 비율(본문 1600 중 목록 440 = 27.5%, 최소 18rem)
 const ListContext = createContext<{ refresh: () => void }>({ refresh: () => {} });
 // 상세에서 업체 이름·별표·항목·첨부가 바뀌면 왼쪽 목록도 다시 받음
 export const useClientListRefresh = () => useContext(ListContext).refresh;
@@ -113,7 +113,7 @@ export function ClientsShell({ children }: { children: ReactNode }) {
                     </p>
                 )}
 
-                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-5">
+                <div className="grid items-start gap-4 lg:grid-cols-[minmax(18rem,27.5%)_minmax(0,1fr)] lg:gap-5">
                     <section aria-label="업체 목록" className={`min-w-0 rounded-(--radius-card) bg-white p-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto ${selectedId ? 'max-lg:hidden' : ''}`}>
                         {list.state.status === 'loading' && <Skeleton className="h-72 w-full" />}
                         {list.state.status === 'error' && <ErrorState onRetry={list.reload} />}
