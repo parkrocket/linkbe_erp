@@ -29,6 +29,7 @@ if (process.env.NODE_ENV === 'production') {
     require('./controllers/shopCron.js'); // 개인결제 주문 5년 보관·결제 대기 7일 후 삭제
     require('./controllers/holidayCron.js'); // 공휴일(특일정보 API) 매일 갱신
     require('./controllers/notificationCron.js'); // 계약 만료 알림·90일 지난 알림 정리
+    require('./controllers/recruitCron.js'); // 마감일 지난 채용공고 자동 마감
 }
 
 app.use(requestIp.mw());
@@ -101,6 +102,7 @@ app.use('/api/public/shop', require('./routes/publicShop'));
 // 홈페이지 관리 API — 관리자 또는 홈페이지 권한자 (아래 /api/admin(관리자 전용)보다 먼저 연결해야 권한자가 막히지 않음)
 app.use('/api/admin/homepage', require('./middlewares/requireHomepage').requireHomepage, require('./routes/adminHomepage'));
 app.use('/api/admin/shop', require('./middlewares/requireHomepage').requireHomepage, require('./routes/adminShop'));
+app.use('/api/admin/recruit', require('./middlewares/requireHomepage').requireHomepage, require('./routes/adminRecruit')); // 채용(공고·지원자)
 
 // 직원 업무 도구(경비 등) — requireAuth 뒤, 권한은 컨트롤러에서 확인
 // 깨진 JSON은 /api/work에서만 400 Invalid JSON(다른 경로 동작은 그대로)

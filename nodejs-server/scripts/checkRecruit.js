@@ -159,6 +159,57 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
     console.error = origErr;
     assert.deepStrictEqual([res.code, removed.length], [500, 1]);
 
+    // ── 관리 API ──
+    const adm = require('../src/controllers/adminRecruitController');
+    // 목록: 상태별 건수, 칸 이름
+    answer = async () => [[{ ...JOBROW, applicant_count: 6, review_count: 2 }, { ...JOBROW, id: 8, status: 'draft', applicant_count: 0, review_count: 0 }]];
+    res = await call(adm.listJobs, {});
+    assert.deepStrictEqual(res.body.counts, { all: 2, open: 1, closed: 0, draft: 1 });
+    assert.deepStrictEqual([res.body.jobs[0].applicantCount, res.body.jobs[0].reviewCount, res.body.jobs[0].stages], [6, 2, ['서류', '면접']]);
+    assert.strictEqual(res.headers['Cache-Control'], 'no-store');
+
+    // 저장: 검증 실패 400, 새 공고·게시
+    assert.deepStrictEqual((await call(adm.saveJob, { body: { ...JOB, title: '' } })).body, { error: 'Invalid title' });
+    calls.length = 0;
+    answer = async sql => (/MIN\(sort_order\)/.test(sql) ? [[{ top: -1 }]] : [{ insertId: 11, affectedRows: 1 }]);
+    res = await call(adm.saveJob, { body: { ...JOB, publish: true } });
+    assert.deepStrictEqual(res.body, { id: 11 });
+    assert.ok(calls.find(c => /INSERT INTO hp_job/.test(c.sql)).params.includes('open'));
+
+    // 상태 바꾸기: 잘못된 값 400
+    assert.strictEqual((await call(adm.setStatus, { body: { ids: [1], status: 'x' } })).code, 400);
+    assert.strictEqual((await call(adm.setStatus, { body: { ids: [], status: 'closed' } })).code, 400);
+    assert.strictEqual((await call(adm.setStatus, { body: { ids: ['a'], status: 'closed' } })).code, 400);
+
+    // 공고 삭제: 지원자 있으면 409
+    answer = async sql => (/COUNT\(\*\)/.test(sql) ? [[{ n: 3 }]] : [{ affectedRows: 1 }]);
+    assert.deepStrictEqual((await call(adm.deleteJob, { params: { id: '5' } })).body, { error: 'Has applicants' });
+
+    // 단계: 잘못된 값 400, 화면과 DB가 다르면 409
+    assert.strictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'x' } })).code, 400);
+    answer = async () => [{ affectedRows: 0 }];
+    assert.deepStrictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'interview' } })).body, { error: 'Stage changed' });
+
+    // 서류 내려받기: 다른 지원자의 파일 id → 404
+    const Homepage = require('../src/models/homepageModel');
+    Homepage.findFile = async () => ({ id: 2, owner_type: 'applicant', owner_id: 99, visibility: 'private', original_name: 'a.pdf', stored_name: 'x.pdf' });
+    assert.strictEqual((await call(adm.downloadFile, { params: { id: '3', fileId: '2' } })).code, 404);
+    Homepage.findFile = async () => ({ id: 2, owner_type: 'inquiry', owner_id: 3, visibility: 'private', original_name: 'a.pdf', stored_name: 'x.pdf' });
+    assert.strictEqual((await call(adm.downloadFile, { params: { id: '3', fileId: '2' } })).code, 404, '문의 파일은 안 됨');
+
+    // 지원자 삭제: 파일도 지움
+    removed.length = 0;
+    answer = async sql => (/SELECT stored_name/.test(sql) ? [[{ stored_name: 'r1.pdf' }, { stored_name: 'r2.pdf' }]] : [{ affectedRows: 1 }]);
+    res = await call(adm.deleteApplicant, { params: { id: '3' } });
+    assert.deepStrictEqual([res.body, removed], [{ ok: true }, ['r1.pdf', 'r2.pdf']]);
+
+    // 자동 마감 크론
+    const cron = require('../src/controllers/recruitCron');
+    calls.length = 0;
+    answer = async () => [{ affectedRows: 1 }];
+    await cron.closeExpiredJobs('2026-12-15');
+    assert.deepStrictEqual(calls[0].params, ['2026-12-15']);
+
     console.log('checkRecruit: 모든 점검 통과');
 })().catch(e => {
     console.error(e);
