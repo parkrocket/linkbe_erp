@@ -18,7 +18,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <TabsWithUser />
                 </Suspense>
                 <div className="flex flex-1 flex-col">{children}</div>
-                <MobileTabs />
+                {/* 지금 주소를 읽는 조각은 Suspense 안에(미리 그리기 — cacheComponents) */}
+                <Suspense>
+                    <MobileTabs />
+                </Suspense>
             </div>
         </ShellProvider>
     );

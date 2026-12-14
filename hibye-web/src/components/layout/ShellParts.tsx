@@ -13,11 +13,9 @@ import { activeNavItem, isNavActive, type NavBadge, type NavGroup } from '@/lib/
 const DrawerContext = createContext<{ open: boolean; setOpen: (v: boolean) => void }>({ open: false, setOpen: () => {} });
 
 export function ShellProvider({ children }: { children: ReactNode }) {
-    // 연 화면 주소를 기억 — 다른 화면으로 가면 저절로 닫힘(effect 없이)
-    const [openAt, setOpenAt] = useState<string | null>(null);
-    const pathname = usePathname();
-    const value = { open: openAt === pathname, setOpen: (v: boolean) => setOpenAt(v ? pathname : null) };
-    return <DrawerContext.Provider value={value}>{children}</DrawerContext.Provider>;
+    // 주소(usePathname)는 읽지 않음 — Suspense 밖이라 미리 그리기(cacheComponents)를 막음. 메뉴를 누르면 Sidebar가 닫음
+    const [open, setOpen] = useState(false);
+    return <DrawerContext.Provider value={{ open, setOpen }}>{children}</DrawerContext.Provider>;
 }
 
 export const SITE_URL = 'https://linkbe.kr';
@@ -66,6 +64,7 @@ export function Sidebar({ groups, badges, userName, userSub }: SidebarProps) {
                                     <Link
                                         key={item.href}
                                         href={item.href}
+                                        onClick={() => setOpen(false)}
                                         aria-current={active ? 'page' : undefined}
                                         className={`flex items-center gap-2.5 rounded-lg px-3 py-[5.5px] text-sm focus-visible:outline-2 focus-visible:outline-primary ${
                                             active ? 'bg-white/10 font-semibold text-white' : 'text-[#d4d4d8] hover:bg-white/5 hover:text-white'
@@ -95,6 +94,11 @@ export function Sidebar({ groups, badges, userName, userSub }: SidebarProps) {
 function UserCard({ name, sub }: { name: string; sub: string }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
+    const drawer = useContext(DrawerContext);
+    const closeAll = () => {
+        setOpen(false);
+        drawer.setOpen(false);
+    };
     const logout = async () => {
         // 쿠키 삭제는 API가 함 → 서버 컴포넌트를 다시 그려 소개 랜딩으로
         await apiFetch('/api/users/logout', { method: 'POST' }).catch(() => undefined);
@@ -105,7 +109,7 @@ function UserCard({ name, sub }: { name: string; sub: string }) {
         <div className="relative mt-3">
             {open && (
                 <div role="menu" className="absolute right-0 bottom-full left-0 mb-2 rounded-xl bg-sidebar-card p-1 shadow-lg ring-1 ring-white/10">
-                    <Link href="/mypage" role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#d4d4d8] hover:bg-white/10 hover:text-white">
+                    <Link href="/mypage" role="menuitem" onClick={closeAll} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#d4d4d8] hover:bg-white/10 hover:text-white">
                         <UserRound className="size-4" aria-hidden />
                         마이페이지
                     </Link>
