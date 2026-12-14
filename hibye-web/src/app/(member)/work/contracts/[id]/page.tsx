@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ContractView } from '@/components/work/contract/ContractView';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canWorkDoc } from '@/lib/workDoc';
 
@@ -25,7 +24,6 @@ async function Contract({ params }: { params: Promise<{ id: string }> }) {
     if (!canWorkDoc(user)) redirect('/work/expense');
     return (
         <>
-            <WorkTabs user={user} />
             <ContractView id={id} />
         </>
     );

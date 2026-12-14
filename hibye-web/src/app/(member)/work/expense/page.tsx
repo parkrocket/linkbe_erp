@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { ExpensePage } from '@/components/work/ExpensePage';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canApproveExpense } from '@/lib/work';
 
@@ -24,7 +23,6 @@ async function Expense() {
     if (!user) redirect('/login?redirect=/work/expense');
     return (
         <>
-            <WorkTabs user={user} />
             <ExpensePage canApprove={canApproveExpense(user)} />
         </>
     );

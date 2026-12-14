@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BoardList } from '@/components/work/board/BoardList';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canWorkDoc } from '@/lib/workDoc';
 
@@ -25,7 +24,6 @@ async function Viral() {
     if (!canWorkDoc(user)) redirect('/work/expense');
     return (
         <>
-            <WorkTabs user={user} />
             <BoardList />
         </>
     );

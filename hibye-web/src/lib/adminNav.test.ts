@@ -1,36 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { adminNavFor, HOMEPAGE_MENUS, isHomepageMenu, isWorkSettingsTab, legacyAdminPath } from './adminNav';
+import { activeNavItem, HOMEPAGE_MENUS, isHomepageMenu, isWorkSettingsTab, legacyAdminPath, navFor } from './adminNav';
 
-describe('adminNavFor', () => {
-    it('관리자: 대시보드·직원·홈페이지·업무 설정·보안, 링크 21개', () => {
-        const groups = adminNavFor(true);
-        expect(groups.map(g => g.title)).toEqual([null, '직원', '홈페이지', '업무 설정', '보안']);
-        expect(groups.flatMap(g => g.items).length).toBe(1 + 5 + 9 + 4 + 2);
-        expect(groups[0].items[0].href).toBe('/admin');
-        expect(groups[1].items.map(i => i.href)).toEqual(['/admin/pending', '/admin/members', '/admin/leaves', '/admin/balances', '/admin/org']);
-        expect(groups[3].items.map(i => [i.href, i.label])).toEqual([
-            ['/admin/work/categories', '분류'],
-            ['/admin/work/items', '품목 문구'],
-            ['/admin/work/docs', '양식'],
-            ['/admin/work/accounts', '계정과목'],
-        ]);
-        expect(groups[4].items.map(i => i.href)).toEqual(['/admin/security', '/admin/blocked-ips']);
+const ALL = { admin: true, homepage: true, workDoc: true, clientSecret: true };
+const NONE = { admin: false, homepage: false, workDoc: false, clientSecret: false };
+const hrefs = (p: typeof ALL) => navFor(p).flatMap(g => g.items.map(i => i.href));
+
+describe('navFor — 권한별 사이드바 메뉴', () => {
+    it('직원(기본): 내 업무의 홈·근태·일정·경비만', () => {
+        expect(navFor(NONE).map(g => g.title)).toEqual(['내 업무']);
+        expect(hrefs(NONE)).toEqual(['/', '/vaca', '/calendar', '/work/expense']);
     });
-    it('홈페이지 권한자: 홈페이지 묶음만', () => {
-        const groups = adminNavFor(false);
-        expect(groups.map(g => g.title)).toEqual(['홈페이지']);
-        expect(groups[0].items.map(i => i.href)).toEqual(HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`));
+    it('업무 문서·거래처 권한은 각각', () => {
+        expect(hrefs({ ...NONE, workDoc: true })).toEqual(['/', '/vaca', '/calendar', '/work/expense', '/work/contracts', '/work/ledger', '/work/site-contracts']);
+        expect(hrefs({ ...NONE, clientSecret: true })).toContain('/work/clients');
+        expect(hrefs({ ...NONE, clientSecret: true })).not.toContain('/work/contracts');
     });
-    it('배지: 가입 승인·문의함·주문', () => {
-        const badges = adminNavFor(true)
-            .flatMap(g => g.items)
-            .filter(i => i.badge)
-            .map(i => [i.href, i.badge]);
-        expect(badges).toEqual([
-            ['/admin/pending', 'pending'],
-            ['/admin/homepage/inquiries', 'inquiries'],
-            ['/admin/homepage/orders', 'orders'],
-        ]);
+    it('홈페이지 권한자: 웹사이트 묶음(9개 화면을 4개 메뉴로), 직원·설정 없음', () => {
+        const groups = navFor({ ...NONE, homepage: true });
+        expect(groups.map(g => g.title)).toEqual(['내 업무', '웹사이트']);
+        const tabs = groups[1].items.flatMap(i => i.tabs ?? [i]).map(t => t.href);
+        expect([...tabs].sort()).toEqual(HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`).sort());
+    });
+    it('관리자: 내 업무·웹사이트·직원·설정, 업무 설정 탭에 암호화 키', () => {
+        const groups = navFor(ALL);
+        expect(groups.map(g => g.title)).toEqual(['내 업무', '웹사이트', '직원', '설정']);
+        expect(groups[2].items.map(i => i.href)).toEqual(['/admin', '/admin/pending', '/admin/members', '/admin/leaves', '/admin/balances', '/admin/org']);
+        expect(groups[3].items[1].tabs?.map(t => t.href)).toEqual(['/admin/work/categories', '/admin/work/items', '/admin/work/docs', '/admin/work/accounts', '/admin/security']);
+    });
+    it('지금 주소의 메뉴: 탭 화면·하위 주소 포함, 홈·관리 현황은 정확히', () => {
+        const groups = navFor(ALL);
+        expect(activeNavItem(groups, '/admin/homepage/customers')?.label).toBe('개인결제');
+        expect(activeNavItem(groups, '/admin/security')?.label).toBe('업무 설정');
+        expect(activeNavItem(groups, '/work/contracts/3/print')?.label).toBe('견적·계약서');
+        expect(activeNavItem(groups, '/admin')?.label).toBe('관리 현황');
+        expect(activeNavItem(groups, '/admin/members')?.label).toBe('직원');
+        expect(activeNavItem(groups, '/mypage')).toBeUndefined();
     });
 });
 

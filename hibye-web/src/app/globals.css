@@ -4,26 +4,33 @@
 @theme {
     /* 본문 바깥 폭 — 헤더·푸터·모든 화면이 max-w-page 하나로 맞춤(왼쪽 시작선 통일). 내용이 적은 화면은 안쪽에서만 좁힘 */
     --container-page: 72rem;
-    --color-primary: #5e2bb8;
-    --color-primary-hover: #4c2296;
-    --color-primary-soft: #f3eefc;
-    --color-ink: #1f1b2e;
-    --color-muted: #6b6880;
-    --color-line: #eeecf3;
-    --color-surface: #f7f6fb;
-    --color-scrollbar: #d4d1de;
-    --color-scrollbar-hover: #aaa6b9;
+    /* 색 — 링크비 디자인 가이드 v1.0(피그마 Page 2_최종 'Guide_디자인가이드'): Linkbe Blue·Ink·Subtle·Line 등 */
+    --color-primary: #4d5bff; /* Linkbe Blue — 대표색·주요 버튼·링크 */
+    --color-primary-hover: #3a47e6;
+    --color-primary-soft: #eef0ff;
+    --color-ink: #0a0a0b; /* Ink — 본문 글자·사이드바 바탕 */
+    --color-muted: #71717a; /* Subtle — 보조 글자 */
+    --color-faint: #a1a1aa; /* Muted — 비활성·흐린 글자 */
+    --color-line: #e4e4e7; /* 구분선·입력 테두리 */
+    --color-line-strong: #d4d4d8; /* Line — 진한 테두리(버튼) */
+    --color-surface: #f4f4f5; /* 화면 바탕(카드는 흰색) */
+    --color-sidebar: #0a0a0b;
+    --color-sidebar-card: #18181b; /* 사이드바 아래 내 정보 */
+    --color-scrollbar: #d4d4d8;
+    --color-scrollbar-hover: #a1a1aa;
 
-    /* 상태 배지 (색 + 글자 병기) */
-    --color-pending-bg: #fff4e0;
-    --color-pending-fg: #b45309;
-    --color-approved-bg: #e7f7ee;
-    --color-approved-fg: #15803d;
-    --color-rejected-bg: #fdecec;
-    --color-rejected-fg: #b91c1c;
-    --color-neutral-bg: #f4f3f8;
+    /* 상태 배지 (색 + 글자 병기) — Warning #F5A524·Success #16B364·Error #F04452 기준 */
+    --color-pending-bg: #fef4e2;
+    --color-pending-fg: #b76e00;
+    --color-approved-bg: #e5f7ee;
+    --color-approved-fg: #0f8a4c;
+    --color-rejected-bg: #feeced;
+    --color-rejected-fg: #d92d3c;
+    --color-neutral-bg: #f4f4f5;
+    --color-error: #f04452; /* 사이드바 숫자 배지(문의) */
+    --color-warning: #f5a524;
 
-    --radius-card: 12px;
+    --radius-card: 16px;
 
     /* 로그인 전 랜딩 — 옅은 보라빛 흰 바탕, hi(아침 보라)·bye(저녁 노을) */
     --color-lp-bg: #fbf9ff;

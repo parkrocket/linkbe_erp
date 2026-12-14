@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BoardView } from '@/components/work/board/BoardView';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canWorkDoc } from '@/lib/workDoc';
 
@@ -34,7 +33,6 @@ async function ViralPost({ params }: { params: Promise<{ id: string }> }) {
     if (!canWorkDoc(user)) redirect('/work/expense');
     return (
         <>
-            <WorkTabs user={user} />
             <BoardView key={id} id={id} />
         </>
     );

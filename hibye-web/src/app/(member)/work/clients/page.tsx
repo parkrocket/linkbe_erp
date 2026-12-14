@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ClientList } from '@/components/work/clients/ClientList';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canClientSecret } from '@/lib/workDoc';
 
@@ -25,7 +24,6 @@ async function Clients() {
     if (!canClientSecret(user)) redirect('/work/expense');
     return (
         <>
-            <WorkTabs user={user} />
             <ClientList />
         </>
     );

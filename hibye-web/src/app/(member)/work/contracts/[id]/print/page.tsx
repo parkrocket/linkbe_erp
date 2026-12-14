@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PrintView } from '@/components/work/contract/PrintView';
-import { WorkTabs } from '@/components/work/WorkTabs';
 import { getCurrentUser } from '@/lib/auth';
 import { canWorkDoc } from '@/lib/workDoc';
 
@@ -33,7 +32,6 @@ async function Print({ params, searchParams }: Props) {
     const templateId = /^\d+$/.test(template || '') ? Number(template) : null;
     return (
         <>
-            <WorkTabs user={user} />
             <PrintView id={id} kind={kind === 'contract' ? 'contract' : 'estimate'} templateId={templateId} />
         </>
     );

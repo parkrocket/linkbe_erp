@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { Footer } from '@/components/layout/Footer';
-import { Header } from '@/components/layout/Header';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,9 +17,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                 />
             </head>
             <body className="flex min-h-screen flex-col">
-                <Header />
+                {/* 공통 틀은 그룹별 layout: 로그인 후 화면 = AppShell(사이드바), 로그인·가입 = Header·Footer, 첫 화면 랜딩은 자체 틀 */}
                 {children}
-                <Footer />
             </body>
         </html>
     );
