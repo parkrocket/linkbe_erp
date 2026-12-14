@@ -22,7 +22,10 @@ import {
 
 // 비밀번호 칸은 type=password 대신 글자만 가림 — 브라우저가 다른 회사 비밀번호를 저장하자고 제안하지 않게 (미지원 브라우저는 그대로 보임)
 const MASK_STYLE = { WebkitTextSecurity: 'disc' } as React.CSSProperties;
-const FIELD_CLASS = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft';
+// 종류·접속 방식 칩 — 고른 것은 파란 채움(시안 'SFTP · SSH')
+const CHIP =
+    'cursor-pointer rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-[13px] font-semibold text-ink hover:bg-surface has-checked:border-primary has-checked:bg-primary has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-primary';
+const FIELD_CLASS = 'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft';
 const NO_FILL = { autoComplete: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true' } as const;
 
 type SecretKey = 'secret' | 'adminSecret' | 'dbSecret';
@@ -112,32 +115,36 @@ export function CredentialDialog({ clientId, credential, onClose, onChanged }: {
                 </p>
             )}
             <div className="flex flex-col gap-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="flex flex-col gap-1 text-sm font-medium">
-                        구분
-                        <select className={FIELD_CLASS} value={form.kind} onChange={e => set('kind', e.target.value as CredentialKind)}>
-                            {(Object.keys(CREDENTIAL_KIND_LABEL) as CredentialKind[]).map(k => (
-                                <option key={k} value={k}>
-                                    {CREDENTIAL_KIND_LABEL[k]}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    {text('label', '이름', 100, { placeholder: isSite ? '예: 메인 사이트' : undefined })}
-                </div>
+                {/* 시안(관리자PC_08-3·08-4): 종류는 칩으로 고르고, 칸은 회색 카드로 묶음 */}
+                <fieldset>
+                    <legend className="mb-2 text-sm font-medium">종류</legend>
+                    <div className="flex flex-wrap gap-1.5">
+                        {(Object.keys(CREDENTIAL_KIND_LABEL) as CredentialKind[]).map(k => (
+                            <label key={k} className={CHIP}>
+                                <input type="radio" name="credential-kind" value={k} checked={form.kind === k} onChange={() => set('kind', k)} className="sr-only" />
+                                {CREDENTIAL_KIND_LABEL[k]}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+                {text('label', '이름', 100, { placeholder: isSite ? '예: 메인 사이트' : '예: 호스팅 (클라우드)' })}
 
                 {isSite ? (
                     <>
                         <Section title="서버">
-                            <div className="grid gap-4 sm:grid-cols-[7rem_1fr_6rem]">
-                                <label className="flex flex-col gap-1 text-sm font-medium">
-                                    방식
-                                    <select className={FIELD_CLASS} value={form.protocol} onChange={e => setProtocol(e.target.value as Protocol)}>
-                                        <option value="ftp">FTP</option>
-                                        <option value="sftp">SFTP</option>
-                                    </select>
-                                </label>
-                                {text('host', '서버 주소', 480, { placeholder: 'example.cafe24.com' })}
+                            <fieldset>
+                                <legend className="mb-2 text-sm font-medium">접속 방식</legend>
+                                <div className="flex gap-1.5">
+                                    {(['ftp', 'sftp'] as Protocol[]).map(p => (
+                                        <label key={p} className={CHIP}>
+                                            <input type="radio" name="credential-protocol" value={p} checked={form.protocol === p} onChange={() => setProtocol(p)} className="sr-only" />
+                                            {p === 'ftp' ? 'FTP' : 'SFTP · SSH'}
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                            <div className="grid gap-4 sm:grid-cols-[1fr_6rem]">
+                                {text('host', '주소 · 호스트', 480, { placeholder: 'example.cafe24.com' })}
                                 {text('port', '포트', 5, { inputMode: 'numeric' })}
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2">
@@ -184,7 +191,8 @@ export function CredentialDialog({ clientId, credential, onClose, onChanged }: {
                     <span className="text-xs font-normal text-muted">메모는 화면에 그대로 보여요 — 비밀번호는 비밀번호 칸에 넣어 주세요</span>
                     {credential?.memoUnreadable && <span className="text-xs font-normal text-rejected-fg">지금 메모를 읽을 수 없어 고칠 수 없어요(암호화 키 확인 필요)</span>}
                 </label>
-                <div className="flex justify-end gap-2">
+                <p className="rounded-xl bg-primary-soft px-4 py-3 text-xs text-ink">비밀번호는 저장할 때 암호화돼요. 보기·복사하면 누가 언제 봤는지 기록이 남아요.</p>
+                <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" disabled={busy} onClick={() => canClose() && onClose()}>
                         취소
                     </Button>
@@ -199,9 +207,9 @@ export function CredentialDialog({ clientId, credential, onClose, onChanged }: {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     return (
-        <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
-            <legend className="px-1 text-sm font-semibold">{title}</legend>
-            {children}
+        <fieldset className="flex flex-col gap-4 rounded-xl bg-surface p-4">
+            <legend className="float-left mb-1 w-full text-sm font-bold">{title}</legend>
+            <div className="clear-both flex flex-col gap-4">{children}</div>
         </fieldset>
     );
 }

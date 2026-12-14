@@ -227,24 +227,28 @@ export function ClientFormDialog({
     };
 
     return (
-        <Modal open title={client ? '업체 고치기' : '새 업체'} onClose={onClose} canClose={() => !busy}>
+        <Modal open title={client ? '거래처 수정' : '거래처 추가'} onClose={onClose} canClose={() => !busy}>
             {message && (
                 <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-3.5 text-sm text-rejected-fg">
                     {message}
                 </p>
             )}
             <div className="flex flex-col gap-4">
-                <TextField label="업체 이름" name="clientName" maxLength={100} value={name} error={error} onChange={e => setName(e.target.value)} />
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                    구분
-                    <select className={`${SELECT_CLASS} py-2.5`} value={kind} onChange={e => setKind(e.target.value as ClientKind)}>
-                        {(Object.keys(CLIENT_KIND_LABEL) as ClientKind[]).map(k => (
-                            <option key={k} value={k}>
-                                {CLIENT_KIND_LABEL[k]}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                {/* 시안(관리자PC_08-1): 업체명 | 구분 한 줄 */}
+                <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+                    <TextField label="업체명" name="clientName" maxLength={100} value={name} error={error} onChange={e => setName(e.target.value)} />
+                    <label className="flex flex-col gap-1 text-sm font-medium">
+                        구분
+                        <select className={SELECT_CLASS} value={kind} onChange={e => setKind(e.target.value as ClientKind)}>
+                            {(Object.keys(CLIENT_KIND_LABEL) as ClientKind[]).map(k => (
+                                <option key={k} value={k}>
+                                    {CLIENT_KIND_LABEL[k]}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                </div>
+                {!client && <p className="rounded-xl bg-primary-soft px-4 py-3 text-xs text-ink">저장한 뒤 오른쪽 상세의 &apos;+ 항목 추가&apos;로 접속 정보를 넣어요.</p>}
                 <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" disabled={busy} onClick={onClose}>
                         취소
