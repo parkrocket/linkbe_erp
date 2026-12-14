@@ -3,8 +3,9 @@
 import { ArrowUpRight, CalendarDays, Clock3, House, LogOut, Menu, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, Suspense, useContext, useState, type ReactNode } from 'react';
 import { apiFetch } from '@/lib/api';
+import { GlobalSearch } from './GlobalSearch';
 import { activeNavItem, isNavActive, type NavBadge, type NavGroup } from '@/lib/adminNav';
 
 // 로그인 후 공통 틀(피그마 Page 2_최종 '관리자PC' 사이드바·Top Bar·관리자M 하단 탭)의 화면 쪽 조각
@@ -156,6 +157,10 @@ export function TopBar() {
             <div className="lg:hidden">
                 <ShellLogo dark={false} />
             </div>
+            {/* 통합 검색은 usePathname을 써서 Suspense 안에 (cacheComponents) */}
+            <Suspense fallback={null}>
+                <GlobalSearch />
+            </Suspense>
             <div className="flex-1" />
             <Link href="/vaca" className="rounded-full bg-primary px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 근태 신청
