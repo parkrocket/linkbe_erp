@@ -63,6 +63,34 @@ const last = () => calls[calls.length - 1];
     assert.strictEqual(await Notification.markRead(who(), 5), true);
     answer = async () => [[]];
 
+    // ── API ──
+    const ctrl = require('../src/controllers/notificationController');
+    const call = async (fn, req) => {
+        const res = { code: 200, headers: {} };
+        res.status = c => ((res.code = c), res);
+        res.json = b => ((res.body = b), res);
+        res.set = (k, v) => ((res.headers[k] = v), res);
+        await fn({ params: {}, query: {}, body: {}, userCpId: 3, userMbNo: 7, userRole: 'member', userHomepage: false, expenseApprover: false, workDoc: false, ...req }, res);
+        return res;
+    };
+    for (const query of [{ category: 'x' }, { before: 'abc' }, { before: '0' }]) assert.deepStrictEqual((await call(ctrl.list, { query })).code, 400, JSON.stringify(query));
+    answer = async sql => (/LIMIT/.test(sql) ? [[{ id: 9, category: 'pay', title: 't', body: '', href: '/x', created_at: 'c', read: 1 }]] : [[]]);
+    let res = await call(ctrl.list, { query: { category: 'pay', unread: '1' } });
+    assert.deepStrictEqual(res.body, { items: [{ id: 9, category: 'pay', title: 't', body: '', href: '/x', createdAt: 'c', read: true }], hasMore: false });
+    assert.strictEqual(res.headers['Cache-Control'], 'no-store');
+    // 관리자면 권한 4개 모두 켜짐 → visible params에 회사 3번 3개
+    await call(ctrl.list, { userRole: 'admin', expenseApprover: true, workDoc: true }); // requireAuth는 관리자에게 두 권한을 켬
+    assert.deepStrictEqual(last().params, [7, 3, 3, 3, 7]);
+
+    answer = async sql => (/^INSERT/.test(sql) ? [{ affectedRows: 0 }] : [[]]);
+    res = await call(ctrl.read, { params: { id: '5' } });
+    assert.deepStrictEqual([res.code, res.body.error], [404, 'Not found'], '남의 알림 읽음 → 404');
+    assert.strictEqual((await call(ctrl.read, { params: { id: 'x' } })).code, 400);
+    answer = async () => [{ affectedRows: 4 }];
+    assert.deepStrictEqual((await call(ctrl.readAll, {})).body, { ok: true, count: 4 });
+    answer = async () => [[{ category: 'pay', n: 2 }, { category: 'leave', n: 1 }]];
+    assert.deepStrictEqual((await call(ctrl.unreadCount, {})).body, { count: 3, byCategory: { pay: 2, leave: 1 } });
+
     console.log('checkNotification: 모든 점검 통과');
 })().catch(e => {
     console.error(e);

@@ -65,6 +65,7 @@ function requireAuth(req, res, next) {
         req.userId = decoded.userId;
         req.userRole = account.user_role;
         req.userCpId = account.cp_id;
+        req.userMbNo = account.mb_no; // 직원 번호(알림 읽음 등 사람별 기록)
         req.userHomepage = Number(account.homepage_access) === 1; // 홈페이지 관리 권한 (requireHomepage)
         // 업무 문서·경비 승인 권한 — 관리자는 둘 다 가짐
         const isAdmin = account.user_role === 'admin';

@@ -90,6 +90,9 @@ app.get('/api/holidays', require('./controllers/holidayController').list);
 // 상단 통합 검색 — 로그인한 직원, 묶음은 컨트롤러가 권한으로 고름
 app.get('/api/search', require('./controllers/searchController').search);
 
+// 웹 알림 — 로그인한 직원 본인 기준
+app.use('/api/notifications', require('./routes/notification'));
+
 // 회사 홈페이지(linkbe.kr) 공개 API — 로그인 없음
 app.use('/api/public/homepage', require('./routes/publicHomepage'));
 app.use('/api/public/shop', require('./routes/publicShop'));
