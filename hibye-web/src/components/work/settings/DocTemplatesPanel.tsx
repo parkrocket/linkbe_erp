@@ -13,75 +13,82 @@ export const KIND_LABEL = { estimate: '견적서', contract: '계약서' } as co
 type Editing = number | 'new' | { copyOf: number } | null;
 
 // 양식 — 그룹(기본·고객사)별 목록(종류·이름·분류·기본)과 편집 화면 전환
-export function DocTemplatesPanel({
-    categories,
-    docTemplates,
-    refresh,
-}: {
-    categories: Category[];
-    docTemplates: DocTemplateSummary[];
-    refresh: () => void;
-}) {
+export function DocTemplatesPanel({ categories, docTemplates, refresh }: { categories: Category[]; docTemplates: DocTemplateSummary[]; refresh: () => void }) {
     const [editing, setEditing] = useState<Editing>(null);
     const categoryName = (id: number | null) => (id == null ? '공통' : (categories.find(c => c.id === id)?.name ?? '(삭제된 분류)'));
     const grouped = groupTemplates(docTemplates);
     const groups = grouped.map(g => g.group).filter(g => g !== '기본');
 
-    if (editing !== null) {
-        const copyOf = typeof editing === 'object' ? editing.copyOf : undefined;
-        return (
-            <DocTemplateEditor
-                key={copyOf ? `copy-${copyOf}` : editing as number | 'new'}
-                id={copyOf ? 'new' : (editing as number | 'new')}
-                copyFromId={copyOf}
-                categories={categories}
-                groups={groups}
-                onSaved={refresh}
-                onCreated={id => {
-                    refresh();
-                    setEditing(id);
-                }}
-                onCopy={id => setEditing({ copyOf: id })}
-                onClose={() => setEditing(null)}
-            />
-        );
-    }
+    const copyOf = editing !== null && typeof editing === 'object' ? editing.copyOf : undefined;
+    const selectedId = typeof editing === 'number' ? editing : null;
 
+    // 시안 '관리자PC_20-1' — 왼쪽 양식 목록(그룹별) | 오른쪽 편집
     return (
-        <>
-            <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="text-xs text-muted">고객사별 양식은 기존 양식을 열어 &apos;복사해서 새 양식&apos;으로 만들고 그룹에 고객사 이름을 적어요.</p>
-                <Button onClick={() => setEditing('new')}>새 양식</Button>
-            </div>
-            {!docTemplates.length ? (
-                <EmptyState message="양식이 없어요" />
-            ) : (
-                <div className="flex flex-col gap-5">
-                    {grouped.map(g => (
-                        <section key={g.group} aria-label={`${g.group} 양식`}>
-                            <h3 className="mb-1 text-sm font-bold">
-                                {g.group} <span className="font-normal text-muted">{g.items.length}</span>
-                            </h3>
-                            <ul className="divide-y divide-line">
-                                {g.items.map(t => (
-                                    <li key={t.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setEditing(t.id)}
-                                            className="flex w-full flex-wrap items-center gap-3 rounded px-1 py-2.5 text-left text-sm hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
-                                        >
-                                            <span className="w-16 shrink-0 text-xs font-semibold text-muted">{KIND_LABEL[t.kind]}</span>
-                                            <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
-                                            <span className="text-xs text-muted">{categoryName(t.categoryId)}</span>
-                                            {t.isDefault && <Badge tone="info">기본</Badge>}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    ))}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] lg:gap-5">
+            <section aria-label="양식 목록" className={`rounded-(--radius-card) bg-white p-5 lg:p-6 ${editing !== null ? 'max-lg:hidden' : ''}`}>
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[17px] font-bold">양식</h2>
+                    <Button onClick={() => setEditing('new')}>+ 새 양식</Button>
                 </div>
-            )}
-        </>
+                <p className="mt-3 text-xs leading-relaxed text-muted">고객사별 양식은 기존 양식을 열어 &apos;복사해서 새 양식&apos;으로 만들고 그룹에 고객사 이름을 적어요.</p>
+                {!docTemplates.length ? (
+                    <EmptyState message="양식이 없어요" />
+                ) : (
+                    <div className="mt-4 flex flex-col gap-4">
+                        {grouped.map(g => (
+                            <section key={g.group} aria-label={`${g.group} 양식`}>
+                                <h3 className="mb-1.5 text-xs font-semibold text-muted">
+                                    {g.group} · {g.items.length}
+                                </h3>
+                                <ul className="flex flex-col gap-1">
+                                    {g.items.map(t => (
+                                        <li key={t.id}>
+                                            <button
+                                                type="button"
+                                                aria-current={selectedId === t.id ? 'true' : undefined}
+                                                onClick={() => setEditing(t.id)}
+                                                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary ${
+                                                    selectedId === t.id ? 'bg-primary-soft' : 'hover:bg-surface'
+                                                }`}
+                                            >
+                                                <Badge tone={t.kind === 'contract' ? 'info' : 'approved'}>{KIND_LABEL[t.kind]}</Badge>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className={`block truncate font-semibold ${selectedId === t.id ? 'text-primary' : ''}`}>{t.name}</span>
+                                                    <span className="block truncate text-xs text-muted">
+                                                        {categoryName(t.categoryId)}
+                                                        {t.isDefault && ' · 기본 양식'}
+                                                    </span>
+                                                </span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        ))}
+                    </div>
+                )}
+            </section>
+
+            <section aria-label="양식 편집" className={`min-w-0 rounded-(--radius-card) bg-white p-5 lg:p-6 ${editing === null ? 'max-lg:hidden' : ''}`}>
+                {editing === null ? (
+                    <p className="py-16 text-center text-sm text-muted">왼쪽에서 양식을 고르면 여기서 고칠 수 있어요.</p>
+                ) : (
+                    <DocTemplateEditor
+                        key={copyOf ? `copy-${copyOf}` : (editing as number | 'new')}
+                        id={copyOf ? 'new' : (editing as number | 'new')}
+                        copyFromId={copyOf}
+                        categories={categories}
+                        groups={groups}
+                        onSaved={refresh}
+                        onCreated={id => {
+                            refresh();
+                            setEditing(id);
+                        }}
+                        onCopy={id => setEditing({ copyOf: id })}
+                        onClose={() => setEditing(null)}
+                    />
+                )}
+            </section>
+        </div>
     );
 }

@@ -9,7 +9,7 @@ BlockedIp.list = async cpId => {
                 DATE_FORMAT(b.created_at, '%Y-%m-%d %H:%i') AS created_at
          FROM lk_blocked_ip b
          LEFT JOIN lk_user u ON u.mb_no = b.mb_no AND u.cp_id = b.cp_id
-         LEFT JOIN lk_user c ON c.user_id = b.created_by
+         LEFT JOIN lk_user c ON c.user_id = b.created_by COLLATE utf8mb4_general_ci -- 새 테이블(기본 0900_ai_ci)과 lk_user(general_ci) 정렬 규칙이 달라 명시
          WHERE b.cp_id = ? ORDER BY b.id DESC`,
         [cpId],
     );

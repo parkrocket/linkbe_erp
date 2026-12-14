@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { FIELD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { formatMoneyInput, parseMoney, type Category, type ItemTemplate } from '@/lib/contract';
@@ -25,13 +26,9 @@ export function ItemTemplatesPanel({ categories }: { categories: Category[] }) {
 
     return (
         <>
-            <label className="mb-4 flex items-center gap-2 text-sm font-medium">
+            <label className="mb-4 flex items-center gap-2 text-[13px] font-semibold">
                 분류
-                <select
-                    value={current ?? ''}
-                    onChange={e => setCategoryId(Number(e.target.value))}
-                    className="rounded-lg border border-line bg-surface px-3 py-2 text-sm"
-                >
+                <select value={current ?? ''} onChange={e => setCategoryId(Number(e.target.value))} className={FIELD}>
                     {categories.map(c => (
                         <option key={c.id} value={c.id}>
                             {c.name}
@@ -68,11 +65,7 @@ const toDraft = (t: ItemTemplate): Draft => ({
 });
 
 function ItemList({ categoryId }: { categoryId: number }) {
-    const { state, reload, refresh } = useApiData<{ itemTemplates: ItemTemplate[] }>(
-        `${SETTINGS_API}/item-templates?categoryId=${categoryId}`,
-        undefined,
-        'GET',
-    );
+    const { state, reload, refresh } = useApiData<{ itemTemplates: ItemTemplate[] }>(`${SETTINGS_API}/item-templates?categoryId=${categoryId}`, undefined, 'GET');
     const [editing, setEditing] = useState<ItemTemplate | 'new' | null>(null);
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
     const [notice, setNotice] = useState<Notice>(null);
@@ -143,7 +136,7 @@ function ItemList({ categoryId }: { categoryId: number }) {
         <>
             <NoticeLine notice={notice} />
             <div className="mb-3 flex justify-end">
-                <Button onClick={() => open('new')}>품목 문구 추가</Button>
+                <Button onClick={() => open('new')}>+ 품목 문구 추가</Button>
             </div>
             {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
             {state.status === 'error' && <ErrorState onRetry={reload} />}
@@ -153,8 +146,8 @@ function ItemList({ categoryId }: { categoryId: number }) {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[720px] text-sm">
-                            <thead>
-                                <tr className="border-b border-line text-left text-xs text-muted">
+                            <thead className={THEAD}>
+                                <tr>
                                     <th className="py-2 pr-2 font-medium">구분</th>
                                     <th className="py-2 pr-2 font-medium">내용</th>
                                     <th className="py-2 pr-2 text-right font-medium">단가</th>
@@ -166,11 +159,11 @@ function ItemList({ categoryId }: { categoryId: number }) {
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-line">
+                            <tbody className={TBODY}>
                                 {items.map((t, i) => (
                                     <tr key={t.id}>
-                                        <td className="py-2 pr-2 align-top">{t.groupName}</td>
-                                        <td className="max-w-64 py-2 pr-2 align-top">
+                                        <td className={t.kind === 'discount' ? 'text-rejected-fg' : ''}>{t.groupName}</td>
+                                        <td className="max-w-64">
                                             <button
                                                 type="button"
                                                 onClick={() => open(t)}
@@ -180,15 +173,23 @@ function ItemList({ categoryId }: { categoryId: number }) {
                                             </button>
                                             {t.kind === 'discount' && <Badge tone="neutral">할인</Badge>}
                                         </td>
-                                        <td className="py-2 pr-2 text-right align-top">{t.unitPrice.toLocaleString('ko-KR')}</td>
-                                        <td className="py-2 pr-2 text-right align-top">{t.qty || '-'}</td>
-                                        <td className="py-2 pr-2 text-right align-top">{t.period || '-'}</td>
-                                        <td className="max-w-40 truncate py-2 pr-2 align-top text-muted">{t.note}</td>
-                                        <td className="py-2 text-right align-top whitespace-nowrap">
-                                            <MoveButton label="위로" disabled={busy || i === 0} onClick={() => act(() => postSetting(`/item-templates/${t.id}/move`, { dir: 'up' }))}>
+                                        <td className="text-right">{t.unitPrice.toLocaleString('ko-KR')}</td>
+                                        <td className="text-right">{t.qty || '-'}</td>
+                                        <td className="text-right">{t.period || '-'}</td>
+                                        <td className="max-w-40 truncate text-muted">{t.note}</td>
+                                        <td className="text-right whitespace-nowrap">
+                                            <MoveButton
+                                                label="위로"
+                                                disabled={busy || i === 0}
+                                                onClick={() => act(() => postSetting(`/item-templates/${t.id}/move`, { dir: 'up' }))}
+                                            >
                                                 <ChevronUp className="size-4" />
                                             </MoveButton>
-                                            <MoveButton label="아래로" disabled={busy || i === items.length - 1} onClick={() => act(() => postSetting(`/item-templates/${t.id}/move`, { dir: 'down' }))}>
+                                            <MoveButton
+                                                label="아래로"
+                                                disabled={busy || i === items.length - 1}
+                                                onClick={() => act(() => postSetting(`/item-templates/${t.id}/move`, { dir: 'down' }))}
+                                            >
                                                 <ChevronDown className="size-4" />
                                             </MoveButton>
                                             <Button variant="ghost" className="px-2 py-1" disabled={busy} onClick={() => remove(t)}>
@@ -209,7 +210,13 @@ function ItemList({ categoryId }: { categoryId: number }) {
                         save();
                     }}
                 >
-                    <TextField label="구분" value={draft.groupName} maxLength={100} onChange={e => set('groupName', e.target.value)} hint="같은 구분이 이어지면 표에서 칸이 합쳐져요. '유지보수'·'할인'은 표에서 합계 줄이 따로 붙어요" />
+                    <TextField
+                        label="구분"
+                        value={draft.groupName}
+                        maxLength={100}
+                        onChange={e => set('groupName', e.target.value)}
+                        hint="같은 구분이 이어지면 표에서 칸이 합쳐져요. '유지보수'·'할인'은 표에서 합계 줄이 따로 붙어요"
+                    />
                     <label className="flex flex-col gap-1 text-sm font-medium">
                         내용
                         <textarea
@@ -220,7 +227,13 @@ function ItemList({ categoryId }: { categoryId: number }) {
                             className="rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal focus-visible:outline-2 focus-visible:outline-primary-soft"
                         />
                     </label>
-                    <TextField label="단가" inputMode="numeric" value={draft.unitPrice} onChange={e => set('unitPrice', formatMoneyInput(e.target.value))} hint="할인은 앞에 -를 붙여요" />
+                    <TextField
+                        label="단가"
+                        inputMode="numeric"
+                        value={draft.unitPrice}
+                        onChange={e => set('unitPrice', formatMoneyInput(e.target.value))}
+                        hint="할인은 앞에 -를 붙여요"
+                    />
                     <div className="grid grid-cols-2 gap-3">
                         <TextField label="수량" inputMode="numeric" value={draft.qty} onChange={e => set('qty', e.target.value.replace(/\D/g, '').slice(0, 6))} />
                         <TextField label="기간" inputMode="numeric" value={draft.period} onChange={e => set('period', e.target.value.replace(/\D/g, '').slice(0, 5))} />

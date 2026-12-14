@@ -77,42 +77,55 @@ export function SecretKeyPanel() {
     };
 
     return (
-        <section>
-            <h2 className="text-lg font-bold">거래처 접속정보 암호화 키</h2>
-            <p className="mt-1 text-sm text-muted">거래처 접속정보를 암호화하는 키예요. 이 키를 잃어버리면 접속정보를 복구할 수 없어요. 확인할 때마다 기록이 남고 #hibye-관리에 알림이 가요.</p>
-            <Button className="mt-4" onClick={() => setOpen(true)}>
-                키 보기
-            </Button>
-            <Modal open={open} title="암호화 키 보기" onClose={close}>
+        <section className="max-w-3xl rounded-(--radius-card) bg-white p-5 lg:p-6">
+            <h2 className="text-[17px] font-bold">거래처 접속정보 암호화 키</h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                거래처 접속정보(아이디·비밀번호)를 암호화하는 키예요. 이 키를 잃어버리면 접속정보를 복구할 수 없어요. 확인할 때마다 기록이 남고 #hibye-관리에 알림이 가요.
+            </p>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+                <span aria-hidden className="truncate text-lg tracking-[0.2em] text-muted">
+                    ●●●●●●●●●●●●●●●●●●●●●●●●
+                </span>
+                <Button className="shrink-0" onClick={() => setOpen(true)}>
+                    키 보기
+                </Button>
+            </div>
+            <Modal open={open} size="sm" title={secretKey ? '암호화 키' : '관리자 비밀번호 확인'} onClose={close}>
                 {secretKey ? (
                     <div>
-                        <p className="break-all rounded-lg bg-surface p-3 font-mono text-sm" aria-label="암호화 키">
+                        <p className="rounded-xl bg-surface p-3 font-mono text-sm break-all" aria-label="암호화 키">
                             {secretKey}
                         </p>
                         <p className="mt-2 text-xs text-muted">{REVEAL_MS / 1000}초 뒤 자동으로 지워져요</p>
-                        <div className="mt-4 flex gap-2">
-                            <Button onClick={copy}>복사</Button>
-                            <Button variant="ghost" onClick={close}>
+                        <div className="mt-5 grid grid-cols-2 gap-2">
+                            <Button variant="secondary" onClick={close}>
                                 닫기
                             </Button>
+                            <Button onClick={copy}>복사</Button>
                         </div>
                     </div>
                 ) : (
                     <form onSubmit={submit} className="flex flex-col gap-4">
+                        <p className="text-[13px] text-muted">키를 보려면 지금 로그인한 계정의 비밀번호를 한 번 더 입력해 주세요.</p>
                         <TextField
-                            label="내 비밀번호"
+                            label="비밀번호"
                             name="keyview-password"
                             type="password"
                             autoComplete="current-password"
+                            placeholder="비밀번호 입력"
                             value={password}
                             onChange={e => setPassword(e.target.value)}
                             error={error || undefined}
-                            hint="확인을 위해 비밀번호를 다시 입력해 주세요."
                             maxLength={200}
                         />
-                        <Button type="submit" disabled={busy || !password}>
-                            확인
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button variant="secondary" onClick={close}>
+                                취소
+                            </Button>
+                            <Button type="submit" disabled={busy || !password}>
+                                확인
+                            </Button>
+                        </div>
                     </form>
                 )}
                 {notice && (

@@ -98,7 +98,7 @@ export function navFor(p: NavPerms): NavGroup[] {
             {
                 title: '설정',
                 items: [
-                    { href: '/admin/blocked-ips', label: '사이트 설정', tabs: [{ href: '/admin/blocked-ips', label: '보안(차단 IP)' }] },
+                    { href: '/admin/blocked-ips', label: '사이트 설정', tabs: [{ href: '/admin/blocked-ips', label: '보안' }] },
                     {
                         href: '/admin/work/categories',
                         label: '업무 설정',
