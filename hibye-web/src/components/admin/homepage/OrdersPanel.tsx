@@ -12,6 +12,7 @@ import { FIELD, PillTabs, SumCard, TABLE_CARD, TBODY, THEAD } from '@/components
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cancelConfirmText, formatWon, isKcpCancel, ORDER_STATUS_LABEL, PAY_METHOD_LABEL, type OrderRow, type OrderStatus } from '@/lib/shop';
 import { NoticeLine } from './HomepageTab';
+import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { cancelOrder, orderAction, ordersPath, saveOrderMemo, shopErrorMessage } from './homepageApi';
 
@@ -42,7 +43,7 @@ export function OrdersPanel() {
     });
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
-    const [opened, setOpened] = useState<number | null>(null);
+    const [opened, setOpened] = useOpenParam(); // 통합 검색의 ?open=<id>도 받음
     const [notice, setNotice] = useState<Notice>(null);
     const { state, reload, refresh } = useApiData<{
         orders?: OrderRow[];

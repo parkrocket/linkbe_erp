@@ -13,6 +13,7 @@ import { FIELD, PillTabs, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListP
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CONTACT_METHOD_LABEL, INQUIRY_CATEGORY_LABEL, INQUIRY_KIND_LABEL, INQUIRY_STATUS_LABEL, type InquiryFile, type InquiryRow, type InquiryStatus } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
+import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { homepageErrorMessage, inquiryFileUrl, updateInquiry } from './homepageApi';
 
@@ -34,7 +35,7 @@ export function InquiriesPanel() {
     const router = useRouter();
     const [kind, setKind] = useState('');
     const [status, setStatus] = useState<StatusTab>('');
-    const [opened, setOpened] = useState<number | null>(null);
+    const [opened, setOpened] = useOpenParam(); // 통합 검색의 ?open=<id>도 받음
     const [page, setPage] = useState(1);
     const query = new URLSearchParams({
         ...(kind && { kind }),
