@@ -1,0 +1,70 @@
+// 웹 알림 모델·저장 함수·API·크론 점검: node scripts/checkNotification.js  (pool 가짜 — SQL·파라미터만, DB 접속 없음)
+const assert = require('assert');
+const pool = require('../src/config/dbPromise');
+
+const calls = [];
+let answer = async () => [[]];
+pool.query = async (sql, params) => {
+    calls.push({ sql, params });
+    return answer(sql, params);
+};
+const Notification = require('../src/models/notificationModel');
+const { notify } = require('../src/utils/notify');
+
+const who = (patch = {}) => ({ cpId: 3, mbNo: 7, admin: false, homepage: false, expense: false, workdoc: false, ...patch });
+const last = () => calls[calls.length - 1];
+
+(async () => {
+    // ── 보이는 규칙 ──
+    let v = Notification.visible(who());
+    assert.ok(!/'admin'/.test(v.sql) && !/'homepage'/.test(v.sql) && !/'expense'/.test(v.sql) && !/'workdoc'/.test(v.sql), '권한 없으면 개인 알림만');
+    assert.ok(/audience = 'user' AND n\.target_mb_no = \?/.test(v.sql));
+    assert.deepStrictEqual(v.params, [7]);
+    v = Notification.visible(who({ admin: true, homepage: true, expense: true, workdoc: true }));
+    assert.ok(/audience = 'admin' AND n\.cp_id = \?/.test(v.sql), '관리자 알림은 같은 회사만');
+    assert.ok(/audience = 'homepage' AND n\.cp_id IS NULL/.test(v.sql));
+    assert.deepStrictEqual(v.params, [3, 3, 3, 7]);
+    v = Notification.visible(who({ homepage: true }));
+    assert.ok(/'homepage'/.test(v.sql) && !/'admin'/.test(v.sql));
+
+    // ── 저장: INSERT IGNORE(dedupe), 길이 자르기, 앱 밖 주소 거절 ──
+    calls.length = 0;
+    await Notification.add({ cpId: null, audience: 'homepage', category: 'inquiry', title: 'a'.repeat(201), body: 'b', href: '/admin/homepage/inquiries?open=1', dedupeKey: null });
+    assert.ok(/^INSERT IGNORE INTO lk_notification/.test(last().sql));
+    assert.strictEqual(last().params.find(p => typeof p === 'string' && p.startsWith('aaa')).length, 200);
+    calls.length = 0;
+    await notify({ cpId: 3, audience: 'admin', category: 'system', title: 't', href: 'https://evil.example' });
+    assert.strictEqual(calls.length, 0, '앱 밖 주소는 저장 안 함');
+    await notify({ cpId: 3, audience: 'nobody', category: 'system', title: 't', href: '/a' });
+    assert.strictEqual(calls.length, 0, '모르는 audience는 저장 안 함');
+
+    // notify는 DB 오류에도 throw하지 않음
+    answer = async () => {
+        throw new Error('db down');
+    };
+    const origError = console.error;
+    console.error = () => {};
+    await notify({ cpId: 3, audience: 'admin', category: 'system', title: 't', href: '/admin/pending' });
+    console.error = origError;
+    answer = async () => [[]];
+
+    // ── 목록·건수·읽음 ──
+    answer = async sql => (/FROM lk_notification n/.test(sql) && /LIMIT/.test(sql) ? [[{ id: 9, category: 'pay', title: 't', body: '', href: '/x', created_at: 'c', read: 0 }]] : [[]]);
+    const r = await Notification.list(who(), { category: 'pay', unread: true, before: 100, size: 20 });
+    assert.ok(/created_at >= NOW\(\) - INTERVAL 30 DAY/.test(last().sql), '30일 안');
+    assert.ok(/n\.category = \?/.test(last().sql) && /n\.id < \?/.test(last().sql) && /r\.mb_no IS NULL/.test(last().sql));
+    assert.ok(/LIMIT 21/.test(last().sql), '더 있는지 보려고 1건 더');
+    assert.strictEqual(r.hasMore, false);
+
+    answer = async sql => (/^INSERT/.test(sql) ? [{ affectedRows: 0 }] : [[]]);
+    assert.strictEqual(await Notification.markRead(who(), 5), false, '안 보이는 알림');
+    assert.ok(/INSERT IGNORE INTO lk_notification_read/.test(calls[calls.length - 2].sql) && /SELECT/.test(calls[calls.length - 2].sql), '보이는 것만 읽음 처리');
+    answer = async () => [{ affectedRows: 1 }];
+    assert.strictEqual(await Notification.markRead(who(), 5), true);
+    answer = async () => [[]];
+
+    console.log('checkNotification: 모든 점검 통과');
+})().catch(e => {
+    console.error(e);
+    process.exit(1);
+});
