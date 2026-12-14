@@ -8,12 +8,13 @@ type Props = {
     title: string;
     onClose: () => void;
     children: ReactNode;
-    size?: 'md' | 'lg';
+    size?: 'sm' | 'md' | 'lg';
     // false를 반환하면 닫지 않음 (저장 안 된 변경 확인 등) — X·배경 클릭·Esc 모두 적용
     canClose?: () => boolean;
 };
 
-const SIZE_CLASS = { md: 'max-w-md', lg: 'max-w-xl' };
+// sm: 짧은 확인 팝업(시안 400px)
+const SIZE_CLASS = { sm: 'max-w-[25rem]', md: 'max-w-md', lg: 'max-w-xl' };
 
 // 브라우저 기본 <dialog> — Esc 닫기·포커스 가두기·배경 비활성화를 네이티브로 처리
 export function Modal({ open, title, onClose, children, size = 'md', canClose }: Props) {

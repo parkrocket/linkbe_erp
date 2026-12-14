@@ -20,7 +20,6 @@ import { Modal } from './Modal';
 
 type Response = { vacationList?: VacationRecord[] };
 
-const DATE_LABEL = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
 const APPLIED_LABEL = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric' });
 
 export function LeavePage({ user, openApply }: { user: User; openApply: boolean }) {
@@ -158,27 +157,26 @@ function CancelDialog({ target, user, onClose, onCanceled }: CancelProps) {
     }
 
     return (
-        <Modal open={target !== null} title="근태를 취소할까요?" onClose={onClose}>
+        // 피그마 '관리자PC_02-2_근태_취소_확인' — 작은 팝업, 한 줄 요약(돌아오는 일수), [돌아가기] [근태 취소(빨강)]
+        <Modal open={target !== null} title="근태를 취소할까요?" onClose={onClose} size="sm">
             {target && (
                 <div className="flex flex-col gap-5">
-                    <p className="text-sm">
-                        {DATE_LABEL.format(new Date(target.date))} <b>{leaveLabel(target.type)}</b>을(를) 취소해요.
-                        {restore && (
-                            <span className="mt-1 block text-muted">
-                                남은 {restore.label}에 {restore.days}일이 돌아와요.
-                            </span>
-                        )}
+                    <p className="text-[13px] leading-relaxed text-muted">
+                        {dayLabel(localDay(target.date))} {leaveLabel(target.type)} {DAYS_OF[target.type] === '—' ? '' : DAYS_OF[target.type]} ·{' '}
+                        {restore
+                            ? `취소하면 남은 ${restore.label}가 ${restore.before}일 → ${restore.before + restore.days}일로 돌아오고, 회사 캘린더에서도 지워져요.`
+                            : '취소하면 회사 캘린더에서도 지워져요.'}
                     </p>
                     {error && (
                         <p role="alert" className="text-sm text-rejected-fg">
                             {error}
                         </p>
                     )}
-                    <div className="flex justify-end gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                         <Button variant="secondary" onClick={onClose}>
-                            유지하기
+                            돌아가기
                         </Button>
-                        <Button onClick={cancel} disabled={submitting}>
+                        <Button variant="danger" onClick={cancel} disabled={submitting}>
                             {submitting ? '취소 중…' : '근태 취소'}
                         </Button>
                     </div>
