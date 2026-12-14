@@ -94,7 +94,7 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
     };
 
     return (
-        <Modal open title={isNew ? '새 계약' : '계약 수정'} size="lg" onClose={onClose} canClose={canClose}>
+        <Modal open title={isNew ? '새 계약 등록' : '계약 수정'} size="lg" onClose={onClose} canClose={canClose}>
             {message && (
                 <p role="alert" className="mb-3 rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
                     {message}
@@ -130,17 +130,17 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
                         onChange={e => set('memo', e.target.value)}
                     />
                 </label>
-                <div className="flex justify-end gap-2">
-                    {!isNew && (
-                        <Button variant="ghost" className="text-rejected-fg" disabled={busy} onClick={remove}>
-                            삭제
-                        </Button>
-                    )}
+                {!isNew && (
+                    <Button variant="ghost" className="self-start px-3 py-1.5 text-rejected-fg" disabled={busy} onClick={remove}>
+                        이 계약 삭제
+                    </Button>
+                )}
+                <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" disabled={busy} onClick={() => canClose() && onClose()}>
                         취소
                     </Button>
                     <Button disabled={busy} onClick={save}>
-                        {busy ? '저장 중…' : '저장'}
+                        {busy ? '저장 중…' : isNew ? '등록' : '저장'}
                     </Button>
                 </div>
             </div>
