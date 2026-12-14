@@ -87,6 +87,9 @@ app.use('/api/calendar', calendarRoutes);
 // 공휴일 목록 — 로그인한 직원 누구나 (근태 신청 달력·관리 근태 달력 표시용)
 app.get('/api/holidays', require('./controllers/holidayController').list);
 
+// 상단 통합 검색 — 로그인한 직원, 묶음은 컨트롤러가 권한으로 고름
+app.get('/api/search', require('./controllers/searchController').search);
+
 // 회사 홈페이지(linkbe.kr) 공개 API — 로그인 없음
 app.use('/api/public/homepage', require('./routes/publicHomepage'));
 app.use('/api/public/shop', require('./routes/publicShop'));

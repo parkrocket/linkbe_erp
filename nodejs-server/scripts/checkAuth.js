@@ -23,6 +23,7 @@ async function call(path, { method = 'POST', cookie, headers = {}, body = '{}' }
         assert.strictEqual((await call(path)).status, 401, `${path} 로그인 없이 열려 있음`);
     }
     assert.strictEqual((await call('/api/calendar/events', { method: 'GET' })).status, 401, 'calendar/events 열려 있음');
+    assert.strictEqual((await call('/api/search?q=%EB%B2%95%EB%AC%B4', { method: 'GET' })).status, 401, '통합 검색 열려 있음');
     for (const path of ['/api/calendar/in', '/api/calendar/update', '/api/calendar/delete']) {
         assert.strictEqual((await call(path)).status, 401, `${path} 열려 있음`);
     }
