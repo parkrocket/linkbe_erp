@@ -118,6 +118,20 @@ Order.awaitingCount = async () => {
     return Number(n);
 };
 
+// 개인결제 요약 카드 — 이번 달(DB 시각 기준) 결제(paid·completed)·취소 건수, 입금 대기 건수·금액
+Order.stats = async () => {
+    const [[r]] = await pool.query(
+        `SELECT
+            SUM(status IN ('paid','completed') AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS monthCount,
+            SUM(IF(status IN ('paid','completed') AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01'), amount, 0)) AS monthAmount,
+            SUM(status = 'awaiting_deposit') AS awaitingCount,
+            SUM(IF(status = 'awaiting_deposit', amount, 0)) AS awaitingAmount,
+            SUM(status = 'cancelled' AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS monthCancelled
+        FROM hp_order`,
+    );
+    return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v) || 0]));
+};
+
 Order.setAdminMemo = async (id, memo) => {
     const [result] = await pool.query('UPDATE hp_order SET admin_memo = ? WHERE id = ?', [memo, id]);
     return result.affectedRows === 1;

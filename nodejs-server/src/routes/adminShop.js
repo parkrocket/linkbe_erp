@@ -13,6 +13,7 @@ router.post('/products/:id', ctrl.saveProduct);
 router.delete('/products/:id', ctrl.deleteProduct);
 
 router.get('/summary', ctrl.summary);
+router.get('/stats', ctrl.stats);
 router.get('/orders', ctrl.listOrders);
 router.get('/orders/:id', ctrl.getOrder);
 router.post('/orders/:id/confirm-deposit', ctrl.confirmDeposit);

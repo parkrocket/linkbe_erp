@@ -135,6 +135,8 @@ const call = async (fn, req) => {
     assert.deepStrictEqual([res.body.order.history, res.body.order.adminMemo, res.body.order.kcpTno, res.body.order.buyerEmail, res.body.order.buyerPhone], ['h', 'm', '123', 'e', 'p']);
     assert.strictEqual((await call(ctrl.getOrder, { params: { id: '99' } })).code, 404);
     assert.deepStrictEqual((await call(ctrl.summary, {})).body, { awaitingCount: 4 });
+    Order.stats = async () => ({ monthCount: 2, monthAmount: 300, awaitingCount: 1, awaitingAmount: 100, monthCancelled: 0 });
+    assert.strictEqual((await call(ctrl.stats, {})).body.monthAmount, 300);
 
     // 입금 확인: awaiting_deposit만
     for (const id of [2, 6, 7]) assert.deepStrictEqual((await act(ctrl.confirmDeposit, id)).body, { error: 'Invalid transition' }, `confirm ${id}`);

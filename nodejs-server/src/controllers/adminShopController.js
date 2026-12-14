@@ -238,3 +238,5 @@ exports.cancelOrder = handle(async (req, res) => {
 });
 
 exports.summary = handle(async (req, res) => res.json({ awaitingCount: await Order.awaitingCount() }));
+// 개인결제 화면 요약 카드 — 배지용 summary와 따로(배지는 매 화면 서버에서 부름)
+exports.stats = handle(async (req, res) => res.json(await Order.stats()));

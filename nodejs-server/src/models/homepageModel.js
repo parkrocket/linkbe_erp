@@ -207,7 +207,13 @@ Homepage.listInquiries = async ({ kind = null, status = null, page = 1, size = 3
         [...params, size, (page - 1) * size],
     );
     const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_inquiry${where}`, params);
-    return { rows, total: Number(n) };
+    // 상태 탭 건수 — 종류 거름만 적용(상태 거름과 무관하게 탭마다 건수)
+    const [counts] = await pool.query(
+        `SELECT status, COUNT(*) AS n FROM hp_inquiry${kind ? ' WHERE kind = ?' : ''} GROUP BY status`,
+        kind ? [kind] : [],
+    );
+    const byStatus = Object.fromEntries(counts.map(c => [c.status, Number(c.n)]));
+    return { rows, total: Number(n), byStatus };
 };
 
 Homepage.findInquiry = async id => {

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import type { FaqRow } from '@/lib/homepage';
@@ -37,36 +38,66 @@ export function FaqPanel() {
     return (
         <>
             <NoticeLine notice={notice} />
-            <div className="mb-3 flex justify-end">
+            <div className="flex justify-end">
                 <Button onClick={() => (setDirty(false), setEditing('new'))}>FAQ 추가</Button>
             </div>
-            {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
-            {state.status === 'error' && <ErrorState onRetry={reload} />}
-            {state.status === 'ok' &&
-                (!faqs.length ? (
-                    <EmptyState message="FAQ가 없어요" />
-                ) : (
-                    <ul className="divide-y divide-line">
-                        {faqs.map((f, i) => (
-                            <li key={f.id} className="flex items-center gap-2 py-2">
-                                <button
-                                    type="button"
-                                    onClick={() => (setDirty(false), setEditing(f))}
-                                    className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-sm font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
-                                >
-                                    {f.question}
-                                </button>
-                                {!f.is_visible && <Badge tone="neutral">숨김</Badge>}
-                                <IconButton label="위로" disabled={i === 0} onClick={() => move(f.id, 'up')}>
-                                    <ChevronUp className="size-4" />
-                                </IconButton>
-                                <IconButton label="아래로" disabled={i === faqs.length - 1} onClick={() => move(f.id, 'down')}>
-                                    <ChevronDown className="size-4" />
-                                </IconButton>
-                            </li>
-                        ))}
-                    </ul>
-                ))}
+            <div className={TABLE_CARD}>
+                {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
+                {state.status === 'error' && <ErrorState onRetry={reload} />}
+                {state.status === 'ok' &&
+                    (!faqs.length ? (
+                        <EmptyState message="FAQ가 없어요" />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[32rem] text-sm">
+                                <caption className="sr-only">FAQ 목록</caption>
+                                <thead className={THEAD}>
+                                    <tr>
+                                        <th scope="col" className="w-16">
+                                            순서
+                                        </th>
+                                        <th scope="col">질문</th>
+                                        <th scope="col" className="w-24">
+                                            상태
+                                        </th>
+                                        <th scope="col" className="w-24">
+                                            <span className="sr-only">순서 바꾸기</span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className={TBODY}>
+                                    {faqs.map((f, i) => (
+                                        <tr key={f.id} className="hover:bg-surface">
+                                            <td className="tabular-nums text-muted">{i + 1}</td>
+                                            <td className="max-w-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => (setDirty(false), setEditing(f))}
+                                                    className="block max-w-full truncate text-left font-medium hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                                                >
+                                                    {f.question}
+                                                </button>
+                                            </td>
+                                            <td>
+                                                <Badge tone={f.is_visible ? 'approved' : 'neutral'}>● {f.is_visible ? '공개' : '숨김'}</Badge>
+                                            </td>
+                                            <td>
+                                                <div className="flex justify-end gap-1">
+                                                    <IconButton label="위로" disabled={i === 0} onClick={() => move(f.id, 'up')}>
+                                                        <ChevronUp className="size-4" />
+                                                    </IconButton>
+                                                    <IconButton label="아래로" disabled={i === faqs.length - 1} onClick={() => move(f.id, 'down')}>
+                                                        <ChevronDown className="size-4" />
+                                                    </IconButton>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ))}
+            </div>
             {editing !== null && (
                 <Modal
                     open
@@ -102,7 +133,11 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
         setSaving(true);
         setError('');
         try {
-            await saveFaq(faq?.id ?? null, { question: question.trim(), answerHtml, isVisible });
+            await saveFaq(faq?.id ?? null, {
+                question: question.trim(),
+                answerHtml,
+                isVisible,
+            });
             onDone('저장했어요.');
         } catch (e) {
             setError(homepageErrorMessage(e));
@@ -121,21 +156,10 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
 
     return (
         <div className="flex flex-col gap-4">
-            <TextField
-                label="질문"
-                name="question"
-                maxLength={300}
-                value={question}
-                onChange={e => (onDirty(), setQuestion(e.target.value))}
-            />
+            <TextField label="질문" name="question" maxLength={300} value={question} onChange={e => (onDirty(), setQuestion(e.target.value))} />
             <RichTextEditor label="답변" value={answerHtml} onChange={html => (onDirty(), setAnswerHtml(html))} />
             <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                    type="checkbox"
-                    checked={isVisible}
-                    onChange={e => (onDirty(), setIsVisible(e.target.checked))}
-                    className="size-4 accent-primary"
-                />
+                <input type="checkbox" checked={isVisible} onChange={e => (onDirty(), setIsVisible(e.target.checked))} className="size-4 accent-primary" />
                 홈페이지에 보이기
             </label>
             {error && (
@@ -157,17 +181,7 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
     );
 }
 
-export function IconButton({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled: boolean;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
+export function IconButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
     return (
         <button
             type="button"

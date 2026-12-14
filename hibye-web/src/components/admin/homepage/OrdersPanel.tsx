@@ -8,6 +8,7 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { FIELD, PillTabs, SumCard, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cancelConfirmText, formatWon, isKcpCancel, ORDER_STATUS_LABEL, PAY_METHOD_LABEL, type OrderRow, type OrderStatus } from '@/lib/shop';
 import { NoticeLine } from './HomepageTab';
@@ -21,27 +22,39 @@ const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
     completed: 'approved',
     cancelled: 'rejected',
 };
-const WHEN = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const FIELD =
-    'rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
+const WHEN = new Intl.DateTimeFormat('ko-KR', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+});
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
-// 개인결제 주문 — 필터(상태·수단·기간·검색), 입금 대기 강조
+// 개인결제 결제 내역(피그마 '관리자PC_16') — 상태 탭·수단·기간·검색, 요약 카드, 흰 카드 표
 export function OrdersPanel() {
     const router = useRouter();
-    const [filter, setFilter] = useState({ status: '', payMethod: '', from: '', to: '', q: '' });
+    const [filter, setFilter] = useState({
+        status: '',
+        payMethod: '',
+        from: '',
+        to: '',
+        q: '',
+    });
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [opened, setOpened] = useState<number | null>(null);
     const [notice, setNotice] = useState<Notice>(null);
-    const { state, reload, refresh } = useApiData<{ orders?: OrderRow[]; total?: number }>(
-        ordersPath({ ...filter, page }),
+    const { state, reload, refresh } = useApiData<{
+        orders?: OrderRow[];
+        total?: number;
+    }>(ordersPath({ ...filter, page }), undefined, 'GET');
+    // 요약 카드 — 필터와 무관하게 따로 조회
+    const stats = useApiData<Partial<Record<'monthCount' | 'monthAmount' | 'awaitingCount' | 'awaitingAmount' | 'monthCancelled', number>>>(
+        '/api/admin/shop/stats',
         undefined,
         'GET',
     );
-    // 입금 대기 건수 — 필터와 무관하게 따로 조회
-    const waiting = useApiData<{ awaitingCount?: number }>('/api/admin/shop/summary', undefined, 'GET');
-    const awaitingCount = waiting.state.status === 'ok' ? (waiting.state.data.awaitingCount ?? 0) : 0;
+    const st = stats.state.status === 'ok' ? stats.state.data : null;
     const rows = state.status === 'ok' ? (state.data.orders ?? []) : [];
     const change = (patch: Partial<typeof filter>) => {
         setFilter(prev => ({ ...prev, ...patch }));
@@ -49,31 +62,23 @@ export function OrdersPanel() {
     };
     const reloadAll = () => {
         refresh();
-        waiting.refresh();
-        router.refresh(); // 사이드 메뉴 '주문'·헤더 배지(서버에서 셈)
+        stats.refresh();
+        router.refresh(); // 사이드 메뉴 '개인결제' 배지(서버에서 셈)
     };
+    const tabs = [
+        { value: '', label: '전체' },
+        ...Object.entries(ORDER_STATUS_LABEL).map(([v, l]) => ({
+            value: v,
+            label: l,
+            ...(v === 'awaiting_deposit' && st ? { count: st.awaitingCount ?? 0 } : {}),
+        })),
+    ];
 
     return (
         <>
             <NoticeLine notice={notice} />
-            {awaitingCount > 0 && (
-                <button
-                    type="button"
-                    onClick={() => change({ status: 'awaiting_deposit' })}
-                    className="mb-3 w-full rounded-lg bg-pending-bg px-3 py-2.5 text-left text-sm font-bold text-pending-fg focus-visible:outline-2 focus-visible:outline-primary"
-                >
-                    입금 대기 {awaitingCount}건
-                </button>
-            )}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-                <select aria-label="상태" className={FIELD} value={filter.status} onChange={e => change({ status: e.target.value })}>
-                    <option value="">전체 상태</option>
-                    {Object.entries(ORDER_STATUS_LABEL).map(([v, l]) => (
-                        <option key={v} value={v}>
-                            {l}
-                        </option>
-                    ))}
-                </select>
+            <PillTabs label="상태" items={tabs} value={filter.status} onChange={v => change({ status: v })} />
+            <div className="flex flex-wrap items-center gap-2">
                 <select aria-label="결제 수단" className={FIELD} value={filter.payMethod} onChange={e => change({ payMethod: e.target.value })}>
                     <option value="">전체 수단</option>
                     {(['card', 'bank', 'deposit'] as const).map(v => (
@@ -86,7 +91,8 @@ export function OrdersPanel() {
                 <span className="text-muted">~</span>
                 <input aria-label="종료일" type="date" className={FIELD} value={filter.to} onChange={e => change({ to: e.target.value })} />
                 <form
-                    className="flex gap-1"
+                    className="flex gap-2"
+                    role="search"
                     onSubmit={e => {
                         e.preventDefault();
                         change({ q: search.trim() });
@@ -94,81 +100,89 @@ export function OrdersPanel() {
                 >
                     <input
                         aria-label="검색"
-                        placeholder="주문번호·상품·주문자"
+                        placeholder="결제번호 · 상품 · 결제자"
                         maxLength={100}
-                        className={FIELD}
+                        className={`${FIELD} w-full sm:w-64`}
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                     />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" className="bg-ink! hover:bg-ink/85!">
                         검색
                     </Button>
                 </form>
             </div>
-            {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
-            {state.status === 'error' && <ErrorState onRetry={reload} />}
-            {state.status === 'ok' &&
-                (!rows.length ? (
-                    <EmptyState message="주문이 없어요" />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="text-left text-xs text-muted">
-                                <tr>
-                                    {['주문번호', '상품', '금액', '수단', '주문자', '상태', '주문일'].map(h => (
-                                        <th key={h} scope="col" className="whitespace-nowrap px-2 py-2 font-medium">
-                                            {h}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-line">
-                                {rows.map(r => (
-                                    <tr key={r.id} className="hover:bg-surface">
-                                        <td className="px-2 py-2.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => setOpened(r.id)}
-                                                className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                                            >
-                                                {r.orderNo}
-                                            </button>
-                                        </td>
-                                        <td className="max-w-48 truncate px-2 py-2.5">{r.productTitle}</td>
-                                        <td className="whitespace-nowrap px-2 py-2.5 tabular-nums">{formatWon(r.amount)}</td>
-                                        <td className="whitespace-nowrap px-2 py-2.5">{PAY_METHOD_LABEL[r.payMethod] ?? r.payMethod}</td>
-                                        <td className="whitespace-nowrap px-2 py-2.5">{r.buyerName}</td>
-                                        <td className="px-2 py-2.5">
-                                            <Badge tone={STATUS_TONE[r.status]}>{ORDER_STATUS_LABEL[r.status]}</Badge>
-                                        </td>
-                                        <td className="whitespace-nowrap px-2 py-2.5 text-xs text-muted">{WHEN.format(new Date(r.createdAt))}</td>
+            {st && (
+                <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+                    <SumCard label="이번 달 결제" tone="primary" value={`${st.monthCount ?? 0}건 · ${formatWon(st.monthAmount ?? 0)}`} />
+                    <SumCard label="입금 대기" tone="warning" value={`${st.awaitingCount ?? 0}건 · ${formatWon(st.awaitingAmount ?? 0)}`} sub="무통장입금 확인 필요" />
+                    <SumCard label="이번 달 취소" value={`${st.monthCancelled ?? 0}건`} />
+                </div>
+            )}
+            <div className={TABLE_CARD}>
+                {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
+                {state.status === 'error' && <ErrorState onRetry={reload} />}
+                {state.status === 'ok' &&
+                    (!rows.length ? (
+                        <EmptyState message="결제 내역이 없어요" />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[52rem] text-sm">
+                                <caption className="sr-only">결제 내역</caption>
+                                <thead className={THEAD}>
+                                    <tr>
+                                        {['결제번호', '상품', '결제자', '수단', '금액', '상태', '결제일', ''].map((h, i) => (
+                                            <th key={i} scope="col">
+                                                {h || <span className="sr-only">조치</span>}
+                                            </th>
+                                        ))}
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ))}
+                                </thead>
+                                <tbody className={TBODY}>
+                                    {rows.map(r => (
+                                        <tr key={r.id} className="hover:bg-surface">
+                                            <td className="whitespace-nowrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setOpened(r.id)}
+                                                    className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                                                >
+                                                    {r.orderNo}
+                                                </button>
+                                            </td>
+                                            <td className="max-w-64 truncate">{r.productTitle}</td>
+                                            <td className="whitespace-nowrap">{r.buyerName}</td>
+                                            <td className="whitespace-nowrap">{PAY_METHOD_LABEL[r.payMethod] ?? r.payMethod}</td>
+                                            <td className="whitespace-nowrap font-semibold tabular-nums">{formatWon(r.amount)}</td>
+                                            <td>
+                                                <Badge tone={STATUS_TONE[r.status]}>{ORDER_STATUS_LABEL[r.status]}</Badge>
+                                            </td>
+                                            <td className="whitespace-nowrap text-xs text-muted tabular-nums">{WHEN.format(new Date(r.createdAt))}</td>
+                                            <td className="text-right">
+                                                {r.status === 'awaiting_deposit' && (
+                                                    <Button className="px-3.5 py-2 text-[13px] whitespace-nowrap" onClick={() => setOpened(r.id)}>
+                                                        입금 확인
+                                                    </Button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ))}
+            </div>
             {state.status === 'ok' && <Pager page={page} total={state.data.total ?? 0} onPage={setPage} />}
+            <p className="text-xs text-faint">결제번호를 누르면 결제 상세·입금 확인·취소(카드·계좌이체는 KCP 취소, 무통장은 환불 계좌 기록)를 할 수 있어요.</p>
             {opened !== null && <OrderDialog id={opened} onClose={() => setOpened(null)} onChanged={reloadAll} onNotice={setNotice} />}
         </>
     );
 }
 
-function OrderDialog({
-    id,
-    onClose,
-    onChanged,
-    onNotice,
-}: {
-    id: number;
-    onClose: () => void;
-    onChanged: () => void;
-    onNotice: (n: Notice) => void;
-}) {
+function OrderDialog({ id, onClose, onChanged, onNotice }: { id: number; onClose: () => void; onChanged: () => void; onNotice: (n: Notice) => void }) {
     const { state, reload, refresh } = useApiData<{ order?: OrderRow }>(`/api/admin/shop/orders/${id}`, undefined, 'GET');
     const order = state.status === 'ok' ? state.data.order : undefined;
     return (
-        <Modal open size="lg" title={order ? `주문 ${order.orderNo}` : '주문'} onClose={onClose}>
+        <Modal open size="lg" title={order ? `결제 상세 ${order.orderNo}` : '결제 상세'} onClose={onClose}>
             {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
             {state.status === 'error' && <ErrorState onRetry={reload} />}
             {order && (
@@ -191,17 +205,7 @@ function OrderDialog({
     );
 }
 
-function OrderDetail({
-    order,
-    onChanged,
-    onStale,
-    onNotice,
-}: {
-    order: OrderRow;
-    onChanged: () => void;
-    onStale: () => void;
-    onNotice: (n: Notice) => void;
-}) {
+function OrderDetail({ order, onChanged, onStale, onNotice }: { order: OrderRow; onChanged: () => void; onStale: () => void; onNotice: (n: Notice) => void }) {
     const [memo, setMemo] = useState(order.adminMemo ?? '');
     const [reason, setReason] = useState('');
     const [cancelling, setCancelling] = useState(false);
@@ -231,13 +235,20 @@ function OrderDetail({
 
     const doCancel = () => {
         const text = reason.trim();
-        if (!text || text.length > 200) return setNotice({ tone: 'error', text: '취소 사유를 1~200자로 입력해 주세요.' });
+        if (!text || text.length > 200)
+            return setNotice({
+                tone: 'error',
+                text: '취소 사유를 1~200자로 입력해 주세요.',
+            });
         const skipKcp = kcpDone && isKcpCancel(order.payMethod, order.legacy);
         const confirmText = skipKcp ? '정말 취소할까요? KCP는 다시 부르지 않고 이 주문 상태만 취소로 바꿔요.' : cancelConfirmText(order.payMethod, order.legacy);
         if (!window.confirm(confirmText)) return;
         run(async () => {
             const r = await cancelOrder(order.id, text, skipKcp);
-            onNotice({ tone: 'ok', text: r.refundManually ? '취소했어요. 계좌로 직접 환불해 주세요.' : '취소했어요.' });
+            onNotice({
+                tone: 'ok',
+                text: r.refundManually ? '취소했어요. 계좌로 직접 환불해 주세요.' : '취소했어요.',
+            });
             onStale();
         }, '취소했어요.');
     };
