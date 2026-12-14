@@ -16,6 +16,8 @@ const auths = new google.auth.JWT(
 const LEAVE_TYPES = {
     day: { column: 'user_stip', days: 1, label: '연차' },
     half: { column: 'user_stip', days: 0.5, label: '반차' },
+    // 반반차(12-14): 2시간, 오후 4시 퇴근만(오전·중간 사용 없음) — 캘린더도 그날 16~18시 일정
+    quarter: { column: 'user_stip', days: 0.25, label: '반반차', start: '16:00', end: '18:00' },
     vacation: { column: 'user_vaca', days: 1, label: '휴가' },
     home: { column: null, days: 0, label: '재택' },
 };
@@ -129,8 +131,9 @@ Apply.insertMany = async ({ userId, dates, type }) => {
                 resource: {
                     summary: `[${user.user_name}] ${leave.label}`,
                     description: type,
-                    start: { date, timeZone: 'Asia/Seoul' },
-                    end: { date, timeZone: 'Asia/Seoul' },
+                    // 시간이 정해진 종류(반반차)는 그 시간 일정, 나머지는 하루 종일
+                    start: leave.start ? { dateTime: `${date}T${leave.start}:00+09:00`, timeZone: 'Asia/Seoul' } : { date, timeZone: 'Asia/Seoul' },
+                    end: leave.end ? { dateTime: `${date}T${leave.end}:00+09:00`, timeZone: 'Asia/Seoul' } : { date, timeZone: 'Asia/Seoul' },
                 },
             });
             if (!created.data.id) throw new ApplyError(502, 'Calendar event creation failed');

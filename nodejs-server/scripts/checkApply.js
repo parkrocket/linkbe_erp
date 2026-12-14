@@ -6,9 +6,10 @@ const pool = require('../src/config/dbPromise');
 
 // ── 가짜 캘린더 ──
 let calendarCalls;
+let lastEvent; // 마지막으로 만든 캘린더 일정(시간 확인용)
 google.calendar = () => ({
     events: {
-        insert: async () => (calendarCalls.push('insert'), { data: { id: 'evt-new' } }),
+        insert: async ({ resource }) => (calendarCalls.push('insert'), (lastEvent = resource), { data: { id: 'evt-new' } }),
         delete: async ({ eventId }) => calendarCalls.push(`delete:${eventId}`),
     },
 });
@@ -228,6 +229,11 @@ function reset(user = { mb_no: 5, cp_id: 1, user_name: '홍길동', user_stip: 5
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 91 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'half' });
     assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.5, 2, 2, '반차 신청 11/03']);
+    // 반반차 0.25일 + 캘린더는 그날 16~18시(하루 종일 아님)
+    reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 95 }]]);
+    await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'quarter' });
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.75, 2, 2, '반반차 신청 11/03']);
+    assert.deepStrictEqual([lastEvent.start.dateTime, lastEvent.end.dateTime, lastEvent.summary], ['2026-11-03T16:00:00+09:00', '2026-11-03T18:00:00+09:00', '[홍길동] 반반차']);
     // 휴가는 user_vaca만 변화
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 92 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'vacation' });

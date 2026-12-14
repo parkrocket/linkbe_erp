@@ -46,7 +46,7 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">근태</h1>
-                    <p className="mt-1.5 text-sm text-muted">연차·반차·휴가·재택을 신청하고, 예정된 근태를 취소할 수 있어요. 신청하면 회사 캘린더에 함께 등록돼요.</p>
+                    <p className="mt-1.5 text-sm text-muted">연차·반차·반반차·휴가·재택을 신청하고, 예정된 근태를 취소할 수 있어요. 신청하면 회사 캘린더에 함께 등록돼요.</p>
                 </div>
                 <Button onClick={() => setApplyOpen(true)}>
                     <Plus aria-hidden className="size-4" />
@@ -103,7 +103,7 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
                     <li>· 매달 1일, 올해 입사한 직원에게 월차 1일이 자동으로 더해져요.</li>
                     <li>· 재택은 한 달에 {HOME_LIMIT_PER_MONTH}회까지예요. 넘으면 신청할 때 바로 알려줘요.</li>
                     <li>· 주말·공휴일·지난 날짜는 신청할 수 없어요. 연차·휴가 일수가 바뀌면 누가 왜 바꿨는지 기록에 남아요.</li>
-                    <li>· 반차는 0.5일이 남은 연차에서 빠져요. 지난 근태를 바꿔야 하면 관리자에게 말해 주세요.</li>
+                    <li>· 반차는 0.5일, 반반차(오후 4시 퇴근, 2시간)는 0.25일이 남은 연차에서 빠져요. 지난 근태를 바꿔야 하면 관리자에게 말해 주세요.</li>
                 </ul>
             </Card>
 
@@ -125,7 +125,7 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
 }
 
 // 표의 '일수' — 재택은 차감이 없어 '—'
-const DAYS_OF: Record<VacationRecord['type'], string> = { day: '1일', half: '0.5일', vacation: '1일', home: '—' };
+const DAYS_OF: Record<VacationRecord['type'], string> = { day: '1일', half: '0.5일', quarter: '0.25일', vacation: '1일', home: '—' };
 
 type CancelProps = { target: VacationRecord | null; user: User; onClose: () => void; onCanceled: () => void };
 

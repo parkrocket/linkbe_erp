@@ -22,7 +22,7 @@ export const filterLeaves = (rows: AdminLeave[], f: LeaveFilter) =>
     rows.filter(r => (f.mbNo === null || r.mb_no === f.mbNo) && (f.deptId === null || r.dept_id === f.deptId) && (f.type === null || r.type === f.type));
 
 export function countByType(rows: AdminLeave[]): Record<LeaveType, number> {
-    const counts: Record<LeaveType, number> = { day: 0, half: 0, vacation: 0, home: 0 };
+    const counts: Record<LeaveType, number> = { day: 0, half: 0, quarter: 0, vacation: 0, home: 0 };
     for (const r of rows) counts[r.type] += 1;
     return counts;
 }

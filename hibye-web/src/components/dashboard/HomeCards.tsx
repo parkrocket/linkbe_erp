@@ -161,7 +161,7 @@ export function TeamTodayCard({ cpId }: { cpId: number }) {
             {state.status === 'error' && <ErrorState onRetry={reload} />}
             {summary && (
                 <>
-                    <dl className="grid grid-cols-4 gap-2">
+                    <dl className="grid grid-cols-5 gap-1.5">
                         {LEAVE_TYPES.map(({ type, label }) => (
                             <div key={type} className="rounded-[10px] bg-surface px-3 py-2.5">
                                 <dt className="text-[11px] text-muted">{label}</dt>

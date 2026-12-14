@@ -22,13 +22,13 @@ exports.list = async (req, res) => {
 };
 
 // 홈 숫자 카드용 내 근태 요약(토큰 주인만) — 올해 연차 사용(지난날)·예정(오늘부터), 이번 달 재택 횟수
-// 연차 = day 1 + half 0.5 (반차는 연차에서 차감 — applyModel과 같은 규칙). 날짜 기준은 목록 API와 같은 CURDATE()
+// 연차 = day 1 + half 0.5 + quarter 0.25 (반차·반반차는 연차에서 차감 — applyModel과 같은 규칙). 날짜 기준은 목록 API와 같은 CURDATE()
 exports.summary = async (req, res) => {
     try {
         const [[row]] = await pool.query(
             `SELECT
-                COALESCE(SUM(CASE WHEN date < CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 END), 0) AS used_stip,
-                COALESCE(SUM(CASE WHEN date >= CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 END), 0) AS planned_stip,
+                COALESCE(SUM(CASE WHEN date < CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 + (type = 'quarter') * 0.25 END), 0) AS used_stip,
+                COALESCE(SUM(CASE WHEN date >= CURDATE() THEN (type = 'day') + (type = 'half') * 0.5 + (type = 'quarter') * 0.25 END), 0) AS planned_stip,
                 COALESCE(SUM(type = 'home' AND DATE_FORMAT(date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')), 0) AS home_month
              FROM lk_vacation WHERE user_id = ? AND YEAR(date) = YEAR(CURDATE())`,
             [req.userId],

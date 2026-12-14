@@ -25,9 +25,9 @@ Balance.listApproved = async (cpId, today = new Date(Date.now() + 9 * 60 * 60 * 
          FROM lk_user u
          LEFT JOIN (
              SELECT user_id,
-                    SUM(CASE WHEN date <= ? THEN IF(type = 'half', 0.5, 1) ELSE 0 END) AS used_stip,
-                    SUM(CASE WHEN date > ? THEN IF(type = 'half', 0.5, 1) ELSE 0 END) AS planned_stip
-             FROM lk_vacation WHERE type IN ('day', 'half') AND date BETWEEN ? AND ? GROUP BY user_id
+                    SUM(CASE WHEN date <= ? THEN CASE type WHEN 'half' THEN 0.5 WHEN 'quarter' THEN 0.25 ELSE 1 END ELSE 0 END) AS used_stip,
+                    SUM(CASE WHEN date > ? THEN CASE type WHEN 'half' THEN 0.5 WHEN 'quarter' THEN 0.25 ELSE 1 END ELSE 0 END) AS planned_stip
+             FROM lk_vacation WHERE type IN ('day', 'half', 'quarter') AND date BETWEEN ? AND ? GROUP BY user_id
          ) v ON v.user_id = u.user_id
          WHERE u.cp_id = ? AND u.user_status IN ('approved', 'inactive') ORDER BY u.user_status = 'inactive', u.user_name`,
         [today, today, `${year}-01-01`, `${year}-12-31`, cpId],

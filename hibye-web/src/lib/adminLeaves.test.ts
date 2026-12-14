@@ -53,7 +53,7 @@ describe('필터·집계', () => {
         expect(filterLeaves(rows, { mbNo: null, deptId: null, type: 'half' }).map(r => r.id)).toEqual([3]);
     });
     it('종류별 건수', () => {
-        expect(countByType(rows)).toEqual({ day: 1, half: 1, vacation: 0, home: 1 });
+        expect(countByType(rows)).toEqual({ day: 1, half: 1, quarter: 0, vacation: 0, home: 1 });
     });
     it('날짜별 묶기', () => {
         const byDate = groupByDate(rows);

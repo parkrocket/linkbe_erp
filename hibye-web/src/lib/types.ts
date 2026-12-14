@@ -27,7 +27,8 @@ export type GtwRecord = {
 };
 
 // 근태 종류 코드 (기존 API 값)
-export type LeaveType = 'day' | 'half' | 'vacation' | 'home';
+// quarter = 반반차(12-14 추가 — 0.25일, 오후 4시 퇴근만)
+export type LeaveType = 'day' | 'half' | 'quarter' | 'vacation' | 'home';
 
 // lk_vacation 행 (vacation/list)
 export type VacationRecord = {

@@ -1,4 +1,4 @@
-// 근태(연차·반차·휴가·재택) 계산
+// 근태(연차·반차·반반차·휴가·재택) 계산
 import { ApiError } from './api';
 import type { GtwRecord, LeaveType, User, VacationRecord } from './types';
 
@@ -6,6 +6,7 @@ import type { GtwRecord, LeaveType, User, VacationRecord } from './types';
 export const LEAVE_TYPES: { type: LeaveType; label: string }[] = [
     { type: 'day', label: '연차' },
     { type: 'half', label: '반차' },
+    { type: 'quarter', label: '반반차' },
     { type: 'vacation', label: '휴가' },
     { type: 'home', label: '재택' },
 ];
@@ -21,7 +22,7 @@ export type TeamLeave = {
 
 // gtwStatusAll(직원별 오늘 근태) → 종류별 인원 + 오늘 근태자 목록
 export function summarizeTeamLeave(records: GtwRecord[]): TeamLeave {
-    const counts: Record<LeaveType, number> = { day: 0, half: 0, vacation: 0, home: 0 };
+    const counts: Record<LeaveType, number> = { day: 0, half: 0, quarter: 0, vacation: 0, home: 0 };
     const people: TeamLeave['people'] = [];
     // 한 직원에 근태가 여러 건이면 조인 행이 중복되므로 직원 기준으로 한 번만
     const seen = new Set<string>();
@@ -90,6 +91,7 @@ export function upcomingLeaves(list: VacationRecord[], today: string, limit = 5)
 const COST: Record<LeaveType, { field: 'user_stip' | 'user_vaca'; label: string; days: number } | null> = {
     day: { field: 'user_stip', label: '연차', days: 1 },
     half: { field: 'user_stip', label: '연차', days: 0.5 },
+    quarter: { field: 'user_stip', label: '연차', days: 0.25 },
     vacation: { field: 'user_vaca', label: '휴가', days: 1 },
     home: null,
 };

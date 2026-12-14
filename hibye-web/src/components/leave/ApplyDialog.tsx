@@ -54,6 +54,7 @@ function TeamDayButton({ day, modifiers, children, ...props }: DayButtonProps) {
 const COST_LABEL: Record<LeaveType, string> = {
     day: '−1일',
     half: '−0.5일',
+    quarter: '−0.25일 · 오후 4시 퇴근',
     vacation: '−1일',
     home: `월 ${HOME_LIMIT_PER_MONTH}회`,
 };
@@ -275,6 +276,7 @@ function Summary({ count, preview, blocked, type }: SummaryProps) {
             {text}
             {count > 0 && !blocked && ` 신청하면 회사 캘린더에 ${count}건이 등록돼요.`}
             {type === 'half' && count > 0 && <span className="block text-xs">반차는 하루 0.5일씩 차감돼요.</span>}
+            {type === 'quarter' && count > 0 && <span className="block text-xs">반반차는 그날 오후 4시에 퇴근해요(2시간, 0.25일 차감). 오전·중간에는 쓸 수 없어요.</span>}
         </p>
     );
 }

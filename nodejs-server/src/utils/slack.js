@@ -90,6 +90,7 @@ const publishHomeView = async (
                 const typeText = {
                     home: '재택',
                     half: '반차',
+                    quarter: '반반차',
                     day: '연차',
                     vacation: '휴가',
                 }[entry.type];
@@ -155,6 +156,14 @@ const openModal = async (trigger_id, user) => {
         const options = [
             { text: { type: 'plain_text', text: '재택' }, value: 'home' },
         ];
+
+        // 반반차(0.25일, 오후 4시 퇴근)
+        if (user.user_stip >= 0.25) {
+            options.push({
+                text: { type: 'plain_text', text: '반반차(16시 퇴근)' },
+                value: 'quarter',
+            });
+        }
 
         if (user.user_stip >= 0.5) {
             options.push({

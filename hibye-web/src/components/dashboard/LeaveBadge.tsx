@@ -6,6 +6,7 @@ import type { LeaveType } from '@/lib/types';
 export const LEAVE_TONE: Record<LeaveType, BadgeTone> = {
     day: 'info',
     half: 'pending',
+    quarter: 'pending',
     vacation: 'approved',
     home: 'neutral',
 };

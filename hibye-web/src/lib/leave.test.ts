@@ -21,7 +21,7 @@ describe('summarizeTeamLeave', () => {
             member('d', '최바이', 'vacation'),
             member('e', '정출근', null),
         ]);
-        expect(s.counts).toEqual({ day: 1, half: 1, vacation: 1, home: 1 });
+        expect(s.counts).toEqual({ day: 1, half: 1, quarter: 0, vacation: 1, home: 1 });
         expect(s.people).toEqual([
             { name: '김링크', type: 'day' },
             { name: '이비', type: 'half' },
@@ -65,6 +65,7 @@ describe('balanceAfter', () => {
     it('연차·반차는 연차에서, 휴가는 휴가에서 차감한다', () => {
         expect(balanceAfter(user, 'day')).toEqual({ label: '연차', before: 1.5, after: 0.5, days: 1, enough: true });
         expect(balanceAfter(user, 'half')).toEqual({ label: '연차', before: 1.5, after: 1, days: 0.5, enough: true });
+        expect(balanceAfter(user, 'quarter', 2)).toEqual({ label: '연차', before: 1.5, after: 1, days: 0.5, enough: true }); // 반반차 0.25일 × 2
         expect(balanceAfter(user, 'vacation')).toEqual({ label: '휴가', before: 0, after: -1, days: 1, enough: false });
     });
 

@@ -24,7 +24,7 @@ const MAX_IN_CELL = 3; // 칸에 보이는 최대 일정, 나머지는 +N
 const KIND_LABEL = { event: '일정', leave: '근태', holiday: '공휴일' } as const;
 
 // 근태 일정 제목 '[홍길동] 반차'에서 종류를 찾아 같은 색으로 (못 찾으면 연차 색)
-const LEAVE_BY_LABEL: Record<string, LeaveType> = { 연차: 'day', 반차: 'half', 휴가: 'vacation', 재택: 'home' };
+const LEAVE_BY_LABEL: Record<string, LeaveType> = { 연차: 'day', 반차: 'half', 반반차: 'quarter', 휴가: 'vacation', 재택: 'home' };
 const leaveTone = (title: string) => LEAVE_TONE[LEAVE_BY_LABEL[title.split(' ').pop() ?? ''] ?? 'day'];
 
 const chipClass = (item: CalendarItem) =>

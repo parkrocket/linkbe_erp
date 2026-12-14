@@ -141,6 +141,7 @@ const handleInteractions = async (req, res) => {
             const message =
                 {
                     half: `${escapeSlack(user.user_name)}님이 ${selectedDate}에 반차를 사용하셨습니다.`,
+                    quarter: `${escapeSlack(user.user_name)}님이 ${selectedDate}에 반반차를 사용하셨습니다(16시 퇴근).`,
                     day: `${escapeSlack(user.user_name)}님이 ${selectedDate}에 연차를 사용하셨습니다.`,
                     home: `${escapeSlack(user.user_name)}님이 ${selectedDate}에 재택근무를 사용하셨습니다.`,
                     vacation: `${escapeSlack(user.user_name)}님이 ${selectedDate}에 휴가를 사용하셨습니다.`,
