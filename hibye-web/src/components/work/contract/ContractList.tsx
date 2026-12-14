@@ -65,6 +65,12 @@ export function ContractList() {
         setApplied(prev => ({ ...prev, status }));
         setPage(1);
     };
+    // 표의 업체명 → 그 업체로 바로 조회(검색 칸에도 채움)
+    const searchCompany = (q: string) => {
+        setDraft(prev => ({ ...prev, q }));
+        setApplied(prev => ({ ...prev, q }));
+        setPage(1);
+    };
 
     return (
         // 피그마 '관리자PC_05_견적·계약서_목록' — 제목·설명 / 상태 탭(건수) / 검색 / 숫자 카드 3장 / 표
@@ -166,7 +172,12 @@ export function ContractList() {
                                                 </Link>
                                             </td>
                                             <td className="max-w-28 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-xs text-muted" title={r.categoryName || undefined}>{r.categoryName || '-'}</td>
-                                            <td className="max-w-40 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 font-semibold" title={r.companyName}>{r.companyName}</td>
+                                            <td className="max-w-40 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 font-semibold" title={`${r.companyName} — 이 업체로 검색`}>
+                                                {/* 업체명을 누르면 그 업체로 검색(다른 조건은 그대로) */}
+                                                <button type="button" onClick={() => searchCompany(r.companyName)} className="max-w-full truncate text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
+                                                    {r.companyName}
+                                                </button>
+                                            </td>
                                             <td className="max-w-48 truncate whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5" title={r.projectName}>{r.projectName}</td>
                                             <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 tabular-nums">{r.contractDate || '-'}</td>
                                             <td className="whitespace-nowrap px-1.5 py-3 first:pl-3 last:pr-3.5 text-right tabular-nums">{formatWon(r.total + vat(r.total))}</td>
