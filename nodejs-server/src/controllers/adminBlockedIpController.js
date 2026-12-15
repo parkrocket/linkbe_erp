@@ -31,7 +31,7 @@ exports.list = handle(async (req, res) => {
     const rows = await BlockedIp.list(req.userCpId);
     res.set('Cache-Control', 'no-store').json({
         items: rows.map(r => ({
-            id: r.id, ip: r.ip, reason: r.reason, mbNo: r.mb_no, targetName: r.target_name, creatorName: r.creator_name || r.created_by, createdAt: r.created_at,
+            id: r.id, ip: r.ip, reason: r.reason, mbNo: r.mb_no, targetName: r.target_name, creatorName: r.created_by === 'system' ? '자동 차단' : r.creator_name || r.created_by, createdAt: r.created_at, expiresAt: r.expires_at || null,
         })),
         myIp: normalizeIp(req.ip), // 화면 안내용(자기 IP는 차단 불가)
     });

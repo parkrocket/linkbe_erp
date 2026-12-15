@@ -7,6 +7,7 @@ const { validateRegister } = require('../utils/registerValidation');
 const { escapeSlack } = require('../utils/slackEscape');
 const Company = require('../models/companyModel');
 const { normalizeIp } = require('../utils/ipBlock');
+const LoginProtect = require('../utils/loginProtect'); // 로그인 실패 자동 차단·새 기기 알림
 const slack = require('../utils/slack'); // 호출 시점에 slack.sendSlackMessage 참조 (점검 스크립트에서 가짜 교체 가능)
 const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
@@ -23,8 +24,14 @@ const LOGIN_BLOCKED_REASONS = {
     inactive: 'Account inactive',
 };
 
-exports.login = (req, res) => {
+exports.login = async (req, res) => {
     const { email, password } = req.body;
+    const ip = normalizeIp(req.ip);
+
+    // 같은 계정 실패가 많으면 비밀번호 확인 전에 거절 — 없는 계정도 같은 응답(가입 여부 노출 없음)
+    if (await LoginProtect.isLocked(email)) {
+        return res.status(200).json({ loginSuccess: false, error: 'Too many attempts' });
+    }
 
     User.findByEmail(email, (err, user) => {
         //return res.status(500).json({ message: 'Login successful', user: user });
@@ -34,6 +41,7 @@ exports.login = (req, res) => {
         }
         if (!user) {
             // 없는 계정도 비밀번호 틀림과 같은 문구 — 문구로 가입 여부를 알 수 없게
+            LoginProtect.onFail(ip, email); // 실패 횟수(반복되면 IP 자동 차단) — 기다리지 않음, throw 없음
             return res.status(200).json({ loginSuccess: false, error: 'Invalid credentials' });
         }
 
@@ -42,8 +50,11 @@ exports.login = (req, res) => {
                 return res.status(200).json({ loginSuccess: false, error: 'Error comparing passwords' });
             }
             if (!isMatch) {
+                LoginProtect.onFail(ip, email);
                 return res.status(200).json({ loginSuccess: false, error: 'Invalid credentials' });
             }
+            // 비밀번호가 맞으면 실패 횟수 초기화(계정 상태와 무관)
+            LoginProtect.onSuccess(ip, email);
 
             // 승인된 계정만 로그인 — 비밀번호 확인 뒤에 검사해 비밀번호 모르는 사람에게 계정 상태를 알리지 않음
             // 실패 형식은 기존과 같이 200 + loginSuccess:false (기존 react-app이 이 형식에서만 안내를 띄움)
@@ -60,8 +71,11 @@ exports.login = (req, res) => {
             // 마지막 접속 IP 기록(관리 화면 IP 차단용) — 실패해도 로그인은 그대로
             User.recordAccess(user.user_id, normalizeIp(req.ip)).catch(e => console.error('login ip record failed:', e.message));
 
-            // 토큰은 쿠키로만 (본문에 실으면 화면 스크립트가 읽을 수 있음)
-            return res.json({ loginSuccess: true, message: 'Login successful', user: toSafeUser(user) });
+            // 처음 보는 기기면 본인에게 알림(기기 쿠키는 응답 전에 붙여야 해서 기다림 — 실패해도 throw 없음)
+            return LoginProtect.checkDevice(req, res, user).then(() =>
+                // 토큰은 쿠키로만 (본문에 실으면 화면 스크립트가 읽을 수 있음)
+                res.json({ loginSuccess: true, message: 'Login successful', user: toSafeUser(user) }),
+            );
         });
     });
 };

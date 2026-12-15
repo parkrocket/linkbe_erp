@@ -33,5 +33,9 @@ router.delete('/org/:kind/:id', admin.orgDelete);
 const siteSetting = require('../controllers/siteSettingController');
 router.get('/site-settings', siteSetting.get);
 router.post('/site-settings', siteSetting.save);
+// 로그인 보호(실패 자동 차단·새 기기 알림) 설정
+const loginProtect = require('../controllers/loginProtectController');
+router.get('/login-protect', loginProtect.get);
+router.post('/login-protect', loginProtect.save);
 
 module.exports = router;

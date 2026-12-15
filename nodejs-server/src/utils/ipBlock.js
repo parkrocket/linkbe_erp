@@ -27,7 +27,8 @@ const protectedIps = () =>
     );
 
 async function reload() {
-    const [rows] = await pool.query('SELECT ip FROM lk_blocked_ip');
+    // 자동 차단(expires_at)은 만료 전까지만 — 수동 차단은 expires_at NULL(영구)
+    const [rows] = await pool.query('SELECT ip FROM lk_blocked_ip WHERE expires_at IS NULL OR expires_at > NOW()');
     blocked = new Set(rows.map(r => r.ip));
     loadedAt = Date.now();
 }

@@ -11,6 +11,9 @@ User.comparePassword = (pw, hash, cb) => cb(null, true);
 let statusRow;
 User.findStatusById = async () => statusRow;
 
+// 로그인 보호(실패 차단·새 기기)는 checkLoginProtect.js에서 따로 점검 — 여기선 가짜(require.cache)
+const lpPath = require.resolve('../src/utils/loginProtect');
+require.cache[lpPath] = { id: lpPath, filename: lpPath, loaded: true, exports: { isLocked: async () => false, onFail: () => {}, onSuccess: () => {}, checkDevice: async () => {} } };
 const userController = require('../src/controllers/userController');
 const { requireAuth } = require('../src/middlewares/requireAuth');
 const { requireAdmin } = require('../src/middlewares/requireAdmin');
@@ -39,7 +42,7 @@ const runMiddleware = (mw, req) =>
     ]) {
         loginUser = { user_id: 'a@b.c', user_password: 'hash', user_status: status };
         const res = fakeRes();
-        userController.login({ body: { email: 'a@b.c', password: 'x' } }, res);
+        await userController.login({ body: { email: 'a@b.c', password: 'x' } }, res);
         assert.strictEqual(res.code, 200, status);
         assert.strictEqual(res.body.loginSuccess, false, status);
         assert.strictEqual(res.body.error, reason);
@@ -49,12 +52,12 @@ const runMiddleware = (mw, req) =>
     // 없는 계정 → 비밀번호 틀림과 같은 문구 (가입 여부 노출 금지)
     loginUser = undefined;
     const none = fakeRes();
-    userController.login({ body: { email: 'none@b.c', password: 'x' } }, none);
+    await userController.login({ body: { email: 'none@b.c', password: 'x' } }, none);
     assert.deepStrictEqual(none.body, { loginSuccess: false, error: 'Invalid credentials' });
     // 승인 → 로그인 성공
     loginUser = { user_id: 'a@b.c', user_password: 'hash', user_status: 'approved' };
     const ok = fakeRes();
-    userController.login({ body: { email: 'a@b.c', password: 'x' } }, ok);
+    await userController.login({ body: { email: 'a@b.c', password: 'x' } }, ok);
     assert.strictEqual(ok.body.loginSuccess, true);
     assert.deepStrictEqual(ok.cookies, ['x_auth']);
     // 쿠키 보안 (2026-11-02 전환 후): 화면 코드가 읽지 못하게, 24시간(JWT 만료와 같음), 다른 사이트 요청엔 안 실림
@@ -67,7 +70,7 @@ const runMiddleware = (mw, req) =>
     const DAY = 24 * 60 * 60;
     for (const [remember, days] of [[true, 30], ['true', 1], [1, 1], [false, 1]]) {
         const r = fakeRes();
-        userController.login({ body: { email: 'a@b.c', password: 'x', remember } }, r);
+        await userController.login({ body: { email: 'a@b.c', password: 'x', remember } }, r);
         assert.strictEqual(r.cookieOptions.maxAge, days * DAY * 1000, `remember=${JSON.stringify(remember)} 쿠키`);
         assert.strictEqual(ttlOf(r.token), days * DAY, `remember=${JSON.stringify(remember)} JWT`);
     }
@@ -75,7 +78,7 @@ const runMiddleware = (mw, req) =>
     const prevEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     const prod = fakeRes();
-    userController.login({ body: { email: 'a@b.c', password: 'x' } }, prod);
+    await userController.login({ body: { email: 'a@b.c', password: 'x' } }, prod);
     assert.strictEqual(prod.cookieOptions.secure, true);
     // 로그아웃도 같은 속성으로 지워야 브라우저가 같은 쿠키로 인식
     const out = fakeRes();
