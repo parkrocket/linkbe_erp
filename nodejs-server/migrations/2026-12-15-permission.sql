@@ -3,7 +3,6 @@
 -- 배포 직후에도 모든 사람의 접근 범위가 지금과 같도록 예전 스위치를 개별 조정(+추가)으로 옮김
 -- 되돌리기: DROP TABLE lk_perm_log, lk_user_perm_group, lk_perm_group;
 --           ALTER TABLE lk_user DROP COLUMN perm_override, DROP COLUMN perm_updated_at;
---           (알림 audience는 예전 값으로 돌리지 않음 — 예전 코드에선 바뀐 알림이 안 보일 뿐)
 
 -- 1) 권한 묶음 — perms: {"메뉴 키":"view"|"edit"}, kind base=직원(기본, 모두 자동) super=최고 관리자(고정)
 CREATE TABLE lk_perm_group (
