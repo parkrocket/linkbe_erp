@@ -10,6 +10,8 @@ const { clearLoginCookie, isRevoked } = require('../utils/authCookie');
 // - slack: Slack 서버 호출(서명 검증으로 보호)
 const PUBLIC_PATHS = [
     '/users/login',
+    '/users/login/verify', // 2단계 인증 번호 확인(로그인 전)
+    '/users/login/resend',
     '/users/register',
     '/users/auth',
     '/users/logout',

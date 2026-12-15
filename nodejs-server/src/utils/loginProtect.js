@@ -113,8 +113,10 @@ async function checkDevice(req, res, user) {
         const when = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ');
         await slackDm.sendDm(user.user_id, `🔐 새 기기에서 hibye에 로그인했어요 · ${name} · ${when}. 본인이 아니면 바로 비밀번호를 바꿔 주세요(마이페이지).`).catch(() => {});
         await notify({ cpId: user.cp_id, audience: 'user', targetMbNo: user.mb_no, category: 'system', title: '새 기기에서 로그인했어요', body: `${name} · ${when} — 본인이 아니면 비밀번호를 바꿔 주세요`, href: '/mypage' });
+        return id;
     } catch (e) {
         console.error('login device check:', e.message);
+        return '';
     }
 }
 

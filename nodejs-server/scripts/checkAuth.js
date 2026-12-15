@@ -76,6 +76,10 @@ async function call(path, { method = 'POST', cookie, headers = {}, body = '{}' }
     assert.strictEqual((await call('/api/users/public', { method: 'GET' })).status, 401, '/public 접두사가 다른 경로를 엶');
     assert.strictEqual((await call('/api/test', { method: 'GET' })).status, 200);
     assert.strictEqual((await call('/api/users/auth')).json.isAuth, false);
+    // 2단계 인증 번호 확인·다시 받기는 로그인 전 공개 경로 — 없는 챌린지는 Code expired(쿠키 없음)
+    const v = await call('/api/users/login/verify', { body: JSON.stringify({ challenge: 'x'.repeat(43), code: '123456' }) });
+    assert.deepStrictEqual([v.status, v.json.loginSuccess, v.json.error], [200, false, 'Code expired'], '2단계 확인 경로');
+    assert.strictEqual((await call('/api/users/login/resend', { body: JSON.stringify({ challenge: 'bad' }) })).json.error, 'Code expired');
 
     // 3) 위조 토큰 → 401, 정상 서명이어도 승인된 계정이 아니면(없는 계정 포함) 401 — 매 요청 상태 확인
     //    (refresh가 바디가 아닌 토큰 주인을 조회하는지는 checkLoginStatus.js 단위 점검)

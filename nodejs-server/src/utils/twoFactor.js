@@ -87,8 +87,13 @@ async function verify({ challenge, code }) {
         await pool.query('DELETE FROM lk_login_challenge WHERE id = ?', [challenge]);
         return { ok: true, userId: row.user_id, remember: Number(row.remember) === 1 };
     }
-    const tries = Number(row.attempts) + 1;
+    // 챌린지 안 횟수 + 계정 단위 10분 합계(다시 로그인해 새 챌린지로 피해 가지 못하게) 중 큰 값
+    const failKey = `2fa:fail:${emailKey(row.user_id)}`;
+    rateLimit.hit(failKey, Infinity, LOCK_MS);
+    const acctFails = rateLimit.count(failKey, LOCK_MS);
+    const tries = Math.max(Number(row.attempts) + 1, acctFails);
     if (tries >= MAX_TRIES) {
+        rateLimit.clear(failKey);
         await pool.query('DELETE FROM lk_login_challenge WHERE id = ?', [challenge]);
         rateLimit.hit(lockKey(row.user_id), 1, LOCK_MS);
         await slack.sendSlackMessage('#hibye-관리', `🔐 ${escapeSlack(row.user_name)}님 계정 2단계 인증 번호가 ${MAX_TRIES}번 틀려 10분 동안 로그인을 막았어요`).catch(() => {});

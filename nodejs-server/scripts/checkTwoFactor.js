@@ -19,6 +19,7 @@ let rows = {}; // 가짜 DB 응답
 pool.query = async (sql, params = []) => {
     calls.push({ sql, params });
     if (/^SELECT[\s\S]*FROM lk_login_challenge c/.test(sql)) return [rows.challenge ? [rows.challenge] : []];
+    if (/COUNT[(][*][)] AS n FROM lk_login_device/.test(sql)) return [[{ n: 0 }]];
     if (/FROM lk_login_device/.test(sql)) return [rows.device ? [rows.device] : []];
     return [{ affectedRows: 1 }];
 };
@@ -73,6 +74,16 @@ const user = { mb_no: 7, user_id: 'kim@x.kr', user_name: '김직원', user_role:
     rateLimit.reset();
     assert.strictEqual(TF.isLocked('kim@x.kr'), false);
 
+    // 새로 로그인해 챌린지를 바꿔도 계정 단위로 셈 — 10분 안 합계 5번이면 잠금
+    for (let i = 0; i < 4; i++) {
+        rows.challenge = { ...base, attempts: 0 }; // 매번 새 챌린지
+        assert.strictEqual((await TF.verify({ challenge, code: '000000' })).error, 'Invalid code');
+    }
+    rows.challenge = { ...base, attempts: 0 };
+    assert.deepStrictEqual(await TF.verify({ challenge, code: '000000' }), { ok: false, error: 'Too many attempts' });
+    assert.strictEqual(TF.isLocked('kim@x.kr'), true);
+    rateLimit.reset();
+
     // 만료·없음·형식
     rows.challenge = { ...base, alive: 0 };
     assert.deepStrictEqual(await TF.verify({ challenge, code: '123456' }), { ok: false, error: 'Code expired' });
@@ -106,6 +117,74 @@ const user = { mb_no: 7, user_id: 'kim@x.kr', user_name: '김직원', user_role:
     calls.length = 0;
     await TF.isTrusted(req, { ...user, pw_changed_at: new Date('2026-12-01T00:00:00Z') });
     assert.ok(calls[0].params.includes(Math.floor(Date.parse('2026-12-01T00:00:00Z') / 1000)), '비밀번호 변경 시각과 비교');
+
+    // ── 로그인 흐름(userController) ──
+    const User = require('../src/models/userModel');
+    const ctrl = require('../src/controllers/userController');
+    process.env.JWT_SECRET_KEY = process.env.JWT_SECRET_KEY || 'check-2fa-secret';
+    let account = { ...user, user_status: 'approved', user_password: 'hash', cp_id: 1 };
+    User.findByEmail = (e, cb) => cb(null, account);
+    User.findByEmailAsync = async () => account;
+    User.comparePassword = (p, h, cb) => cb(null, true);
+    User.recordAccess = async () => {};
+    rows.device = null;
+    const run = (fn, body) =>
+        new Promise(resolve => {
+            const res = { cookies: {} };
+            res.status = () => res;
+            res.cookie = (k, v) => (res.cookies[k] = v);
+            res.json = b => ((res.body = b), resolve(res), res);
+            fn({ body, ip: '203.0.113.5', headers: { cookie: 'hb_device=0f8fad5b-d9cb-469f-a165-70867728950e' } }, res);
+        });
+
+    // 대상 아님 → 지금처럼 바로 로그인 쿠키
+    account = { ...account, two_factor: 0 };
+    let res = await run(ctrl.login, { email: 'kim@x.kr', password: 'x' });
+    assert.ok(res.body.loginSuccess && res.cookies.x_auth, '대상 아니면 바로 로그인');
+
+    // 대상·믿지 않는 기기 → 쿠키 없음, 챌린지, DM 1건, 응답에 번호 없음
+    account = { ...account, two_factor: 1 };
+    dms.length = 0;
+    res = await run(ctrl.login, { email: 'kim@x.kr', password: 'x', remember: true });
+    assert.deepStrictEqual([res.body.loginSuccess, res.body.twoFactor, res.body.channel, res.body.expiresIn], [false, true, 'slack', 180]);
+    assert.ok(!res.cookies.x_auth, '번호 확인 전에 쿠키');
+    assert.strictEqual(dms.length, 1);
+    assert.ok(!JSON.stringify(res.body).includes(dms[0][1].match(/\b(\d{6})\b/)[1]), '응답에 번호');
+
+    // 믿는 기기 → 바로 로그인
+    rows.device = { ok: 1 };
+    res = await run(ctrl.login, { email: 'kim@x.kr', password: 'x' });
+    assert.ok(res.body.loginSuccess && res.cookies.x_auth, '믿는 기기는 바로');
+    rows.device = null;
+
+    // Slack 실패 → Two factor unavailable + #hibye-관리
+    dmOk = false;
+    notices.length = 0;
+    res = await run(ctrl.login, { email: 'kim@x.kr', password: 'x' });
+    assert.deepStrictEqual([res.body.error, res.cookies.x_auth, notices.length], ['Two factor unavailable', undefined, 1]);
+    dmOk = true;
+
+    // 번호 5번 틀려 잠긴 계정은 비밀번호가 맞아도 거절
+    rateLimit.hit('2fa:lock:kim@x.kr', 1, 600000);
+    res = await run(ctrl.login, { email: 'kim@x.kr', password: 'x' });
+    assert.strictEqual(res.body.error, 'Too many attempts');
+    rateLimit.reset();
+
+    // 확인: 틀림 → left, 맞음 → 쿠키 + 30일 믿기
+    rows.challenge = { ...base, attempts: 0 };
+    res = await run(ctrl.verifyTwoFactor, { challenge, code: '999999' });
+    assert.deepStrictEqual([res.body.error, res.body.left, res.cookies.x_auth], ['Invalid code', 4, undefined]);
+    rows.challenge = { ...base, attempts: 0 };
+    calls.length = 0;
+    res = await run(ctrl.verifyTwoFactor, { challenge, code: '123456', trustDevice: true });
+    await new Promise(r => setTimeout(r, 10));
+    assert.ok(res.body.loginSuccess && res.cookies.x_auth);
+    assert.ok(calls.some(c => /^UPDATE lk_login_device SET trusted_until/.test(c.sql)), '30일 믿기');
+    // 그 사이 비활성화 → 로그인 안 함
+    rows.challenge = { ...base, attempts: 0 };
+    account = { ...account, user_status: 'inactive' };
+    res = await run(ctrl.verifyTwoFactor, { challenge, code: '123456' });
+    assert.deepStrictEqual([res.body.loginSuccess, res.cookies.x_auth], [false, undefined]);
 
     console.log('checkTwoFactor: 모든 점검 통과');
     process.exit(0);

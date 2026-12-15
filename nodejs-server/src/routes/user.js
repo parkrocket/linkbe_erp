@@ -3,6 +3,9 @@ const router = express.Router();
 const userController = require('../controllers/userController');
 
 router.post('/login', userController.login);
+// 2단계 인증(Slack DM 번호) — 로그인 전이라 공개 경로(requireAuth PUBLIC_PATHS)
+router.post('/login/verify', userController.verifyTwoFactor);
+router.post('/login/resend', userController.resendTwoFactor);
 
 router.post('/register', userController.register);
 

@@ -10,6 +10,7 @@ const { escapeSlack } = require('../utils/slackEscape');
 const Company = require('../models/companyModel');
 const { normalizeIp } = require('../utils/ipBlock');
 const LoginProtect = require('../utils/loginProtect'); // 로그인 실패 자동 차단·새 기기 알림
+const TwoFactor = require('../utils/twoFactor'); // 2단계 인증(Slack DM 번호)
 const slack = require('../utils/slack'); // 호출 시점에 slack.sendSlackMessage 참조 (점검 스크립트에서 가짜 교체 가능)
 const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
@@ -31,7 +32,8 @@ exports.login = async (req, res) => {
     const ip = normalizeIp(req.ip);
 
     // 같은 계정 실패가 많으면 비밀번호 확인 전에 거절 — 없는 계정도 같은 응답(가입 여부 노출 없음)
-    if (await LoginProtect.isLocked(email)) {
+    // 2단계 인증 번호를 5번 틀린 계정도 10분 동안 같은 응답
+    if ((await LoginProtect.isLocked(email)) || TwoFactor.isLocked(email)) {
         return res.status(200).json({ loginSuccess: false, error: 'Too many attempts' });
     }
 
@@ -47,7 +49,7 @@ exports.login = async (req, res) => {
             return res.status(200).json({ loginSuccess: false, error: 'Invalid credentials' });
         }
 
-        User.comparePassword(password, user.user_password, (err, isMatch) => {
+        User.comparePassword(password, user.user_password, async (err, isMatch) => {
             if (err) {
                 return res.status(200).json({ loginSuccess: false, error: 'Error comparing passwords' });
             }
@@ -65,21 +67,65 @@ exports.login = async (req, res) => {
                 return res.status(200).json({ loginSuccess: false, error: blockedReason });
             }
 
-            // JWT 생성 및 전송
-
             // remember는 true일 때만 30일 (문자열 'false' 등은 기본 24시간)
-            const ttlMs = req.body.remember === true ? REMEMBER_TTL_MS : TOKEN_TTL_MS;
-            issueLoginCookie(res, user.user_id, ttlMs);
-            // 마지막 접속 IP 기록(관리 화면 IP 차단용) — 실패해도 로그인은 그대로
-            User.recordAccess(user.user_id, normalizeIp(req.ip)).catch(e => console.error('login ip record failed:', e.message));
-
-            // 처음 보는 기기면 본인에게 알림(기기 쿠키는 응답 전에 붙여야 해서 기다림 — 실패해도 throw 없음)
-            return LoginProtect.checkDevice(req, res, user).then(() =>
-                // 토큰은 쿠키로만 (본문에 실으면 화면 스크립트가 읽을 수 있음)
-                res.json({ loginSuccess: true, message: 'Login successful', user: toSafeUser(user) }),
-            );
+            const remember = req.body.remember === true;
+            try {
+                // 2단계 인증 대상(최고 관리자·켠 직원)이고 믿는 기기가 아니면 쿠키 대신 Slack DM 번호 → /users/login/verify
+                if (TwoFactor.required(user) && !(await TwoFactor.isTrusted(req, user))) {
+                    const started = await TwoFactor.start(user, remember);
+                    if (!started.ok) {
+                        await slack.sendSlackMessage('#hibye-관리', `⚠️ ${escapeSlack(user.user_name)}님 2단계 인증 번호를 Slack으로 보내지 못했어요(Slack 계정·봇 확인)`).catch(() => {});
+                        return res.status(200).json({ loginSuccess: false, error: 'Two factor unavailable' });
+                    }
+                    return res.status(200).json({ loginSuccess: false, twoFactor: true, challenge: started.challenge, channel: 'slack', expiresIn: TwoFactor.TTL_SEC });
+                }
+            } catch (e) {
+                console.error('two factor start failed:', e.message);
+                return res.status(200).json({ loginSuccess: false, error: 'Database query error' });
+            }
+            await finishLogin(req, res, user, remember);
         });
     });
+};
+
+// 로그인 마무리 — 쿠키·접속 IP·기기 확인(새 기기 알림) 후 응답. 돌려주는 값 = 기기 id(2단계 '30일 묻지 않기')
+async function finishLogin(req, res, user, remember) {
+    issueLoginCookie(res, user.user_id, remember ? REMEMBER_TTL_MS : TOKEN_TTL_MS);
+    // 마지막 접속 IP 기록(관리 화면 IP 차단용) — 실패해도 로그인은 그대로
+    User.recordAccess(user.user_id, normalizeIp(req.ip)).catch(e => console.error('login ip record failed:', e.message));
+    // 처음 보는 기기면 본인에게 알림(기기 쿠키는 응답 전에 붙여야 해서 기다림 — 실패해도 throw 없음)
+    const deviceId = await LoginProtect.checkDevice(req, res, user);
+    // 토큰은 쿠키로만 (본문에 실으면 화면 스크립트가 읽을 수 있음)
+    res.json({ loginSuccess: true, message: 'Login successful', user: toSafeUser(user) });
+    return deviceId;
+}
+
+// 2단계 인증 번호 확인(공개 경로) — 맞으면 로그인 마무리, trustDevice면 이 기기 30일 묻지 않기
+exports.verifyTwoFactor = async (req, res) => {
+    try {
+        const { challenge, code, trustDevice } = req.body || {};
+        const r = await TwoFactor.verify({ challenge, code });
+        if (!r.ok) return res.status(200).json({ loginSuccess: false, error: r.error, ...(r.left !== undefined && { left: r.left }) });
+        const user = await User.findByEmailAsync(r.userId);
+        // 그 사이 비활성화됐으면 로그인하지 않음
+        if (!user || user.user_status !== 'approved') return res.status(200).json({ loginSuccess: false, error: LOGIN_BLOCKED_REASONS[user?.user_status] || 'Code expired' });
+        const deviceId = await finishLogin(req, res, user, r.remember);
+        if (trustDevice === true) await Promise.resolve(TwoFactor.trust(user.mb_no, deviceId)).catch(e => console.error('two factor trust failed:', e.message));
+    } catch (e) {
+        console.error('two factor verify failed:', e.message);
+        if (!res.headersSent) res.status(200).json({ loginSuccess: false, error: 'Database query error' });
+    }
+};
+
+// 2단계 인증 번호 다시 받기(공개 경로) — 30초 간격·최대 5번
+exports.resendTwoFactor = async (req, res) => {
+    try {
+        const r = await TwoFactor.resend(req.body?.challenge);
+        res.status(200).json(r.ok ? { ok: true, expiresIn: TwoFactor.TTL_SEC } : { ok: false, error: r.error });
+    } catch (e) {
+        console.error('two factor resend failed:', e.message);
+        res.status(200).json({ ok: false, error: 'Database query error' });
+    }
 };
 
 // 회원가입 — 서버 검증 → 중복 확인 → 승인 대기(pending) 저장 → 관리자 채널 알림

@@ -19,6 +19,8 @@ exports.hit = (key, max, windowMs) => {
     return allowed;
 };
 
+// 창 안의 횟수(2단계 인증 계정 단위 틀린 횟수)
+exports.count = (key, windowMs) => recent(key, windowMs, Date.now()).length;
 exports.isBlocked = (key, max, windowMs) => recent(key, windowMs, Date.now()).length >= max;
 exports.clear = key => hits.delete(key);
 exports.reset = () => hits.clear();
