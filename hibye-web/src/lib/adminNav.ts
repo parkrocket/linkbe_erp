@@ -91,7 +91,7 @@ export function navFor(p: Perms): NavGroup[] {
                         tabs: [...WORK_SETTINGS.map(m => ({ href: `/admin/work/${m.key}`, label: m.label })), ...(can(p, 'accounts') ? [{ href: '/admin/security', label: '암호화 키' }] : [])],
                     },
                 ],
-                [can(p, 'accounts'), { href: '/admin/accounts', label: '계정·권한', tabs: [{ href: '/admin/accounts', label: '직원 계정' }, { href: '/admin/accounts/groups', label: '권한 묶음' }] }],
+                [can(p, 'accounts'), { href: '/admin/accounts', label: '계정·권한', tabs: [{ href: '/admin/accounts', label: '직원 계정' }, { href: '/admin/accounts/groups', label: '권한 묶음' }, { href: '/admin/accounts/log', label: '변경 기록' }] }],
             ]),
         },
     ];

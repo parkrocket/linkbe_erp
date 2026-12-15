@@ -33,7 +33,7 @@ describe('navFor — 메뉴 권한별 사이드바', () => {
         expect(groups[2].items.map(i => i.href)).toEqual(['/admin/pending', '/admin/members', '/admin/leaves', '/admin/balances', '/admin/org']);
         expect(groups[3].items.map(i => i.label)).toEqual(['사이트 설정', '업무 설정', '계정·권한']);
         expect(groups[3].items[1].tabs?.map(t => t.href)).toEqual(['/admin/work/categories', '/admin/work/items', '/admin/work/docs', '/admin/work/accounts', '/admin/security']);
-        expect(groups[3].items[2].tabs?.map(t => t.href)).toEqual(['/admin/accounts', '/admin/accounts/groups']);
+        expect(groups[3].items[2].tabs?.map(t => t.href)).toEqual(['/admin/accounts', '/admin/accounts/groups', '/admin/accounts/log']);
     });
     it('업무 설정만 받은 사람: 암호화 키 탭·계정·권한 없음', () => {
         const groups = navFor({ ...NONE, workSettings: 'edit' });
