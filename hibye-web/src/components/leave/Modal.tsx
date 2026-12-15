@@ -9,7 +9,7 @@ type Props = {
     onClose: () => void;
     children: ReactNode;
     size?: 'sm' | 'md' | 'lg';
-    // side: 오른쪽에서 열리는 패널(시안 '경비 기안'·'경비' 상세) — 화면 높이 전체
+    // side: 오른쪽에서 열리는 패널(시안 '경비 기안'·'경비' 상세) — 화면 높이 전체, size lg면 넓게(계정 권한 편집)
     // false를 반환하면 닫지 않음 (저장 안 된 변경 확인 등) — X·배경 클릭·Esc 모두 적용
     canClose?: () => boolean;
     side?: boolean;
@@ -42,7 +42,7 @@ export function Modal({ open, title, onClose, children, size = 'md', canClose, s
             aria-labelledby="modal-title"
             // 배경(백드롭) 클릭 시 닫기
             onClick={event => event.target === ref.current && requestClose()}
-            className={`${side ? 'my-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-[26.25rem] rounded-none' : `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} rounded-3xl`} bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40`}
+            className={`${side ? `my-0 mr-0 ml-auto h-dvh max-h-dvh w-full ${size === 'lg' ? 'max-w-[32rem]' : 'max-w-[26.25rem]'} rounded-none` : `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} rounded-3xl`} bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40`}
         >
             {/* 제목은 고정, 본문만 스크롤 — 스크롤바는 팝업 가장자리 쪽(mr-1.5)에 두고 내용과 18px 띄움
                 (팝업마다 스크롤 영역을 따로 만들지 않음 — 모든 팝업 같은 간격) */}
