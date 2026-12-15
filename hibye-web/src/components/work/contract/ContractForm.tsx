@@ -518,7 +518,7 @@ export function ContractForm({
             <PayLinkDialog
                 contractId={initial.id}
                 existingId={payProductId}
-                defaultTitle={`[${(form.companyName.trim() || '고객').slice(0, 2)}***] ${form.projectName.trim() || '계약'} · 잔금`}
+                defaultTitle={`[${(form.companyName.replace(/주식회사|유한회사|\(주\)|㈜/g, '').trim() || '고객').slice(0, 2)}***] ${form.projectName.trim() || '계약'} · 잔금`}
                 amount={debt}
                 onCreated={setPayProductId}
                 onClose={() => setLinkOpen(false)}

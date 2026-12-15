@@ -58,7 +58,7 @@ export function PaymentDialog({ contractId, due, onChanged, onClose }: { contrac
 
     return (
         <Modal open size="lg" title="입금 등록" onClose={onClose}>
-            <p className="-mt-3 mb-4 text-xs text-muted">통장에 들어온 금액을 이 계약에 기록해요. 남은 금액이 0원이 되면 상태가 &apos;완납&apos;으로 바뀌어요.</p>
+            <p className="mb-4 text-xs text-muted">통장에 들어온 금액을 이 계약에 기록해요. 남은 금액이 0원이 되면 상태가 &apos;완납&apos;으로 바뀌어요.</p>
             <div className="grid grid-cols-3 gap-2 text-center">
                 {[
                     ['계약 금액(VAT 포함)', won(due), ''],
@@ -166,7 +166,7 @@ export function PayLinkDialog({ contractId, defaultTitle, amount, existingId, on
 
     return (
         <Modal open size="md" title="개인결제로 등록" onClose={onClose}>
-            <p className="-mt-3 mb-4 text-xs text-muted">고객이 카드·계좌이체로 바로 낼 수 있는 링크를 만들어요. 남은 금액이 미리 들어가 있어요.</p>
+            <p className="mb-4 text-xs text-muted">고객이 카드·계좌이체로 바로 낼 수 있는 링크를 만들어요. 남은 금액이 미리 들어가 있어요.</p>
             {existingId && !url && <p className="mb-3 rounded-lg bg-surface px-3 py-2 text-xs text-muted">이미 만든 링크가 있어요. 아래 버튼을 누르면 그 링크를 불러와요.</p>}
             {!existingId && (
                 <div className="flex flex-col gap-3">
