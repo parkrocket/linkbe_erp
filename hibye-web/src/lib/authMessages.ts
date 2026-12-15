@@ -7,6 +7,8 @@ const LOGIN: Record<string, string> = {
     'Account inactive': '비활성화된 계정이에요. 관리자에게 문의해 주세요.',
     // 로그인 보호(12-15): 같은 계정 실패 반복 → 잠시 거절, 같은 IP 실패 반복 → 자동 차단(403)
     'Too many attempts': '로그인 시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요.',
+    // 2단계 인증(12-15): Slack DM으로 번호를 못 보냄(Slack 계정 없음·장애)
+    'Two factor unavailable': '인증번호를 Slack으로 보내지 못했어요. 최고 관리자에게 문의해 주세요.',
     'Blocked ip': '이 네트워크에서는 잠시 로그인할 수 없어요. 잠시 뒤 다시 시도하거나 관리자에게 문의해 주세요.',
 };
 
