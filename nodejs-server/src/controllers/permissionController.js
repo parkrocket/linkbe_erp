@@ -76,19 +76,20 @@ function summarize(groupsById) {
             [...Object.values(groupsById).filter(g => g.kind === 'base'), ...after.groupIds.map(id => groupsById[id] ?? {})].map(g => g.perms ?? {}),
             after.override,
         );
-        return `${name}님 권한을 바꿨어요: 묶음 ${names.join('·') || '기본만'}, 개별 +${extra} −${removed}`;
+        const tf = before.twoFactor !== after.twoFactor ? `, 2단계 인증 ${after.twoFactor ? '켬' : '끔'}` : '';
+        return `${name}님 권한을 바꿨어요: 묶음 ${names.join('·') || '기본만'}, 개별 +${extra} −${removed}${tf}`;
     };
 }
 
 exports.saveAccount = handle(async (req, res) => {
     const mbNo = positiveId(req.params.mbNo);
     if (!mbNo) return fail(res, 404, 'Not found');
-    const { groupIds, override, isSuper, updatedAt } = req.body || {};
+    const { groupIds, override, isSuper, twoFactor, updatedAt } = req.body || {};
     const ids = Array.isArray(groupIds) && groupIds.every(id => positiveId(id)) ? groupIds.map(Number) : null;
     const ov = cleanOverride(override ?? {});
-    if (!ids || !ov || typeof isSuper !== 'boolean' || !(updatedAt === null || typeof updatedAt === 'string')) return fail(res, 400, 'invalid');
+    if (!ids || !ov || typeof isSuper !== 'boolean' || typeof twoFactor !== 'boolean' || !(updatedAt === null || typeof updatedAt === 'string')) return fail(res, 400, 'invalid');
     const [actor, groups] = await Promise.all([actorOf(req), Permission.listGroups(req.userCpId)]);
-    const summary = await Permission.saveAccount(req.userCpId, actor, mbNo, { groupIds: ids, override: ov, isSuper, updatedAt }, summarize(Object.fromEntries(groups.map(g => [g.id, g]))));
+    const summary = await Permission.saveAccount(req.userCpId, actor, mbNo, { groupIds: ids, override: ov, isSuper, twoFactor, updatedAt }, summarize(Object.fromEntries(groups.map(g => [g.id, g]))));
     await record(actor, summary);
     res.json({ ok: true });
 });

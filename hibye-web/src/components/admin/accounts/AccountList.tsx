@@ -98,8 +98,8 @@ export function AccountList({ myEmail }: { myEmail: string }) {
                                         )}
                                     </span>
                                 </td>
-                                {/* 2단계 인증은 다음 기능(41)에서 */}
-                                <td className="text-muted">—</td>
+                                {/* 2단계 인증(Slack DM 번호) — 최고 관리자는 필수 */}
+                                <td className={u.twoFactor ? '' : 'text-muted'}>{u.status === 'pending' ? '—' : u.isSuper ? '사용(필수)' : u.twoFactor ? '사용' : '미사용'}</td>
                                 <td>
                                     <Badge tone={STATUS[u.status][1]}>{STATUS[u.status][0]}</Badge>
                                 </td>

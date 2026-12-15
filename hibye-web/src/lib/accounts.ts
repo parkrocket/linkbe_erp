@@ -11,6 +11,7 @@ export type Account = {
     dept: string | null;
     status: 'pending' | 'approved' | 'inactive';
     isSuper: boolean;
+    twoFactor: boolean; // 2단계 인증(최고 관리자는 늘 true)
     groupIds: number[];
     override: Override;
     updatedAt: string | null;

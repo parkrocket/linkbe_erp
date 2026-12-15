@@ -19,9 +19,10 @@ export function PermissionPanel({ account, groups, onClose, onSaved }: { account
     const [ids, setIds] = useState<number[]>(account.groupIds);
     const [override, setOverride] = useState<Override>(account.override);
     const [isSuper, setIsSuper] = useState(account.isSuper);
+    const [twoFactor, setTwoFactor] = useState(account.twoFactor);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const dirty = isSuper !== account.isSuper || JSON.stringify([...ids].sort()) !== JSON.stringify([...account.groupIds].sort()) || JSON.stringify(override) !== JSON.stringify(account.override);
+    const dirty = isSuper !== account.isSuper || twoFactor !== account.twoFactor || JSON.stringify([...ids].sort()) !== JSON.stringify([...account.groupIds].sort()) || JSON.stringify(override) !== JSON.stringify(account.override);
     const base = groupPerms(groups, ids);
     const sum = resultSummary(base, override);
     const custom = groups.filter(g => g.kind === 'custom');
@@ -30,7 +31,7 @@ export function PermissionPanel({ account, groups, onClose, onSaved }: { account
         setBusy(true);
         setError('');
         try {
-            await apiFetch(`/api/admin/permissions/users/${account.mbNo}`, { method: 'POST', body: { groupIds: ids, override, isSuper, updatedAt: account.updatedAt } });
+            await apiFetch(`/api/admin/permissions/users/${account.mbNo}`, { method: 'POST', body: { groupIds: ids, override, isSuper, twoFactor, updatedAt: account.updatedAt } });
             onSaved();
         } catch (e) {
             setError((e instanceof ApiError && e.reason && ERRORS[e.reason]) || '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -64,6 +65,15 @@ export function PermissionPanel({ account, groups, onClose, onSaved }: { account
                     {isSuper && '✓ '}최고 관리자
                 </button>
             </div>
+
+            {/* 2단계 인증 — 로그인 때 본인 Slack DM 번호 확인. 최고 관리자는 늘 켜짐 */}
+            <label className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+                <span>
+                    <span className="block text-[13px] font-semibold">2단계 인증</span>
+                    <span className="mt-0.5 block text-xs text-muted">{isSuper ? '최고 관리자는 반드시 사용해요' : '로그인할 때 Slack DM으로 보낸 6자리 번호를 한 번 더 확인해요'}</span>
+                </span>
+                <input type="checkbox" role="switch" checked={isSuper || twoFactor} disabled={isSuper} onChange={e => setTwoFactor(e.target.checked)} className="size-4 accent-primary" />
+            </label>
 
             <div className="mt-6 mb-2 flex flex-wrap items-center gap-2">
                 <h3 className="text-[13px] font-semibold">ⓘ 메뉴별 조정 (묶음 기본값에서 더하거나 빼기)</h3>

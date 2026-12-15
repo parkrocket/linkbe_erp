@@ -62,7 +62,7 @@ async function stage3() {
     const reset = () => {
         calls.length = 0;
         state = {
-            target: { mb_no: 3, user_id: 'kim@x', user_name: '김직원', user_role: 'member', user_status: 'approved', perm_override: null, updated_sec: null },
+            target: { mb_no: 3, user_id: 'kim@x', user_name: '김직원', user_role: 'member', user_status: 'approved', perm_override: null, two_factor: 0, updated_sec: null },
             admins: 2,
             customIds: [11, 12],
             group: { id: 11, name: '영업', kind: 'custom', perms: '{"inquiries":"edit"}', updated_sec: 100 },
@@ -98,7 +98,7 @@ async function stage3() {
         await fn({ userId: 'boss@x', userCpId: 1, params: {}, body: {}, perms: {}, ...req }, res);
         return res;
     };
-    const save = body => call(ctrl.saveAccount, { params: { mbNo: '3' }, body: { groupIds: [], override: {}, isSuper: false, updatedAt: null, ...body } });
+    const save = body => call(ctrl.saveAccount, { params: { mbNo: '3' }, body: { groupIds: [], override: {}, isSuper: false, twoFactor: false, updatedAt: null, ...body } });
     const wrote = re => calls.some(c => re.test(c.sql));
 
     // 저장 성공: 묶음 다시 연결 + 개별 조정 + 기록 + Slack 1건
@@ -109,6 +109,15 @@ async function stage3() {
     assert.ok(wrote(/^INSERT INTO lk_user_perm_group/) && wrote(/^UPDATE lk_user SET perm_override/) && wrote(/^INSERT INTO lk_perm_log/));
     assert.strictEqual(sent.length, 1);
     assert.ok(sent[0][1].includes('김직원') && sent[0][1].includes('+1'), sent[0][1]);
+
+    // 2단계 인증 켜기 — 저장·기록 요약, boolean 아니면 400
+    reset();
+    sent.length = 0;
+    res = await save({ twoFactor: true });
+    assert.strictEqual(res.code, 200);
+    assert.ok(calls.find(c => /^UPDATE lk_user SET perm_override/.test(c.sql)).params.includes(1), 'two_factor 저장');
+    assert.ok(sent[0][1].includes('2단계 인증 켬'), sent[0][1]);
+    assert.strictEqual((await save({ twoFactor: 'yes' })).code, 400);
 
     // 자기 자신 400, 동시 수정 409, 마지막 최고 관리자 409, accounts·모르는 묶음 400
     reset();

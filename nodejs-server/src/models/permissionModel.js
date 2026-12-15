@@ -98,7 +98,7 @@ Permission.deleteGroup = (cpId, actorNo, id) =>
 
 // ── 계정 ──
 const ACCOUNT_COLS =
-    'u.mb_no, u.user_id, u.user_name, u.user_role, u.user_status, u.perm_override, UNIX_TIMESTAMP(u.perm_updated_at) AS updated_sec, d.name AS dept_name, (SELECT GROUP_CONCAT(l.group_id) FROM lk_user_perm_group l WHERE l.mb_no = u.mb_no) AS group_ids';
+    'u.mb_no, u.user_id, u.user_name, u.user_role, u.user_status, u.perm_override, u.two_factor, UNIX_TIMESTAMP(u.perm_updated_at) AS updated_sec, d.name AS dept_name, (SELECT GROUP_CONCAT(l.group_id) FROM lk_user_perm_group l WHERE l.mb_no = u.mb_no) AS group_ids';
 const toAccount = r => ({
     mbNo: r.mb_no,
     name: r.user_name,
@@ -106,6 +106,7 @@ const toAccount = r => ({
     dept: r.dept_name ?? null,
     status: r.user_status,
     isSuper: r.user_role === 'admin',
+    twoFactor: r.user_role === 'admin' || Number(r.two_factor) === 1, // 최고 관리자는 항상(2단계 인증)
     groupIds: r.group_ids ? String(r.group_ids).split(',').map(Number) : [],
     override: parse(r.perm_override) ?? {},
     updatedAt: r.updated_sec == null ? null : String(r.updated_sec),
@@ -131,7 +132,7 @@ Permission.getAccount = async (cpId, mbNo) => {
 Permission.saveAccount = (cpId, actor, mbNo, save, summarize) =>
     withTx(async conn => {
         const [[t]] = await conn.query(
-            "SELECT mb_no, user_id, user_name, user_role, user_status, perm_override, UNIX_TIMESTAMP(perm_updated_at) AS updated_sec FROM lk_user WHERE cp_id = ? AND mb_no = ? AND user_status <> 'rejected' FOR UPDATE",
+            "SELECT mb_no, user_id, user_name, user_role, user_status, perm_override, two_factor, UNIX_TIMESTAMP(perm_updated_at) AS updated_sec FROM lk_user WHERE cp_id = ? AND mb_no = ? AND user_status <> 'rejected' FOR UPDATE",
             [cpId, mbNo],
         );
         if (!t) throw err(404, 'Not found');
@@ -151,9 +152,14 @@ Permission.saveAccount = (cpId, actor, mbNo, save, summarize) =>
         await conn.query('DELETE FROM lk_user_perm_group WHERE mb_no = ?', [mbNo]);
         if (ids.length) await conn.query('INSERT INTO lk_user_perm_group (mb_no, group_id) VALUES ?', [ids.map(id => [mbNo, id])]);
         const override = Object.keys(save.override).length ? JSON.stringify(save.override) : null;
-        await conn.query('UPDATE lk_user SET perm_override = ?, user_role = ?, perm_updated_at = GREATEST(NOW(), COALESCE(perm_updated_at + INTERVAL 1 SECOND, NOW())) WHERE mb_no = ?', [override, save.isSuper ? 'admin' : 'member', mbNo]);
-        const b = { groupIds: before.map(r => r.group_id), override: parse(t.perm_override) ?? {}, isSuper: t.user_role === 'admin' };
-        const a = { groupIds: ids, override: save.override, isSuper: !!save.isSuper };
+        await conn.query('UPDATE lk_user SET perm_override = ?, user_role = ?, two_factor = ?, perm_updated_at = GREATEST(NOW(), COALESCE(perm_updated_at + INTERVAL 1 SECOND, NOW())) WHERE mb_no = ?', [
+            override,
+            save.isSuper ? 'admin' : 'member',
+            save.twoFactor ? 1 : 0,
+            mbNo,
+        ]);
+        const b = { groupIds: before.map(r => r.group_id), override: parse(t.perm_override) ?? {}, isSuper: t.user_role === 'admin', twoFactor: Number(t.two_factor) === 1 };
+        const a = { groupIds: ids, override: save.override, isSuper: !!save.isSuper, twoFactor: !!save.twoFactor };
         const summary = summarize(t.user_name, b, a);
         await log(conn, cpId, actor.mbNo, 'user', mbNo, summary, b, a);
         return summary;
