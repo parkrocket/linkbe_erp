@@ -1,7 +1,6 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@/components/leave/Modal';
 import { Button, buttonClass } from './Button';
@@ -28,9 +27,8 @@ export const sessionExpired = () => typeof window !== 'undefined' && window.disp
 export function FeedbackHost() {
     const [toastText, setToastText] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<ConfirmReq | null>(null);
-    const [expired, setExpired] = useState(false);
+    const [expired, setExpired] = useState<string | null>(null); // 만료 때의 주소(다시 로그인 후 돌아올 곳)
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const path = usePathname();
 
     useEffect(() => {
         const onToast = (e: Event) => {
@@ -39,7 +37,8 @@ export function FeedbackHost() {
             timer.current = setTimeout(() => setToastText(null), 2500);
         };
         const onConfirm = (e: Event) => setConfirm((e as CustomEvent<ConfirmReq>).detail);
-        const onExpired = () => setExpired(true);
+        // usePathname 대신 그 순간 주소 — 동적 주소 화면에서 Suspense 밖 URL 읽기 경고가 나지 않게
+        const onExpired = () => setExpired(window.location.pathname + window.location.search);
         window.addEventListener('hibye:toast', onToast);
         window.addEventListener('hibye:confirm', onConfirm);
         window.addEventListener('hibye:expired', onExpired);
@@ -83,9 +82,9 @@ export function FeedbackHost() {
                 </Modal>
             )}
             {expired && (
-                <Modal open size="sm" title="로그인이 만료되었어요" onClose={() => setExpired(false)}>
+                <Modal open size="sm" title="로그인이 만료되었어요" onClose={() => setExpired(null)}>
                     <p className="text-sm text-muted">로그인 시간이 지나 보안을 위해 로그아웃됐어요. 다시 로그인하면 보던 화면으로 돌아와요.</p>
-                    <a href={`/login?redirect=${encodeURIComponent(path || '/')}`} className={buttonClass('primary', 'mt-5 flex w-full py-3')}>
+                    <a href={`/login?redirect=${encodeURIComponent(expired)}`} className={buttonClass('primary', 'mt-5 flex w-full py-3')}>
                         다시 로그인
                     </a>
                     <p className="mt-3 text-center text-xs text-faint">공용 PC라면 로그인 후 &quot;로그인 유지&quot;를 꺼주세요.</p>
