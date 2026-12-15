@@ -96,7 +96,7 @@ function Panel({ onClose, onChanged }: { onClose: () => void; onChanged: () => v
             <div className="max-h-[60vh] overflow-y-auto border-t border-line">
                 {list.state.status === 'error' && <p className="px-4 py-6 text-center text-sm text-rejected-fg">알림을 불러오지 못했어요.</p>}
                 {list.state.status === 'loading' && <p className="px-4 py-6 text-center text-sm text-muted">불러오는 중…</p>}
-                {items?.length === 0 && <EmptyState message="새 알림이 없어요" />}
+                {items?.length === 0 && <EmptyState compact message="새 알림이 없어요" />}
                 {items?.map(n => (
                     <NotificationRow key={n.id} n={n} compact onOpen={x => (onClose(), void openItem(x))} />
                 ))}

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import type { PermGroup } from '@/lib/accounts';
 import { ApiError, apiFetch } from '@/lib/api';
 import { FIXED, MENU_LABEL, type Level, type MenuKey, type Perms } from '@/lib/perms';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { MenuToggles } from './MenuToggles';
 
 const ERRORS: Record<string, string> = {
@@ -94,9 +95,9 @@ function GroupForm({ group, onChanged, onDeleted }: { group: PermGroup; onChange
     const save = () =>
         run(
             () => apiFetch(`/api/admin/permissions/groups/${group.id}`, { method: 'POST', body: { ...(group.kind === 'custom' && { name: name.trim() }), perms: withoutFixed(perms), updatedAt: group.updatedAt } }),
-            onChanged,
+            () => (toast('묶음을 저장했어요'), onChanged()),
         );
-    const remove = () => window.confirm(`'${group.name}' 묶음을 지울까요?`) && run(() => apiFetch(`/api/admin/permissions/groups/${group.id}`, { method: 'DELETE' }), onDeleted);
+    const remove = async () => (await confirmDelete({ title: `'${group.name}' 묶음을 지울까요?`, note: '쓰는 계정이 있으면 지울 수 없어요.' })) && run(() => apiFetch(`/api/admin/permissions/groups/${group.id}`, { method: 'DELETE' }), onDeleted);
     const setLevel = (key: MenuKey, level: Level | undefined) => {
         const next = { ...perms };
         if (level) next[key] = level;

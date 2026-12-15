@@ -6,7 +6,7 @@ import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Plus } from 'lucide-react';
 import { Button, buttonClass } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CONTRACT_STATUS_LABEL, deliveryDday, type Category, type ContractRow, type ContractStatus, vat } from '@/lib/contract';
@@ -198,7 +198,11 @@ export function ContractList() {
                             </table>
                         </div>
                     ) : (
-                        <EmptyState message="조건에 맞는 계약이 없어요" />
+                        applied.q ? (
+                            <NoResults query={applied.q} desc="업체명, 문서번호, 프로젝트명으로 다시 찾아보세요. 기간을 넓히면 찾을 수도 있어요." onReset={() => (setDraft(EMPTY), setApplied(EMPTY), setPage(1))} />
+                        ) : (
+                            <EmptyState message="조건에 맞는 계약이 없어요" />
+                        )
                     ))}
             </div>
 

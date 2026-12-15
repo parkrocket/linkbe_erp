@@ -22,6 +22,7 @@ import {
 } from '@/lib/contract';
 import { kstDate } from '@/lib/schedule';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { deleteSetting, postSetting, settingsError, SETTINGS_API, type Notice } from './settingsApi';
 
 // 미리보기용 가짜 계약 — 실제 업체 값은 쓰지 않음
@@ -163,6 +164,7 @@ export function DocTemplateEditor({
             await postSetting(`/doc-templates/${id}`, { ...body, updatedAt });
             await load(false); // 새 수정 시각만 받아 옴 (입력 내용은 그대로)
             setConflict(false);
+            toast('저장했어요');
             setNotice({ tone: 'ok', text: '저장했어요.' });
             onSaved();
         } catch (e) {
@@ -176,7 +178,7 @@ export function DocTemplateEditor({
 
     const remove = async () => {
         if (id === 'new' || busy) return;
-        if (!window.confirm(`'${form.name || '이 양식'}' 양식을 삭제할까요? 되돌릴 수 없어요.`)) return;
+        if (!(await confirmDelete({ title: `'${form.name || '이 양식'}' 양식을 삭제할까요? 되돌릴 수 없어요.` }))) return;
         setBusy(true);
         try {
             await deleteSetting(`/doc-templates/${id}`);

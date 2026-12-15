@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Category } from '@/lib/contract';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { CATEGORY_IN_USE, deleteSetting, postSetting, settingsError, type Notice } from './settingsApi';
 
 // 분류 — 이름·순서(▲▼)·사용 중 계약 수. 쓰는 곳이 있으면 삭제 불가
@@ -51,8 +52,8 @@ export function CategoriesPanel({ categories, refresh }: { categories: Category[
         }, '이름을 고쳤어요.');
     };
 
-    const remove = (c: Category) => {
-        if (!window.confirm(`'${c.name}' 분류를 삭제할까요?`)) return;
+    const remove = async (c: Category) => {
+        if (!(await confirmDelete({ title: `'${c.name}' 분류를 삭제할까요?` }))) return;
         act(() => deleteSetting(`/categories/${c.id}`), '분류를 삭제했어요.');
     };
 

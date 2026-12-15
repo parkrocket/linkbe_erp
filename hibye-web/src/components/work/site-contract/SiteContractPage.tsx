@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { kstDate } from '@/lib/schedule';
@@ -147,7 +147,7 @@ export function SiteContractPage() {
                             </table>
                         </div>
                     ) : (
-                        <EmptyState message="조건에 맞는 계약이 없어요" />
+                        q.trim() ? <NoResults query={q.trim()} onReset={() => setQ('')} /> : <EmptyState message="조건에 맞는 계약이 없어요" />
                     )}
                 </div>
             )}

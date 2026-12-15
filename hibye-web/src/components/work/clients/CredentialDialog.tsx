@@ -5,6 +5,7 @@ import { Modal } from '@/components/leave/Modal';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch } from '@/lib/api';
+import { toast } from '@/components/ui/Feedback';
 import {
     clientErrorText,
     credentialBody,
@@ -64,6 +65,7 @@ export function CredentialDialog({ clientId, credential, onClose, onChanged }: {
             });
             // 입력한 평문이 화면 상태에 남지 않게 바로 비움
             setForm(emptyCredentialForm());
+            toast('저장했어요');
             onChanged();
             onClose();
         } catch (e) {

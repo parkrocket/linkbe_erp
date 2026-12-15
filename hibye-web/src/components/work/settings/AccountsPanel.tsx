@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { accountGroups, codeStartsWith, SIDE_LABEL, type Account, type Side } from '@/lib/ledger';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import type { Notice } from './settingsApi';
 
 const ACCOUNTS_API = '/api/work/accounts';
@@ -83,8 +84,8 @@ export function AccountsPanel() {
         }, '계정과목을 고쳤어요.');
     };
 
-    const remove = (a: Account) => {
-        if (!window.confirm(`'${a.name}' 계정과목을 삭제할까요?`)) return;
+    const remove = async (a: Account) => {
+        if (!(await confirmDelete({ title: `'${a.name}' 계정과목을 삭제할까요?` }))) return;
         act(() => apiFetch(`${ACCOUNTS_API}/${a.id}`, { method: 'DELETE' }), '계정과목을 삭제했어요.');
     };
 

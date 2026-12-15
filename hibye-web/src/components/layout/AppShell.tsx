@@ -3,6 +3,7 @@ import { navFor } from '@/lib/adminNav';
 import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
 import { can } from '@/lib/perms';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
+import { FeedbackHost } from '@/components/ui/Feedback';
 
 // 로그인 후 모든 화면의 공통 틀 — 왼쪽 사이드바(권한별 메뉴)·위쪽 막대·모바일 하단 탭
 // 본문(children)은 Suspense 밖에 두어 사이드바를 기다리지 않고 그림(사용자·배지 조회만 Suspense)
@@ -22,6 +23,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Suspense>
                     <MobileTabs />
                 </Suspense>
+                {/* 저장 완료 알림·삭제 확인·로그인 만료(피그마 49·55·56) */}
+                <FeedbackHost />
             </div>
         </ShellProvider>
     );

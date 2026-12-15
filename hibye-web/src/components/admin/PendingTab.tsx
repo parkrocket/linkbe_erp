@@ -13,7 +13,7 @@ export function PendingTab({ users, run }: { users: AdminUser[]; run: RunAction 
     const [rejectTarget, setRejectTarget] = useState<AdminUser | null>(null);
     const canEdit = useCanEdit(); // 보기 권한만이면 승인·거절 숨김
 
-    if (!users.length) return <EmptyState message="승인을 기다리는 가입 신청이 없어요" />;
+    if (!users.length) return <EmptyState tone="done" message="승인을 기다리는 가입 신청이 없어요" desc="새 신청이 오면 여기와 Slack #hibye-관리로 알려 드려요." />;
 
     return (
         <>

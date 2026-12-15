@@ -16,6 +16,7 @@ import { ClientFormDialog, useClientListRefresh } from './ClientList';
 import { ClientMemo } from './ClientMemo';
 import { CredentialDialog } from './CredentialDialog';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { CredentialRow } from './CredentialRow';
 
 // 접속정보 항목 정렬 — 이름 가나다순(숫자는 크기순: 2번 → 10번), 이름 없는 항목은 맨 뒤
@@ -111,7 +112,7 @@ export function ClientDetail({ id }: { id: string }) {
     };
 
     const removeCredential = async (c: Credential) => {
-        if (!window.confirm(`'${c.label || '(이름 없음)'}' 항목을 삭제할까요? 되돌릴 수 없어요.`)) return;
+        if (!(await confirmDelete({ title: `'${c.label || '(이름 없음)'}' 항목을 삭제할까요? 되돌릴 수 없어요.` }))) return;
         setMessage('');
         try {
             await apiFetch(`/api/work/clients/${clientId}/credentials/${c.id}`, { method: 'DELETE' });
@@ -122,7 +123,7 @@ export function ClientDetail({ id }: { id: string }) {
     };
 
     const removeClient = async () => {
-        if (!window.confirm(`'${client.name}' 업체를 삭제할까요?\n항목·첨부가 모두 지워져요(기록은 남아요)`)) return;
+        if (!(await confirmDelete({ title: `'${client.name}' 업체를 삭제할까요?\n항목·첨부가 모두 지워져요(기록은 남아요)` }))) return;
         setMessage('');
         try {
             await apiFetch(`/api/work/clients/${clientId}`, { method: 'DELETE' });

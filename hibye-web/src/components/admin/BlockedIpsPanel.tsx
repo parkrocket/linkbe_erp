@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { FIELD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { adminErrorMessage } from '@/lib/authMessages';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { blockIp, unblockIp, type BlockedIp } from './adminApi';
 
 // hibye.kr 접속 차단 IP — 목록·직접 추가·해제 (linkbe.kr은 막지 않음)
@@ -46,8 +47,8 @@ export function BlockedIpsPanel() {
         }
     };
 
-    const remove = (row: BlockedIp) => {
-        if (!window.confirm(`IP ${row.ip} 차단을 해제할까요?`)) return;
+    const remove = async (row: BlockedIp) => {
+        if (!(await confirmDelete({ title: `IP ${row.ip} 차단을 해제할까요?`, okLabel: '해제' }))) return;
         void act(() => unblockIp(row.id), `IP ${row.ip} 차단을 해제했어요.`);
     };
 

@@ -5,13 +5,14 @@ import { useApiData } from '@/components/dashboard/useApiData';
 import { ApiError } from '@/lib/api';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoticeLine } from './HomepageTab';
 import { Pager } from './Pager';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { homepageErrorMessage, customersPath, leaveCustomer, type Customer } from './homepageApi';
 
 const DAY = new Intl.DateTimeFormat('ko-KR', {
@@ -41,7 +42,7 @@ export function CustomersPanel() {
     const members = state.status === 'ok' ? (state.data.members ?? []) : [];
 
     const leave = async (m: Customer) => {
-        if (!window.confirm(`${m.name}님을 탈퇴 처리할까요? 아이디·비밀번호·연락처가 바로 지워지고 되돌릴 수 없어요.`)) return;
+        if (!(await confirmDelete({ title: `${m.name}님을 탈퇴 처리할까요? 아이디·비밀번호·연락처가 바로 지워지고 되돌릴 수 없어요.`, okLabel: '탈퇴 처리' }))) return;
         setBusy(true);
         setNotice(null);
         try {
@@ -89,7 +90,7 @@ export function CustomersPanel() {
                 {state.status === 'error' && <ErrorState onRetry={reload} />}
                 {state.status === 'ok' &&
                     (!members.length ? (
-                        <EmptyState message="고객 회원이 없어요" />
+                        q ? <NoResults query={q} onReset={() => (setInput(''), setQ(''), setPage(1))} /> : <EmptyState message="고객 회원이 없어요" />
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[48rem] text-sm">

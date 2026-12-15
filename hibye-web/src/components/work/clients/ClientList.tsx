@@ -7,12 +7,13 @@ import { createContext, useContext, useState, type FormEvent, type ReactNode } f
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Modal } from '@/components/leave/Modal';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { clientErrorText, CLIENT_KIND_LABEL, validateClientName, type ClientKind, type ClientRow } from '@/lib/clients';
 
 const SELECT_CLASS =
@@ -172,7 +173,11 @@ export function ClientsShell({ children }: { children: ReactNode }) {
                                     </tbody>
                                 </table>
                             ) : (
-                                <EmptyState message={onlyStar ? '별표한 업체가 없어요.' : '업체가 없어요.'} />
+                                applied.q.trim() ? (
+                                    <NoResults query={applied.q.trim()} onReset={() => (setQ(''), setKind(''), setApplied({ q: '', kind: '' }))} />
+                                ) : (
+                                    <EmptyState message={onlyStar ? '별표한 업체가 없어요' : '업체가 없어요'} />
+                                )
                             ))}
                     </section>
 
@@ -218,9 +223,11 @@ export function ClientFormDialog({
             const body = { kind, name: name.trim() };
             if (client) {
                 await apiFetch(`/api/work/clients/${client.id}`, { method: 'POST', body });
+                toast('저장했어요');
                 onSaved(client.id);
             } else {
                 const res = await apiFetch<{ id: number }>('/api/work/clients', { method: 'POST', body });
+                toast('업체를 추가했어요');
                 onSaved(res.id);
             }
             onClose();

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { clientErrorText, formatSize, MAX_FILE_MB, type ClientFileRow } from '@/lib/clients';
 
 // 첨부 — 목록·올리기·내려받기(같은 출처 링크, 쿠키로 인증)·삭제
@@ -35,7 +36,7 @@ export function ClientFiles({ clientId, files, onChanged }: { clientId: number; 
     };
 
     const remove = async (f: ClientFileRow) => {
-        if (!window.confirm(`'${f.originalName}' 파일을 삭제할까요? 되돌릴 수 없어요.`)) return;
+        if (!(await confirmDelete({ title: `'${f.originalName}' 파일을 삭제할까요? 되돌릴 수 없어요.` }))) return;
         setBusy(true);
         setMessage('');
         try {

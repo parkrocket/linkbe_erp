@@ -9,6 +9,7 @@ import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import {
     COMPANY_FIELDS,
     DESCRIPTION_MAX,
@@ -49,6 +50,7 @@ function Form({ initial }: { initial: Settings }) {
         setMessage(null);
         try {
             await apiFetch('/api/admin/site-settings', { method: 'POST', body: toPayload(company, seo) });
+            toast('저장했어요');
             setMessage({ ok: true, text: '저장했어요. linkbe.kr에는 1분 안에 반영돼요.' });
         } catch (e) {
             setMessage({ ok: false, text: settingsErrorText(e instanceof ApiError ? e.reason : undefined) });

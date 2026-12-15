@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { STATUS_LABEL, type SiteContract, type SiteContractStatus } from '@/lib/siteContract';
 
 const FIELD_CLASS = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft';
@@ -58,11 +59,12 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
     const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm(prev => ({ ...prev, [key]: value }));
 
     // 저장·삭제 공통: 성공하면 목록 새로고침 후 닫기. 다른 사람이 먼저 고쳤거나 지웠으면 목록만 최신으로
-    const run = async (request: () => Promise<unknown>) => {
+    const run = async (request: () => Promise<unknown>, done = '저장했어요') => {
         setBusy(true);
         setMessage('');
         try {
             await request();
+            toast(done);
             onChanged();
             onClose();
         } catch (e) {
@@ -90,9 +92,9 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
         );
     };
 
-    const remove = () => {
-        if (isNew || !window.confirm('이 계약을 삭제할까요? 되돌릴 수 없어요.')) return;
-        void run(() => apiFetch(`/api/work/site-contracts/${target.id}`, { method: 'DELETE' }));
+    const remove = async () => {
+        if (isNew || !(await confirmDelete({ title: '이 계약을 삭제할까요? 되돌릴 수 없어요.' }))) return;
+        void run(() => apiFetch(`/api/work/site-contracts/${target.id}`, { method: 'DELETE' }), '삭제했어요');
     };
 
     return (

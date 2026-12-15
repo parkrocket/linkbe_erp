@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import type { RunAction } from './useAdminUsers';
 import { MemberDialog } from './MemberDialog';
 import { Ban, Trash2 } from 'lucide-react';
@@ -69,7 +69,7 @@ export function MembersTab({ users, myUserId, run, onChanged }: { users: AdminUs
             </div>
 
             {!shown.length ? (
-                <EmptyState message="해당하는 직원이 없어요" />
+                q.trim() ? <NoResults query={q.trim()} onReset={() => setQ('')} /> : <EmptyState message="해당하는 직원이 없어요" />
             ) : (
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[56rem] text-left text-sm">

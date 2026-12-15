@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import type { ContractDetail } from '@/lib/contract';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { ContractForm } from './ContractForm';
 
 // 계약 화면 — 보기 화면 없이 바로 수정(12-14 사용자 요청). 위쪽에 목록·인쇄·복사·삭제
@@ -43,7 +44,7 @@ export function ContractView({ id }: { id: string }) {
     }, [load]);
 
     const remove = async () => {
-        if (!detail || !window.confirm('이 계약을 삭제할까요? 품목·담당자도 함께 지워지고 되돌릴 수 없어요.')) return;
+        if (!detail || !(await confirmDelete({ title: '이 계약을 삭제할까요? 품목·담당자도 함께 지워지고 되돌릴 수 없어요.' }))) return;
         setBusy(true);
         setMessage(null);
         try {

@@ -37,6 +37,8 @@ export async function apiFetch<T>(path: string, { method = 'GET', body, cookie }
     });
 
     if (!res.ok) {
+        // 로그인 만료 — 브라우저면 공통 팝업(components/ui/Feedback, 피그마 49). hibye API의 401은 모두 만료·무효 로그인
+        if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hibye:expired'));
         const data = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
         throw new ApiError(res.status, typeof data?.error === 'string' ? data.error : undefined, typeof data?.message === 'string' ? data.message : undefined);
     }

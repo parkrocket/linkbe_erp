@@ -14,6 +14,7 @@ import { kstInput, validatePopupForm, type FormErrors, type PopupForm, type Popu
 import { NoticeLine } from './HomepageTab';
 import { deletePopup, homepageErrorMessage, savePopup } from './homepageApi';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { ImageField } from './ImageField';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -144,6 +145,7 @@ function PopupEditor({ popup, onDone, onDirty }: { popup?: PopupRow; onDone: (te
         setError('');
         try {
             await savePopup(popup?.id ?? null, form);
+            toast('저장했어요');
             onDone('저장했어요.');
         } catch (e) {
             setError(homepageErrorMessage(e));
@@ -151,7 +153,7 @@ function PopupEditor({ popup, onDone, onDirty }: { popup?: PopupRow; onDone: (te
         }
     };
     const remove = async () => {
-        if (!popup || !window.confirm(`'${popup.title}' 팝업을 삭제할까요?`)) return;
+        if (!popup || !(await confirmDelete({ title: `'${popup.title}' 팝업을 삭제할까요?` }))) return;
         try {
             await deletePopup(popup.id);
             onDone('삭제했어요.');

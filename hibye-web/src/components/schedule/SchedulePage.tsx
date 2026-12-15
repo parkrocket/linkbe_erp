@@ -18,6 +18,7 @@ import { LEAVE_TYPES } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
 import { gridQuery, kstTime, periodText, placeByDate, scheduleErrorMessage, type CalendarItem } from '@/lib/schedule';
 import type { LeaveType } from '@/lib/types';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { EventDialog } from './EventDialog';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -63,7 +64,7 @@ export function SchedulePage() {
     };
 
     const remove = async (item: CalendarItem) => {
-        if (!window.confirm(`'${item.title}' 일정을 삭제할까요?`)) return;
+        if (!(await confirmDelete({ title: `'${item.title}' 일정을 삭제할까요?` }))) return;
         try {
             await apiFetch('/api/calendar/delete', { method: 'POST', body: { id: item.id } });
             setDetail(null);

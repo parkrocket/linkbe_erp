@@ -22,6 +22,7 @@ import {
     type ExpenseStatus,
 } from '@/lib/work';
 import { StatusBadge } from './StatusBadge';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 
 const comma = (digits: string) => (digits ? Number(digits).toLocaleString('ko-KR') : '');
 const newForm = (): ExpenseForm => ({ spentOn: kstDate(Date.now()), category: '', amount: '', title: '', body: EXPENSE_BODY_TEMPLATE });
@@ -105,6 +106,7 @@ export function ExpenseDialog({
         setMessage('');
         try {
             await apiFetch(isNew ? '/api/work/expenses' : `/api/work/expenses/${target}`, { method: 'POST', body: toExpensePayload(form) });
+            toast(isNew ? '기안을 올렸어요' : '저장했어요');
             onChanged();
             if (isNew) return onClose();
             setEditing(false);
@@ -123,10 +125,11 @@ export function ExpenseDialog({
     };
 
     const remove = async () => {
-        if (!window.confirm('이 경비를 삭제할까요? 되돌릴 수 없어요.')) return;
+        if (!(await confirmDelete({ title: '이 경비를 삭제할까요? 되돌릴 수 없어요.' }))) return;
         setBusy(true);
         try {
             await apiFetch(`/api/work/expenses/${target}`, { method: 'DELETE' });
+            toast('삭제했어요');
             onChanged();
             onClose();
         } catch (e) {

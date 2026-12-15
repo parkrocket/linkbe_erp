@@ -15,6 +15,7 @@ import type { FaqRow } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
 import { deleteFaq, homepageErrorMessage, moveFaq, saveFaq } from './homepageApi';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -147,6 +148,7 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
                 answerHtml,
                 isVisible,
             });
+            toast('저장했어요');
             onDone('저장했어요.');
         } catch (e) {
             setError(homepageErrorMessage(e));
@@ -154,7 +156,7 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
         }
     };
     const remove = async () => {
-        if (!faq || !window.confirm('이 FAQ를 삭제할까요?')) return;
+        if (!faq || !(await confirmDelete({ title: '이 FAQ를 삭제할까요?' }))) return;
         try {
             await deleteFaq(faq.id);
             onDone('삭제했어요.');

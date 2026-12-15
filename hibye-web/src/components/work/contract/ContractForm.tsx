@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { kstDate } from '@/lib/schedule';
 import { copyForNew, formatMoneyInput, itemAmount, itemsTotal, parseMoney, receivable, vat, type Category, type ContractDetail, type ContractManager, type ItemTemplate } from '@/lib/contract';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { fromFormItem, toFormItem, type FormItem, ItemsEditor } from './ItemsEditor';
 
 const MAX_AMOUNT = 2000000000;
@@ -261,9 +262,11 @@ export function ContractForm({
         try {
             if (initial) {
                 await apiFetch(`/api/work/contracts/${initial.id}`, { method: 'POST', body: payload });
+                toast('저장했어요');
                 await onSaved?.();
             } else {
                 const r = await apiFetch<{ id: number }>('/api/work/contracts', { method: 'POST', body: payload });
+                toast('저장했어요');
                 router.push(`/work/contracts/${r.id}`);
             }
         } catch (e) {

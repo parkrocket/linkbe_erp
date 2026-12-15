@@ -6,7 +6,7 @@ import { useApiData } from '@/components/dashboard/useApiData';
 import { Modal } from '@/components/leave/Modal';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD, PillTabs, SumCard, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -125,7 +125,7 @@ export function OrdersPanel() {
                 {state.status === 'error' && <ErrorState onRetry={reload} />}
                 {state.status === 'ok' &&
                     (!rows.length ? (
-                        <EmptyState message="결제 내역이 없어요" />
+                        filter.q ? <NoResults query={filter.q} onReset={() => (setSearch(''), change({ q: '' }))} /> : <EmptyState message="결제 내역이 없어요" />
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[52rem] text-sm">

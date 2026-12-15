@@ -13,6 +13,7 @@ import { FIELD, PillTabs, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListP
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { dDay, JOB_GROUPS, JOB_STATUS_LABEL, JOB_STATUS_TONE, periodLabel, recruitErrorText, type Job, type JobStatus } from '@/lib/recruit';
 
 const SITE = 'https://linkbe.kr';
@@ -56,8 +57,8 @@ export function JobList({ today }: { today: string }) {
     };
     const setStatus = (ids: number[], status: 'open' | 'closed') =>
         run(() => apiFetch('/api/admin/recruit/jobs/status', { method: 'POST', body: { ids, status } }), status === 'open' ? '다시 열었어요.' : '마감했어요.');
-    const remove = (ids: number[]) => {
-        if (!window.confirm(`선택한 공고 ${ids.length}개를 삭제할까요? 되돌릴 수 없어요.`)) return;
+    const remove = async (ids: number[]) => {
+        if (!(await confirmDelete({ title: `선택한 공고 ${ids.length}개를 삭제할까요? 되돌릴 수 없어요.` }))) return;
         void run(async () => {
             for (const id of ids) await apiFetch(`/api/admin/recruit/jobs/${id}`, { method: 'DELETE' });
         }, '삭제했어요.');

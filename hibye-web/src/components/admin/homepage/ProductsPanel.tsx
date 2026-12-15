@@ -16,6 +16,7 @@ import { Pager } from './Pager';
 import { deleteProduct, saveProduct, shopErrorMessage } from './homepageApi';
 import { ImageField } from './ImageField';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -150,6 +151,7 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
         try {
             // updatedAt은 상세에서 받은 문자열 그대로 (서버가 그 사이 수정 여부 판단)
             await saveProduct(product?.id ?? null, form, product?.updatedAt);
+            toast('저장했어요');
             onDone('저장했어요.');
         } catch (e) {
             setError(shopErrorMessage(e));
@@ -158,7 +160,7 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
     };
 
     const remove = async () => {
-        if (!product || !window.confirm(`'${product.title}' 상품을 삭제할까요?`)) return;
+        if (!product || !(await confirmDelete({ title: `'${product.title}' 상품을 삭제할까요?` }))) return;
         try {
             await deleteProduct(product.id);
             onDone('삭제했어요.');

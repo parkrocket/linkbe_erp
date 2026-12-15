@@ -26,6 +26,7 @@ import {
 } from '@/lib/profile';
 import { joinedAt, saveBalances, saveProfile, STATUS_LABEL, STATUS_TONE, type OrgItem, type OrgLists } from './adminApi';
 import Link from 'next/link';
+import { toast } from '@/components/ui/Feedback';
 import { useCanEdit } from '@/components/ui/CanEdit';
 
 type Tab = 'profile' | 'balance';
@@ -87,6 +88,7 @@ export function MemberDialog({ mbNo, onClose, onChanged }: { mbNo: number; onClo
         setSaving(true);
         try {
             await saveProfile(user.mb_no, current);
+            toast('저장했어요');
             setNotice({ tab: 'profile', tone: 'ok', text: '정보를 저장했어요.' });
             afterSave();
         } catch (error) {
@@ -101,6 +103,7 @@ export function MemberDialog({ mbNo, onClose, onChanged }: { mbNo: number; onClo
         setNotice(null);
         try {
             await saveBalances(reason.trim(), balanceChanges);
+            toast('저장했어요');
             setNotice({ tab: 'balance', tone: 'ok', text: '연차·휴가를 저장했어요.' });
             setReason('');
             afterSave();

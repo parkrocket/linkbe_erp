@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { applyLevel, groupPerms, resultSummary, rowState, type Account, type Override, type PermGroup } from '@/lib/accounts';
 import { ApiError, apiFetch } from '@/lib/api';
 import { MENUS } from '@/lib/perms';
+import { toast } from '@/components/ui/Feedback';
 import { MenuToggles } from './MenuToggles';
 
 const ERRORS: Record<string, string> = {
@@ -32,6 +33,7 @@ export function PermissionPanel({ account, groups, onClose, onSaved }: { account
         setError('');
         try {
             await apiFetch(`/api/admin/permissions/users/${account.mbNo}`, { method: 'POST', body: { groupIds: ids, override, isSuper, twoFactor, updatedAt: account.updatedAt } });
+            toast('권한을 저장했어요');
             onSaved();
         } catch (e) {
             setError((e instanceof ApiError && e.reason && ERRORS[e.reason]) || '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.');

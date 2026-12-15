@@ -11,6 +11,7 @@ import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { STAGE_LABEL, STAGE_TONE, type ApplicantDetail } from '@/lib/recruit';
 
 // 지원자 상세(오른쪽 패널) — 연락처·경력·자기소개·포트폴리오·서류 내려받기·메모·삭제. 지원자가 쓴 글은 글자 그대로
@@ -39,6 +40,7 @@ function Detail({ a, onChanged, onDeleted }: { a: ApplicantDetail; onChanged: ()
         setNotice(null);
         try {
             await apiFetch(`/api/admin/recruit/applicants/${a.id}/memo`, { method: 'POST', body: { memo } });
+            toast('저장했어요');
             setNotice({ ok: true, text: '메모를 저장했어요.' });
             onChanged();
         } catch {

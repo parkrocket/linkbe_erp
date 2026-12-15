@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { saveLoginProtect, type LoginProtect } from './adminApi';
 
 // 사이트 설정 › 보안 오른쪽 '로그인 보호'(피그마 '관리자PC_35-1') — 실패 자동 차단·새 기기 알림. 해외 IP 막기는 사용자 결정으로 뺌
@@ -53,6 +54,7 @@ function Form({ initial }: { initial: LoginProtect }) {
         setMsg(null);
         try {
             await saveLoginProtect(v);
+            toast('저장했어요');
             setMsg({ ok: true, text: '저장했어요.' });
         } catch {
             setMsg({ ok: false, text: '저장하지 못했어요. 숫자 범위를 확인해 주세요.' });

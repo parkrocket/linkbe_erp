@@ -16,6 +16,7 @@ import { NoticeLine } from './HomepageTab';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { homepageErrorMessage, inquiryFileUrl, updateInquiry } from './homepageApi';
 
 const STATUS_TONE: Record<InquiryStatus, BadgeTone> = {
@@ -165,6 +166,7 @@ function InquiryDetail({ inquiry, files, onSaved }: { inquiry: InquiryRow; files
         setNotice(null);
         try {
             await updateInquiry(inquiry.id, { status, adminMemo: memo });
+            toast('저장했어요');
             setNotice({ tone: 'ok', text: '저장했어요.' });
             onSaved();
         } catch (e) {

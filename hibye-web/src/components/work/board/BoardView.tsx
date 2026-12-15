@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
+import { confirmDelete } from '@/components/ui/Feedback';
 import { BoardForm } from './BoardForm';
 
 type Post = {
@@ -137,8 +138,8 @@ export function BoardView({ id }: { id: string }) {
         ); // 이미 지워졌으면 목록으로
     };
 
-    const removeComment = (cid: number) => {
-        if (!window.confirm('이 댓글을 삭제할까요?')) return;
+    const removeComment = async (cid: number) => {
+        if (!(await confirmDelete({ title: '이 댓글을 삭제할까요?' }))) return;
         void run(async () => {
             await apiFetch(
                 `/api/work/boards/viral/${encodeURIComponent(id)}/comments/${cid}`,

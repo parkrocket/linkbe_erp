@@ -38,7 +38,7 @@ export function BalanceHistory({ member, onClose }: { member: BalanceRow; onClos
             {state.status === 'error' && <ErrorState onRetry={reload} />}
             {state.status === 'ok' &&
                 (!logs.length ? (
-                    <EmptyState message="아직 변경 이력이 없어요" />
+                    <EmptyState compact message="아직 변경 이력이 없어요" />
                 ) : (
                     <ul className="divide-y divide-line">
                         {logs.map(log => (

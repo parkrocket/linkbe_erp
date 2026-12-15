@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { EmptyState, NoResults } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { accountGroups, groupTotals, SIDE_LABEL, type Account, type LedgerRow, type LedgerSummary, type Side } from '@/lib/ledger';
@@ -204,7 +204,11 @@ export function LedgerPage() {
                                 </table>
                             </div>
                         ) : (
-                            <EmptyState message="조건에 맞는 장부가 없어요" />
+                            applied.q.trim() ? (
+                                <NoResults query={applied.q.trim()} onReset={() => (setDraft(initial), setApplied(initial))} />
+                            ) : (
+                                <EmptyState message="조건에 맞는 장부가 없어요" />
+                            )
                         )}
                     </div>
 

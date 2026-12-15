@@ -27,6 +27,7 @@ import {
     type PasswordForm,
 } from '@/lib/mypage';
 import { EMPLOYMENT_LABEL, GENDER_LABEL } from '@/lib/profile';
+import { toast } from '@/components/ui/Feedback';
 
 // 마이페이지 — 내 정보(일부 본인 수정), 연차·휴가, 비밀번호 변경. 데이터는 언제나 로그인한 본인 것(/api/users/me)
 export function MyPage() {
@@ -83,6 +84,7 @@ function ProfileCard({ me, onSaved }: { me: MyInfo; onSaved: () => void }) {
         setSaving(true);
         try {
             await apiFetch('/api/users/me/profile', { method: 'POST', body: toMyProfilePayload(form) });
+            toast('저장했어요');
             setMessage({ ok: true, text: '저장했어요.' });
             onSaved();
             router.refresh(); // 헤더 이름 갱신

@@ -140,7 +140,7 @@ function OrgMembersDialog({
             {state.status === 'error' && <ErrorState onRetry={onRetry} />}
             {state.status === 'ok' &&
                 (!list.length ? (
-                    <EmptyState message="소속 직원이 없어요" />
+                    <EmptyState compact message="소속 직원이 없어요" />
                 ) : (
                     <ul className="divide-y divide-line">
                         {list.map(u => (

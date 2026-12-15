@@ -16,6 +16,7 @@ import { PAGE_SIZE, Pager } from './Pager';
 import { deletePost, homepageErrorMessage, savePost } from './homepageApi';
 import { ImageField } from './ImageField';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { RichTextEditor } from './RichTextEditor';
 
 const DATE = new Intl.DateTimeFormat('ko-KR', {
@@ -172,6 +173,7 @@ function PostEditor({ board, post, onDone, onDirty }: { board: Board; post?: Pos
         setError('');
         try {
             await savePost(board, post?.id ?? null, form);
+            toast('저장했어요');
             onDone('저장했어요.');
         } catch (e) {
             setError(homepageErrorMessage(e));
@@ -180,7 +182,7 @@ function PostEditor({ board, post, onDone, onDirty }: { board: Board; post?: Pos
     };
 
     const remove = async () => {
-        if (!post || !window.confirm(`'${post.title}' 글을 삭제할까요?`)) return;
+        if (!post || !(await confirmDelete({ title: `'${post.title}' 글을 삭제할까요?` }))) return;
         try {
             await deletePost(board, post.id);
             onDone('삭제했어요.');

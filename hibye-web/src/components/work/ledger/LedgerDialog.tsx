@@ -11,6 +11,7 @@ import { formatMoneyInput, parseMoney, vat } from '@/lib/contract';
 import { accountGroups, nextTax, SIDE_LABEL, type Account, type LedgerDetail, type Side } from '@/lib/ledger';
 import { kstDate } from '@/lib/schedule';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { formatWon } from '@/lib/shop';
 
 const MAX_AMOUNT = 2_000_000_000;
@@ -150,6 +151,7 @@ export function LedgerDialog({
                     ...(isNew ? {} : { updatedAt }),
                 },
             });
+            toast('저장했어요');
             onChanged();
             onClose();
         } catch (e) {
@@ -179,10 +181,11 @@ export function LedgerDialog({
     };
 
     const remove = async () => {
-        if (!window.confirm('이 장부를 삭제할까요? 되돌릴 수 없어요.')) return;
+        if (!(await confirmDelete({ title: '이 장부를 삭제할까요? 되돌릴 수 없어요.' }))) return;
         setBusy(true);
         try {
             await apiFetch(`/api/work/ledger/${target}`, { method: 'DELETE' });
+            toast('삭제했어요');
             onChanged();
             onClose();
         } catch (e) {

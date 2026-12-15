@@ -119,7 +119,7 @@ function TodoList({ items }: { items: Todo[] }) {
                     ))}
                 </ul>
             ) : (
-                <EmptyState message="지금 처리할 일이 없어요" />
+                <EmptyState compact tone="done" message="지금 처리할 일이 없어요" />
             )}
         </Card>
     );
@@ -135,7 +135,7 @@ export function MyUpcomingCard() {
             {state.status === 'ok' &&
                 (() => {
                     const list = upcomingLeaves(state.data.vacationList ?? [], todayString());
-                    if (!list.length) return <EmptyState message="예정된 근태가 없어요" />;
+                    if (!list.length) return <EmptyState compact message="예정된 근태가 없어요" />;
                     return (
                         <ul>
                             {list.map((v, i) => (
@@ -319,7 +319,7 @@ export function LeaveUsageTable() {
                         .filter(r => r.user_status !== 'inactive')
                         .map(r => ({ r, u: leaveUsage(r) }))
                         .sort((a, b) => a.u.left - b.u.left);
-                    if (!rows.length) return <EmptyState message="직원이 없어요" />;
+                    if (!rows.length) return <EmptyState compact message="직원이 없어요" />;
                     return (
                         <>
                             <div className="overflow-x-auto">

@@ -13,6 +13,7 @@ import type { PageRow } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
 import { homepageErrorMessage, savePage } from './homepageApi';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { toast } from '@/components/ui/Feedback';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -131,6 +132,7 @@ function PageEditor({ page, onDone, onDirty, existing = [] }: { page?: PageRow; 
                 bodyHtml,
                 create: !page,
             });
+            toast('저장했어요');
             onDone('저장했어요.');
         } catch (e) {
             setError(homepageErrorMessage(e));

@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, ApiError, hasFailedFlag } from '@/lib/api';
 import { stateBeforeRefetch, type ApiState as State } from '@/lib/apiState';
@@ -8,7 +7,6 @@ import { stateBeforeRefetch, type ApiState as State } from '@/lib/apiState';
 // 대시보드 카드 공용 — 카드마다 로딩·에러를 따로 가져 한 카드 실패가 다른 카드에 번지지 않음
 // method: 관리자 API 등 GET 조회는 'GET' (body 무시)
 export function useApiData<T>(path: string, body: unknown, method: 'GET' | 'POST' = 'POST') {
-    const router = useRouter();
     const [state, setState] = useState<State<T>>({ status: 'loading' });
     const bodyKey = JSON.stringify(body);
 
@@ -20,14 +18,11 @@ export function useApiData<T>(path: string, body: unknown, method: 'GET' | 'POST
             if (hasFailedFlag(data)) return { status: 'error' };
             return { status: 'ok', data };
         } catch (error) {
-            // 토큰 만료 등 → 로그인으로 (런타임 에러로 남기지 않음)
-            if (error instanceof ApiError && error.status === 401) {
-                router.replace('/login?redirect=/');
-                return null;
-            }
+            // 토큰 만료 등 → 공통 '로그인 만료' 팝업이 뜸(lib/api) — 로딩 그대로 두고 화면은 바꾸지 않음
+            if (error instanceof ApiError && error.status === 401) return null;
             return { status: 'error' };
         }
-    }, [path, bodyKey, method, router]);
+    }, [path, bodyKey, method]);
 
     useEffect(() => {
         // 화면을 떠난 뒤 도착한 응답은 무시

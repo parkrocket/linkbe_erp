@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/TextField';
 import { formatMoneyInput, parseMoney, type Category, type ItemTemplate } from '@/lib/contract';
 import { MoveButton } from './CategoriesPanel';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { confirmDelete, toast } from '@/components/ui/Feedback';
 import { deleteSetting, postSetting, settingsError, SETTINGS_API, type Notice } from './settingsApi';
 
 // 품목 문구 — 분류를 고르면 그 분류의 자주 쓰는 품목 목록 (계약 작성 때 불러다 씀)
@@ -105,6 +106,7 @@ function ItemList({ categoryId }: { categoryId: number }) {
                 kind: draft.discount ? 'discount' : 'normal',
             });
             setEditing(null);
+            toast('저장했어요');
             setNotice({ tone: 'ok', text: '저장했어요.' });
             refresh();
         } catch (e) {
@@ -129,8 +131,8 @@ function ItemList({ categoryId }: { categoryId: number }) {
         }
     };
 
-    const remove = (t: ItemTemplate) => {
-        if (!window.confirm(`'${t.content.slice(0, 30)}' 문구를 삭제할까요?`)) return;
+    const remove = async (t: ItemTemplate) => {
+        if (!(await confirmDelete({ title: `'${t.content.slice(0, 30)}' 문구를 삭제할까요?` }))) return;
         act(() => deleteSetting(`/item-templates/${t.id}`), '삭제했어요.');
     };
 
