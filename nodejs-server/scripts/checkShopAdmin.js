@@ -4,7 +4,7 @@ const slack = require('../src/utils/slack');
 const notices = [];
 slack.sendSlackMessage = async (channel, text) => void notices.push({ channel, text });
 
-const { requireHomepage } = require('../src/middlewares/requireHomepage');
+const { requireMenu } = require('../src/middlewares/requireMenu');
 const Member = require('../src/models/memberModel');
 const Product = require('../src/models/productModel');
 const Order = require('../src/models/orderModel');
@@ -34,10 +34,11 @@ const call = async (fn, req) => {
 (async () => {
     const mw = req => new Promise(resolve => {
         const res = { status: c => ({ json: b => resolve([c, b]) }) };
-        requireHomepage(req, res, () => resolve('next'));
+        requireMenu('shop')({ method: 'GET', ...req }, res, () => resolve('next')); // index.js가 /api/admin/shop에 연결
     });
-    assert.deepStrictEqual(await mw({ userRole: 'member', userHomepage: false }), [403, { error: 'Homepage only' }]);
-    assert.strictEqual(await mw({ userRole: 'member', userHomepage: true }), 'next');
+    assert.deepStrictEqual(await mw({ perms: { inquiries: 'edit' } }), [403, { error: 'No permission', menu: 'shop' }]);
+    assert.strictEqual(await mw({ perms: { shop: 'view' } }), 'next');
+    assert.deepStrictEqual(await mw({ method: 'POST', perms: { shop: 'view' } }), [403, { error: 'No permission', menu: 'shop' }]);
 
     let res = await call(ctrl.listMembers, { query: { q: '  김  ', page: '2', size: '999' } });
     assert.deepStrictEqual(listArgs, { q: '김', page: 2, size: 50 });

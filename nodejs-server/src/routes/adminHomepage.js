@@ -2,8 +2,13 @@ const express = require('express');
 const multer = require('multer');
 const ctrl = require('../controllers/adminHomepageController');
 const router = express.Router();
+const { requireMenu, requireAnyMenu } = require('../middlewares/requireMenu');
 
-// /api/admin/homepage/* — index.js에서 requireAuth + requireHomepage 뒤에 연결
+// /api/admin/homepage/* — index.js에서 requireAuth 뒤에 연결. 메뉴 권한: 게시판(posts·faqs)·팝업(popups·pages)·문의(inquiries·summary)
+router.use(['/posts', '/faqs'], requireMenu('board'));
+router.use(['/popups', '/pages'], requireMenu('popup'));
+router.use(['/inquiries', '/summary'], requireMenu('inquiries'));
+router.use('/files', requireAnyMenu(['board', 'popup', 'recruit'], 'edit')); // 편집기 이미지 올리기
 // defParamCharset: 한글 파일 이름을 UTF-8로 읽음(기본 latin1이면 깨짐)
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 const image = (req, res, next) => upload.single('file')(req, res, error => (error ? res.status(400).json({ error: 'Invalid file' }) : next()));

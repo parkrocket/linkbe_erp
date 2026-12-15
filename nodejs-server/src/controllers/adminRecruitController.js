@@ -1,4 +1,4 @@
-// 채용 관리 API /api/admin/recruit/* — 관리자 또는 홈페이지 권한(requireHomepage, index.js)
+// 채용 관리 API /api/admin/recruit/* — 채용 메뉴 권한(requireMenu, index.js)
 const path = require('path');
 const Recruit = require('../models/recruitModel');
 const Homepage = require('../models/homepageModel'); // 호출 시점 참조(점검에서 가짜 교체)

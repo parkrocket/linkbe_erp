@@ -7,7 +7,7 @@ const Order = require('../models/orderModel');
 const { intIn, flag, html, text, publicFileOrNull, actorNo } = require('./adminHomepageController').helpers;
 const { notify, kstStamp } = require('./shopController');
 
-// 쇼핑(고객 회원) 관리자 API — requireAuth + requireHomepage 뒤에서만
+// 쇼핑(고객 회원) 관리자 API — requireAuth + 개인결제 메뉴 권한(requireMenu) 뒤에서만
 const positiveInt = v => {
     const n = Number(v);
     return Number.isInteger(n) && n > 0 ? n : null;

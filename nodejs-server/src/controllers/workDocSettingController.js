@@ -2,7 +2,7 @@ const DocSetting = require('../models/docSettingModel');
 const { validateCategory, validateItemTemplate, validateDocTemplate } = require('../utils/contractValidation');
 const { sanitizeDocTemplate, sanitizeDocCss } = require('../utils/sanitizeDoc');
 
-// 계약 설정 API(분류·품목 문구·양식) — requireAuth·requireWorkDoc 뒤. 모든 조회·변경은 req.userCpId 범위
+// 계약 설정 API(분류·품목 문구·양식) — requireAuth·메뉴 권한(requireMenu, routes/work.js) 뒤. 모든 조회·변경은 req.userCpId 범위
 
 const fail = (res, code, error) => res.status(code).json({ error });
 const notFound = res => fail(res, 404, 'Not found');

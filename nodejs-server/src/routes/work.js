@@ -7,9 +7,8 @@ const ledger = require('../controllers/workLedgerController');
 const siteContract = require('../controllers/workSiteContractController');
 const client = require('../controllers/workClientController');
 const board = require('../controllers/workBoardController');
-const { requireWorkDoc } = require('../middlewares/requireWorkDoc');
-const { requireClientSecret } = require('../middlewares/requireClientSecret');
-const { requireAdmin } = require('../middlewares/requireAdmin');
+const { requireMenu, requireAnyMenu } = require('../middlewares/requireMenu');
+const settingsEdit = requireMenu('workSettings', 'edit'); // 업무 설정 쓰기
 const router = express.Router();
 
 // /api/work/* — index.js에서 requireAuth(/api 전체) 뒤에 연결. 경비 권한은 컨트롤러에서 확인
@@ -21,8 +20,12 @@ router.post('/expenses/:id', work.update);
 router.delete('/expenses/:id', work.remove);
 router.post('/expenses/:id/status', work.changeStatus);
 
-// 견적·계약서·양식 설정 — 업무 문서 권한자만(경비와 별개)
-router.use(['/contracts', '/doc-settings', '/ledger', '/accounts', '/boards', '/site-contracts'], requireWorkDoc);
+// 메뉴 권한(읽기는 보기, 저장은 수정) — 바이럴 게시판은 견적·계약서 메뉴로. 업무 설정 읽기는 그 설정을 쓰는 메뉴도 허용, 쓰기는 업무 설정 수정
+router.use('/site-contracts', requireMenu('siteContracts'));
+router.use(['/contracts', '/boards'], requireMenu('contracts'));
+router.use('/ledger', requireMenu('ledger'));
+router.use('/accounts', requireAnyMenu(['ledger', 'workSettings']));
+router.use('/doc-settings', requireAnyMenu(['contracts', 'workSettings']));
 
 // 계약 관리(업체별 홈페이지 계약 기간)
 router.get('/site-contracts', siteContract.list);
@@ -45,9 +48,9 @@ router.get('/ledger/:id', ledger.detail);
 router.post('/ledger/:id', ledger.update);
 router.delete('/ledger/:id', ledger.remove);
 router.get('/accounts', ledger.accounts);
-router.post('/accounts', requireAdmin, ledger.createAccount);
-router.post('/accounts/:id', requireAdmin, ledger.updateAccount);
-router.delete('/accounts/:id', requireAdmin, ledger.removeAccount);
+router.post('/accounts', settingsEdit, ledger.createAccount);
+router.post('/accounts/:id', settingsEdit, ledger.updateAccount);
+router.delete('/accounts/:id', settingsEdit, ledger.removeAccount);
 
 // 바이럴 게시판(게시판 이름 viral 고정)
 router.get('/boards/viral', board.list);
@@ -60,22 +63,22 @@ router.delete('/boards/viral/:id/comments/:cid', board.removeComment);
 
 // 설정 쓰기(분류·품목 문구·양식·계정과목)는 관리자만(11-05 — 설정 화면이 관리자 페이지로 옮겨감). 읽기는 업무 문서 권한자(견적 작성·장부가 씀)
 router.get('/doc-settings', docSetting.overview);
-router.post('/doc-settings/categories', requireAdmin, docSetting.createCategory);
-router.post('/doc-settings/categories/:id', requireAdmin, docSetting.renameCategory);
-router.post('/doc-settings/categories/:id/move', requireAdmin, docSetting.moveCategory);
-router.delete('/doc-settings/categories/:id', requireAdmin, docSetting.removeCategory);
+router.post('/doc-settings/categories', settingsEdit, docSetting.createCategory);
+router.post('/doc-settings/categories/:id', settingsEdit, docSetting.renameCategory);
+router.post('/doc-settings/categories/:id/move', settingsEdit, docSetting.moveCategory);
+router.delete('/doc-settings/categories/:id', settingsEdit, docSetting.removeCategory);
 router.get('/doc-settings/item-templates', docSetting.itemTemplates);
-router.post('/doc-settings/item-templates', requireAdmin, docSetting.createItemTemplate);
-router.post('/doc-settings/item-templates/:id', requireAdmin, docSetting.updateItemTemplate);
-router.post('/doc-settings/item-templates/:id/move', requireAdmin, docSetting.moveItemTemplate);
-router.delete('/doc-settings/item-templates/:id', requireAdmin, docSetting.removeItemTemplate);
-router.post('/doc-settings/doc-templates', requireAdmin, docSetting.createDocTemplate);
+router.post('/doc-settings/item-templates', settingsEdit, docSetting.createItemTemplate);
+router.post('/doc-settings/item-templates/:id', settingsEdit, docSetting.updateItemTemplate);
+router.post('/doc-settings/item-templates/:id/move', settingsEdit, docSetting.moveItemTemplate);
+router.delete('/doc-settings/item-templates/:id', settingsEdit, docSetting.removeItemTemplate);
+router.post('/doc-settings/doc-templates', settingsEdit, docSetting.createDocTemplate);
 router.get('/doc-settings/doc-templates/:id', docSetting.docTemplateDetail);
-router.post('/doc-settings/doc-templates/:id', requireAdmin, docSetting.updateDocTemplate);
-router.delete('/doc-settings/doc-templates/:id', requireAdmin, docSetting.removeDocTemplate);
+router.post('/doc-settings/doc-templates/:id', settingsEdit, docSetting.updateDocTemplate);
+router.delete('/doc-settings/doc-templates/:id', settingsEdit, docSetting.removeDocTemplate);
 
-// 거래처 접속정보 — 접속정보 권한자만(업무 문서 권한과 별개). 권한 확인이 첨부 받기(multer)보다 먼저
-router.use('/clients', requireClientSecret);
+// 거래처 접속정보 메뉴 — 권한 확인이 첨부 받기(multer)보다 먼저. 비밀번호·예전 메모 보기(POST …/reveal)는 읽기라 보기 권한으로
+router.use('/clients', (req, res, next) => requireMenu('clients', req.path.endsWith('/reveal') ? 'view' : undefined)(req, res, next));
 // defParamCharset: 한글 파일 이름을 UTF-8로 읽음(기본 latin1이면 깨짐)
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
 const oneFile = (req, res, next) =>

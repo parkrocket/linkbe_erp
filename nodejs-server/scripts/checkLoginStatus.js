@@ -14,6 +14,7 @@ User.findStatusById = async () => statusRow;
 // 로그인 보호(실패 차단·새 기기)는 checkLoginProtect.js에서 따로 점검 — 여기선 가짜(require.cache)
 const lpPath = require.resolve('../src/utils/loginProtect');
 require.cache[lpPath] = { id: lpPath, filename: lpPath, loaded: true, exports: { isLocked: async () => false, onFail: () => {}, onSuccess: () => {}, checkDevice: async () => {} } };
+require('../src/models/permissionModel').groupsFor = async () => []; // 묶음은 checkWorkAuth·checkPermission에서
 const userController = require('../src/controllers/userController');
 const { requireAuth } = require('../src/middlewares/requireAuth');
 const { requireAdmin } = require('../src/middlewares/requireAdmin');
@@ -102,10 +103,10 @@ const runMiddleware = (mw, req) =>
     assert.strictEqual(r.req.userId, 'a@b.c');
     assert.strictEqual(r.req.userRole, 'admin');
     assert.strictEqual(r.req.userCpId, 3);
-    assert.strictEqual(r.req.userHomepage, false, '홈페이지 권한 없음');
-    statusRow = { user_status: 'approved', user_role: 'member', cp_id: 3, homepage_access: 1 };
+    assert.strictEqual(r.req.perms.accounts, 'edit', '최고 관리자는 모든 메뉴 수정');
+    statusRow = { user_status: 'approved', user_role: 'member', cp_id: 3, perm_override: { inquiries: 'view' } };
     r = await runMiddleware(requireAuth, req());
-    assert.strictEqual(r.req.userHomepage, true, '홈페이지 권한 (매 요청 DB 값)');
+    assert.deepStrictEqual([r.req.perms.inquiries, r.req.perms.accounts], ['view', undefined], '메뉴 권한 (매 요청 DB 값)');
 
     // requireAdmin: member 403, admin 통과
     r = await runMiddleware(requireAdmin, { userRole: 'member' });

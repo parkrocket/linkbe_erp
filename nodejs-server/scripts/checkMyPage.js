@@ -21,6 +21,7 @@ User.comparePassword = (pw, hash, cb) => cb(null, pw === 'OldPass1!' && hash ===
 User.updatePassword = async (id, pw, sec) => (db.password = { id, pw, sec });
 let statusRow;
 User.findStatusById = async () => statusRow;
+require('../src/models/permissionModel').groupsFor = async () => []; // 메뉴 권한은 checkWorkAuth·checkPermission에서
 
 const me = require('../src/controllers/meController');
 const { requireAuth } = require('../src/middlewares/requireAuth');

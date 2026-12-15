@@ -5,7 +5,7 @@ const { validateContract } = require('../utils/contractValidation');
 const { isRealDate } = require('../utils/expenseValidation');
 const { itemAmount, itemsTotal, contractStatus } = require('../utils/contractCalc');
 
-// 견적·계약서 API — requireAuth·requireWorkDoc 뒤. 모든 조회·변경은 req.userCpId 범위
+// 견적·계약서 API — requireAuth·메뉴 권한(requireMenu, routes/work.js) 뒤. 모든 조회·변경은 req.userCpId 범위
 
 const STATUSES = ['active', 'unpaid', 'paid', 'hold', 'cancelled'];
 const MAX_AMOUNT = 2000000000;

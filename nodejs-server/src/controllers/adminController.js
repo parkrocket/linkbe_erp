@@ -6,13 +6,13 @@ const { validateProfile, isDateIn } = require('../utils/profileValidation');
 const Apply = require('../models/applyModel');
 const Org = require('../models/orgModel');
 const { escapeSlack } = require('../utils/slackEscape');
+const { can } = require('../utils/permissions');
 const slack = require('../utils/slack'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
 
 // 관리자 API — requireAuth(승인·상태 확인) + requireAdmin 뒤에서만 호출됨
 // 대상은 항상 요청자와 같은 회사(req.userCpId)
 
 const STATUSES = ['pending', 'approved', 'rejected', 'inactive'];
-const ROLES = ['member', 'admin'];
 
 // 허용되는 상태 전이 (스펙 5장)
 const TRANSITIONS = {
@@ -24,10 +24,6 @@ const TRANSITIONS = {
 
 // Slack 기록 문구용 동작 이름
 const STATUS_ACTION = { approved: '승인', rejected: '거절', inactive: '비활성화' };
-const ROLE_ACTION = { admin: '관리자로 지정', member: '관리자 해제' };
-
-// 직원별로 켜고 끌 수 있는 권한 칸 → Slack 기록용 이름
-const PERMISSIONS = { homepage_access: '홈페이지 관리자', work_doc_access: '업무 문서 권한자', expense_approver: '경비 승인 권한자', client_secret_access: '거래처 접속정보 권한자' };
 
 const fail = (res, code, error) => res.status(code).json({ error });
 
@@ -85,7 +81,7 @@ exports.anniversaries = handle(async (req, res) => {
 });
 
 exports.summary = handle(async (req, res) => {
-    res.json({ pendingCount: await Admin.pendingCount(req.userCpId) });
+    res.json({ pendingCount: can(req.perms, 'pending') ? await Admin.pendingCount(req.userCpId) : 0 });
 });
 
 exports.changeStatus = handle(async (req, res) => {
@@ -93,6 +89,9 @@ exports.changeStatus = handle(async (req, res) => {
     if (!target) return;
     const { status } = req.body;
     if (!(TRANSITIONS[target.user_status] || []).includes(status)) return fail(res, 400, 'Invalid transition');
+    // 가입 승인·거절은 '가입 승인' 수정, 비활성화·다시 활성화는 '직원' 수정
+    const menu = target.user_status === 'pending' ? 'pending' : 'members';
+    if (!can(req.perms, menu, 'edit')) return res.status(403).json({ error: 'No permission', menu });
     if (status !== 'approved' && (await removesLastAdmin(req.userCpId, target))) return fail(res, 409, 'Last admin');
 
     await Admin.updateStatus(target.mb_no, status);
@@ -109,30 +108,6 @@ exports.deleteApplicant = handle(async (req, res) => {
     if (!['pending', 'rejected'].includes(target.user_status)) return fail(res, 409, 'Not applicant');
     if (!(await Admin.deleteApplicant(req.userCpId, target.mb_no))) return fail(res, 409, 'Not applicant');
     await record(req, target, '가입 신청 삭제');
-    res.json({ ok: true });
-});
-
-// 직원별 권한(홈페이지·업무 문서·경비 승인) 부여·해제 (hibye 관리자만 — requireAdmin)
-exports.changePermission = handle(async (req, res) => {
-    const target = await loadTarget(req, res);
-    if (!target) return;
-    const { name, on } = req.body;
-    if (!Object.hasOwn(PERMISSIONS, name) || typeof on !== 'boolean') return fail(res, 400, 'Invalid permission');
-    await Admin.updatePermission(target.mb_no, name, on ? 1 : 0);
-    await record(req, target, `${PERMISSIONS[name]}${on ? '로 지정' : '에서 해제'}`);
-    res.json({ ok: true });
-});
-
-exports.changeRole = handle(async (req, res) => {
-    const target = await loadTarget(req, res);
-    if (!target) return;
-    const { role } = req.body;
-    if (!ROLES.includes(role)) return fail(res, 400, 'Invalid role');
-    if (role === target.user_role) return res.json({ ok: true }); // 변경 없음
-    if (role === 'member' && (await removesLastAdmin(req.userCpId, target))) return fail(res, 409, 'Last admin');
-
-    await Admin.updateRole(target.mb_no, role);
-    await record(req, target, ROLE_ACTION[role]);
     res.json({ ok: true });
 });
 

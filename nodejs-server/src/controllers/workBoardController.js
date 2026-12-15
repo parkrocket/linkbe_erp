@@ -2,7 +2,7 @@ const { Board } = require('../models/boardModel');
 const Admin = require('../models/adminModel');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
 
-// 바이럴 게시판 API — requireAuth·requireWorkDoc 뒤. 게시판 이름은 라우트가 viral로 고정
+// 바이럴 게시판 API — requireAuth·메뉴 권한(requireMenu, routes/work.js) 뒤. 게시판 이름은 라우트가 viral로 고정
 const BOARD = 'viral';
 const MAX_SIZE = 100;
 const MAX_TITLE = 200;

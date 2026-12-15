@@ -45,10 +45,10 @@ const call = async (fn, req) => {
     const res = { code: 200 };
     res.status = c => ((res.code = c), res);
     res.json = b => ((res.body = b), res);
-    await fn({ params: {}, query: {}, body: {}, userCpId: 1, userId: 'hong@x.kr', expenseApprover: false, ...req }, res);
+    await fn({ params: {}, query: {}, body: {}, userCpId: 1, userId: 'hong@x.kr', perms: {}, ...req }, res);
     return res;
 };
-const boss = { userId: 'boss@x.kr', expenseApprover: true };
+const boss = { userId: 'boss@x.kr', perms: { expense: 'edit' } };
 const input = { spentOn: '2026-11-03', category: 'etc', amount: 12000, title: '  <b>제목  ', body: '' };
 const reset = () => (dms.length = 0) || (posts.length = 0) || Object.keys(calls).forEach(k => delete calls[k]);
 
@@ -66,6 +66,11 @@ const reset = () => (dms.length = 0) || (posts.length = 0) || Object.keys(calls)
     assert.strictEqual(calls.list[0][1].writerNo, null);
     assert.strictEqual(res.body.canApprove, true);
     assert.strictEqual(res.body.expenses[0].isMine, false);
+    // 경비 보기 권한만 → 전체 보기, 승인은 못 함
+    reset();
+    res = await call(ctrl.list, { perms: { expense: 'view' }, query: { month: '2026-11' } });
+    assert.deepStrictEqual([calls.list[0][1].writerNo, res.body.canApprove], [null, false]);
+    assert.strictEqual((await call(ctrl.changeStatus, { perms: { expense: 'view' }, params: { id: '10' }, body: { from: 'pending', to: 'paid' } })).code, 403);
     assert.strictEqual((await call(ctrl.list, { query: { month: '2026-13' } })).code, 400);
     assert.strictEqual((await call(ctrl.list, { query: { status: 'done' } })).code, 400);
 
@@ -132,7 +137,7 @@ const reset = () => (dms.length = 0) || (posts.length = 0) || Object.keys(calls)
     assert.deepStrictEqual(dms, [{ email: 'hong@x.kr', text: "경비 '&lt;b&gt;제목'이 승인됐어요 (12,000원)" }]);
     // 바꾼 사람이 기안자 본인이면 DM 없음
     reset();
-    await call(ctrl.changeStatus, { userId: 'hong@x.kr', expenseApprover: true, params: { id: '10' }, body: { from: 'pending', to: 'paid' } });
+    await call(ctrl.changeStatus, { userId: 'hong@x.kr', perms: { expense: 'edit' }, params: { id: '10' }, body: { from: 'pending', to: 'paid' } });
     assert.strictEqual(dms.length, 0);
     // 기안자 이메일 없음(퇴사·이전)이면 DM 없음
     await call(ctrl.changeStatus, { ...boss, params: { id: '13' }, body: { from: 'pending', to: 'paid' } });

@@ -33,7 +33,8 @@ Admin.updateStatus = async (mbNo, status) => updates.push(['status', mbNo, statu
 Admin.updateRole = async (mbNo, role) => updates.push(['role', mbNo, role]);
 
 const admin = require('../src/controllers/adminController');
-const me = { userId: 'me@x', userCpId: 1, userRole: 'admin' };
+const { effectivePerms } = require('../src/utils/permissions');
+const me = { userId: 'me@x', userCpId: 1, userRole: 'admin', perms: effectivePerms({ isSuper: true }) };
 const call = async (fn, req) => {
     const res = { code: 200 };
     res.status = c => ((res.code = c), res);
@@ -65,6 +66,17 @@ const call = async (fn, req) => {
     // 요약
     res = await call(admin.summary, {});
     assert.deepStrictEqual(res.body, { pendingCount: 1 });
+    res = await call(admin.summary, { perms: { members: 'edit' } }); // 가입 승인 권한 없으면 0
+    assert.deepStrictEqual(res.body, { pendingCount: 0 });
+
+    // 단계별 권한: 가입 승인(pending→)은 pending 수정, 비활성화는 members 수정
+    reset();
+    res = await call(admin.changeStatus, { params: { mbNo: '2' }, body: { status: 'approved' }, perms: { members: 'edit' } });
+    assert.deepStrictEqual([res.code, res.body.menu, updates.length], [403, 'pending', 0]);
+    res = await call(admin.changeStatus, { params: { mbNo: '3' }, body: { status: 'inactive' }, perms: { pending: 'edit' } });
+    assert.deepStrictEqual([res.code, res.body.menu, updates.length], [403, 'members', 0]);
+    res = await call(admin.changeStatus, { params: { mbNo: '3' }, body: { status: 'inactive' }, perms: { members: 'edit' } });
+    assert.strictEqual(res.code, 200);
 
     // 승인: pending → approved, Slack 기록
     reset();
@@ -93,43 +105,20 @@ const call = async (fn, req) => {
     reset();
     res = await call(admin.changeStatus, { params: { mbNo: '9' }, body: { status: 'approved' } });
     assert.strictEqual(res.code, 404);
-    res = await call(admin.changeRole, { params: { mbNo: '9' }, body: { role: 'admin' } });
-    assert.strictEqual(res.code, 404);
 
     // 자기 자신 변경 → 409
     reset();
     res = await call(admin.changeStatus, { params: { mbNo: '1' }, body: { status: 'inactive' } });
     assert.strictEqual(res.code, 409);
     assert.strictEqual(res.body.error, 'Cannot change yourself');
-    res = await call(admin.changeRole, { params: { mbNo: '1' }, body: { role: 'member' } });
-    assert.strictEqual(res.body.error, 'Cannot change yourself');
 
     // 마지막 관리자 보호 — 다른 관리자(요청자)가 유일한 '승인된' 관리자를 해제하려는 상황
     // 요청자 me는 inactive 관리자가 아니라 승인 관리자여야 하므로, 대상 boss만 승인 관리자이고 me는 승인 관리자 아님을 흉내
     reset([{ mb_no: 5, cp_id: 1, user_id: 'boss@x', user_name: '대표', user_role: 'admin', user_status: 'approved' }]);
     users[0].user_role = 'member'; // 요청자 권한은 미들웨어가 이미 확인했다고 가정, DB상 승인 관리자는 boss 1명
-    res = await call(admin.changeRole, { params: { mbNo: '5' }, body: { role: 'member' } });
-    assert.strictEqual(res.code, 409);
-    assert.strictEqual(res.body.error, 'Last admin');
     res = await call(admin.changeStatus, { params: { mbNo: '5' }, body: { status: 'inactive' } });
     assert.strictEqual(res.body.error, 'Last admin');
     assert.deepStrictEqual(updates, []);
-
-    // 관리자 2명이면 다른 관리자 해제 가능
-    reset([{ mb_no: 5, cp_id: 1, user_id: 'boss@x', user_name: '대표', user_role: 'admin', user_status: 'approved' }]);
-    res = await call(admin.changeRole, { params: { mbNo: '5' }, body: { role: 'member' } });
-    assert.strictEqual(res.code, 200);
-    assert.deepStrictEqual(updates, [['role', 5, 'member']]);
-    assert.ok(notices[0].text.includes('관리자 해제'));
-
-    // 관리자 지정, 잘못된 권한 값
-    reset();
-    res = await call(admin.changeRole, { params: { mbNo: '3' }, body: { role: 'admin' } });
-    assert.strictEqual(res.code, 200);
-    assert.ok(notices[0].text.includes('관리자로 지정'));
-    res = await call(admin.changeRole, { params: { mbNo: '3' }, body: { role: 'owner' } });
-    assert.strictEqual(res.code, 400);
-    assert.strictEqual(res.body.error, 'Invalid role');
 
     // 잘못된 번호
     res = await call(admin.changeStatus, { params: { mbNo: 'abc' }, body: { status: 'approved' } });

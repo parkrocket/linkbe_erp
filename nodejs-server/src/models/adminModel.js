@@ -91,12 +91,7 @@ Admin.deleteApplicant = async (cpId, mbNo) => {
 };
 
 Admin.updateStatus = (mbNo, status) => pool.query('UPDATE lk_user SET user_status = ? WHERE mb_no = ?', [status, mbNo]);
-// 권한 칸 값 변경 — column은 컨트롤러 허용 목록에서만 오며, 여기서도 한 번 더 막음(SQL에 칸 이름을 직접 넣기 때문)
-const PERMISSION_COLUMNS = ['homepage_access', 'work_doc_access', 'expense_approver', 'client_secret_access'];
-Admin.updatePermission = (mbNo, column, value) => {
-    if (!PERMISSION_COLUMNS.includes(column)) throw new Error('Invalid column');
-    return pool.query(`UPDATE lk_user SET ${column} = ? WHERE mb_no = ?`, [value, mbNo]);
-};
+// 최고 관리자 지정·해제 — 계정·권한 저장(permissionController)만 사용
 Admin.updateRole = (mbNo, role) => pool.query('UPDATE lk_user SET user_role = ? WHERE mb_no = ?', [role, mbNo]);
 
 module.exports = Admin;

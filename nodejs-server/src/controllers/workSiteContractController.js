@@ -1,7 +1,7 @@
 const SiteContract = require('../models/siteContractModel');
 const { str, date } = require('../utils/contractValidation');
 
-// 계약 관리 API — requireAuth·requireWorkDoc 뒤. 모든 조회·변경은 req.userCpId 범위
+// 계약 관리 API — requireAuth·메뉴 권한(requireMenu, routes/work.js) 뒤. 모든 조회·변경은 req.userCpId 범위
 
 const STATUSES = ['run', 'stop'];
 

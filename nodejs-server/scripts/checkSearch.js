@@ -26,7 +26,7 @@ const call = async req => {
     res.status = c => ((res.code = c), res);
     res.json = b => ((res.body = b), res);
     res.set = (k, v) => ((res.headers[k] = v), res);
-    await ctrl.search({ query: {}, userCpId: 3, userRole: 'member', userHomepage: false, workDoc: false, clientSecret: false, ...req }, res);
+    await ctrl.search({ query: {}, userCpId: 3, userRole: 'member', perms: {}, ...req }, res);
     return res;
 };
 
@@ -45,22 +45,22 @@ const call = async req => {
     assert.strictEqual(calls.length, 0);
     assert.strictEqual(res.headers['Cache-Control'], 'no-store');
 
-    // 홈페이지 권한만 → 문의·결제·고객
-    res = await call({ query: { q: '법무' }, userHomepage: true });
+    // 문의·개인결제 권한 → 문의·결제·고객
+    res = await call({ query: { q: '법무' }, perms: { inquiries: 'view', shop: 'view' } });
     assert.deepStrictEqual(res.body.groups.map(g => g.key), ['inquiries', 'orders', 'members']);
 
-    // 업무 문서 + 접속정보 권한 → 견적·거래처 (회사 범위)
+    // 견적·거래처 권한 → 견적·거래처 (회사 범위)
     calls.length = 0;
-    res = await call({ query: { q: '법무' }, workDoc: true, clientSecret: true });
+    res = await call({ query: { q: '법무' }, perms: { contracts: 'view', clients: 'view' } });
     assert.deepStrictEqual(res.body.groups.map(g => g.key), ['contracts', 'clients']);
     for (const c of calls) {
         assert.ok(/cp_id = \?/.test(c.sql), c.sql);
         assert.strictEqual(c.params[0], 3);
     }
 
-    // 관리자 → 여섯 묶음 전부, 순서 고정
+    // 최고 관리자 → 여섯 묶음 전부, 순서 고정
     calls.length = 0;
-    res = await call({ query: { q: ' 법무 ' }, userRole: 'admin', workDoc: true, clientSecret: true });
+    res = await call({ query: { q: ' 법무 ' }, perms: require('../src/utils/permissions').effectivePerms({ isSuper: true }) });
     assert.deepStrictEqual(res.body.groups.map(g => g.key), ['inquiries', 'contracts', 'orders', 'members', 'clients', 'staff']);
     assert.ok(calls.every(c => c.params.includes('%법무%')), '검색어는 trim 후 LIKE');
     assert.ok(calls.filter(c => !/COUNT/.test(c.sql)).every(c => /LIMIT 5/.test(c.sql)), '묶음마다 5건');
@@ -86,7 +86,7 @@ const call = async req => {
     pool.query = async () => {
         throw new Error('db down');
     };
-    res = await call({ query: { q: '법무' }, userHomepage: true });
+    res = await call({ query: { q: '법무' }, perms: { inquiries: 'view' } });
     assert.deepStrictEqual([res.code, res.body.error], [500, 'Search failed']);
 
     console.log('checkSearch: 모든 점검 통과');

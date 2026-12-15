@@ -1,4 +1,4 @@
-// /api/admin/recruit/* — index.js에서 requireAuth + requireHomepage 뒤에 연결
+// /api/admin/recruit/* — index.js에서 requireAuth + 채용 메뉴 권한(requireMenu) 뒤에 연결
 const express = require('express');
 const ctrl = require('../controllers/adminRecruitController');
 

@@ -1,5 +1,6 @@
 // 상단 통합 검색 GET /api/search?q= — 권한 있는 묶음만 조회해 한 번에 응답(피그마 '관리자PC_57')
 const Search = require('../models/searchModel');
+const { can } = require('../utils/permissions');
 
 const INQUIRY_KIND = { qna: '1:1 문의', estimate: '견적 요청' };
 const INQUIRY_STATUS = { new: '신규', in_progress: '처리 중', done: '완료' };
@@ -13,42 +14,42 @@ const GROUPS = [
     {
         key: 'inquiries',
         label: '문의',
-        allow: r => r.homepage,
+        allow: r => can(r.perms, 'inquiries'),
         load: (r, like) => Search.inquiries(like),
         item: x => ({ id: x.id, title: `${x.company} / ${x.name}`, sub: `${x.md} · ${INQUIRY_KIND[x.kind] ?? x.kind}`, badge: INQUIRY_STATUS[x.status], href: `/admin/homepage/inquiries?open=${x.id}` }),
     },
     {
         key: 'contracts',
         label: '견적·계약서',
-        allow: r => r.workDoc,
+        allow: r => can(r.perms, 'contracts'),
         load: (r, like) => Search.contracts(r.cpId, like),
         item: x => ({ id: x.id, title: [x.company_name, x.project_name].filter(Boolean).join(' · '), sub: x.doc_no, href: `/work/contracts/${x.id}` }),
     },
     {
         key: 'orders',
         label: '결제',
-        allow: r => r.homepage,
+        allow: r => can(r.perms, 'shop'),
         load: (r, like) => Search.orders(like),
         item: x => ({ id: x.id, title: x.product_title, sub: `${x.order_no} · ${x.buyer_name} · ${won(x.amount)}`, badge: ORDER_STATUS[x.status], href: `/admin/homepage/orders?open=${x.id}` }),
     },
     {
         key: 'members',
         label: '고객',
-        allow: r => r.homepage,
+        allow: r => can(r.perms, 'shop'),
         load: (r, like) => Search.members(like),
         item: x => ({ id: x.id, title: x.name, sub: x.login_id || '-', ...(x.status === 'left' ? { badge: '탈퇴' } : {}), href: '/admin/homepage/customers' }),
     },
     {
         key: 'clients',
         label: '거래처',
-        allow: r => r.clientSecret,
+        allow: r => can(r.perms, 'clients'),
         load: (r, like) => Search.clients(r.cpId, like),
         item: x => ({ id: x.id, title: x.name, sub: CLIENT_KIND[x.kind] ?? x.kind, href: `/work/clients/${x.id}` }),
     },
     {
         key: 'staff',
         label: '직원',
-        allow: r => r.admin,
+        allow: r => can(r.perms, 'members'),
         load: (r, like) => Search.staff(r.cpId, like),
         item: x => ({ id: x.mb_no, title: x.user_name, sub: x.dept_name || '부서 없음', badge: STAFF_STATUS[x.user_status], href: '/admin/members' }),
     },
@@ -59,8 +60,7 @@ exports.search = async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     if (q.length < 2 || q.length > 50) return res.status(400).json({ error: 'Invalid query' });
 
-    const admin = req.userRole === 'admin';
-    const who = { cpId: req.userCpId, admin, homepage: admin || req.userHomepage === true, workDoc: req.workDoc === true, clientSecret: req.clientSecret === true };
+    const who = { cpId: req.userCpId, perms: req.perms }; // 묶음마다 그 메뉴 보기 권한
     const like = Search.likeOf(q);
     try {
         const groups = await Promise.all(

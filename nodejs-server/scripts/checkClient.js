@@ -249,7 +249,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     // ---- 첨부: 실제 라우터(multer) + 임시 폴더 ----
     const app = express();
     app.use(express.json());
-    app.use((r, _res, next) => Object.assign(r, { userId: 'a@x.kr', userCpId: 1, clientSecret: true, workDoc: false }) && next());
+    app.use((r, _res, next) => Object.assign(r, { userId: 'a@x.kr', userCpId: 1, perms: { clients: 'edit' } }) && next());
     const workRoutes = require('../src/routes/work');
     app.use('/api/work', workRoutes, workRoutes.jsonError); // index.js와 같은 연결
     const server = app.listen(0);

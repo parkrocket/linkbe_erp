@@ -5,8 +5,9 @@ const { escapeSlack } = require('../utils/slackEscape');
 const slackDm = require('../utils/slackDm'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
 const slack = require('../utils/slack'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
 const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
+const { can } = require('../utils/permissions');
 
-// 경비 API — requireAuth 뒤. 모든 조회·변경은 req.userCpId 범위, 권한 판단은 req.expenseApprover
+// 경비 API — requireAuth 뒤. 모든 조회·변경은 req.userCpId 범위, 권한 판단은 req.perms 경비 메뉴(보기 = 전체 보기, 수정 = 승인·반려)
 
 const fail = (res, code, error) => res.status(code).json({ error });
 
@@ -59,7 +60,7 @@ const parseId = value => (/^[1-9]\d{0,14}$/.test(value) ? Number(value) : null);
 async function loadVisible(req, res, me) {
     const id = parseId(req.params.id);
     const row = id && (await Expense.findById(req.userCpId, id));
-    if (!row || (!req.expenseApprover && row.writer_no !== me.mb_no)) return fail(res, 404, 'Expense not found') && null;
+    if (!row || (!can(req.perms, 'expense') && row.writer_no !== me.mb_no)) return fail(res, 404, 'Expense not found') && null;
     return row;
 }
 
@@ -70,9 +71,9 @@ exports.list = handle(async (req, res) => {
     if (status && !EXPENSE_STATUSES.includes(status)) return fail(res, 400, 'Invalid status');
     const me = await loadMe(req, res);
     if (!me) return;
-    const writerNo = req.expenseApprover ? null : me.mb_no;
+    const writerNo = can(req.perms, 'expense') ? null : me.mb_no; // 경비 보기 권한 = 전체 직원 경비
     const [rows, summary] = await Promise.all([Expense.list(req.userCpId, { month, status: status || null, writerNo }), Expense.summary(req.userCpId, { month, writerNo })]);
-    res.json({ month, expenses: rows.map(r => toItem(r, me)), summary, canApprove: !!req.expenseApprover });
+    res.json({ month, expenses: rows.map(r => toItem(r, me)), summary, canApprove: can(req.perms, 'expense', 'edit') });
 });
 
 exports.detail = handle(async (req, res) => {
@@ -129,7 +130,7 @@ exports.remove = handle(async (req, res) => {
 });
 
 exports.changeStatus = handle(async (req, res) => {
-    if (!req.expenseApprover) return fail(res, 403, 'Approver only');
+    if (!can(req.perms, 'expense', 'edit')) return fail(res, 403, 'Approver only'); // 경비 수정 권한 = 승인·반려
     const { from, to } = req.body || {};
     // from === to 는 의미 없는 이력만 남으므로 막음
     if (!EXPENSE_STATUSES.includes(from) || !EXPENSE_STATUSES.includes(to) || from === to) return fail(res, 400, 'Invalid status');
@@ -159,5 +160,5 @@ exports.changeStatus = handle(async (req, res) => {
 });
 
 exports.summary = handle(async (req, res) => {
-    res.json({ pendingExpenses: req.expenseApprover ? await Expense.pendingCount(req.userCpId) : 0 });
+    res.json({ pendingExpenses: can(req.perms, 'expense', 'edit') ? await Expense.pendingCount(req.userCpId) : 0 });
 });

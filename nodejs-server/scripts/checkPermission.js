@@ -34,8 +34,29 @@ function stage1() {
     console.log('checkPermission: 1단계 통과');
 }
 
+// ── 2단계: requireMenu — GET은 보기, 그 밖은 수정, level 명시는 그대로 ──
+function stage2() {
+    const { requireMenu, requireAnyMenu } = require('../src/middlewares/requireMenu');
+    const run = (mw, method, perms) => {
+        const out = {};
+        const res = { status: c => ((out.code = c), res), json: b => ((out.body = b), res) };
+        mw({ method, perms }, res, () => (out.next = true));
+        return out.next ? 'next' : [out.code, out.body];
+    };
+    assert.strictEqual(run(requireMenu('ledger'), 'GET', { ledger: 'view' }), 'next');
+    assert.deepStrictEqual(run(requireMenu('ledger'), 'POST', { ledger: 'view' }), [403, { error: 'No permission', menu: 'ledger' }]);
+    assert.deepStrictEqual(run(requireMenu('ledger'), 'DELETE', { ledger: 'view' }), [403, { error: 'No permission', menu: 'ledger' }]);
+    assert.strictEqual(run(requireMenu('ledger'), 'POST', { ledger: 'edit' }), 'next');
+    assert.strictEqual(run(requireMenu('clients', 'view'), 'POST', { clients: 'view' }), 'next');
+    assert.deepStrictEqual(run(requireMenu('ledger'), 'GET', undefined), [403, { error: 'No permission', menu: 'ledger' }]);
+    assert.strictEqual(run(requireAnyMenu(['board', 'popup']), 'POST', { board: 'view', popup: 'edit' }), 'next');
+    assert.deepStrictEqual(run(requireAnyMenu(['board', 'popup'], 'edit'), 'GET', { board: 'view' }), [403, { error: 'No permission', menu: 'board' }]);
+    console.log('checkPermission: 2단계 통과');
+}
+
 (async () => {
     stage1();
+    stage2();
 })().catch(e => {
     console.error(e);
     process.exit(1);

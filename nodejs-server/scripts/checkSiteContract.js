@@ -73,9 +73,9 @@ const last = () => calls[calls.length - 1];
     expect(await call(ctrl.list, {}), 500, 'Database query error');
     console.error = origErr;
 
-    // 업무 문서 권한 없이는 접근 불가(라우터에 requireWorkDoc 연결)
+    // 계약 관리 메뉴 권한 없이는 접근 불가(라우터에 requireMenu 연결)
     const src = require('fs').readFileSync(require('path').join(__dirname, '../src/routes/work.js'), 'utf8');
-    assert.ok(/router\.use\(\[[^\]]*'\/site-contracts'[^\]]*\], requireWorkDoc\)/.test(src));
+    assert.ok(src.includes("router.use('/site-contracts', requireMenu('siteContracts'));"));
 
     console.log('checkSiteContract OK');
     process.exit(0);

@@ -8,7 +8,6 @@ const path = require('path');
 process.env.UPLOAD_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-admin-'));
 
 const { sanitizeHtml } = require('../src/utils/sanitizeHtml');
-const { requireHomepage } = require('../src/middlewares/requireHomepage');
 const Homepage = require('../src/models/homepageModel');
 const Admin = require('../src/models/adminModel');
 
@@ -38,7 +37,7 @@ const call = async (fn, req) => {
     res.json = b => ((res.body = b), res);
     res.set = (k, v) => ((res.headers[k] = v), res);
     res.download = (p, name) => ((res.sent = { p, name }), res);
-    await fn({ userId: 'me@x', userCpId: 1, userRole: 'member', userHomepage: true, params: {}, query: {}, body: {}, ...req }, res);
+    await fn({ userId: 'me@x', userCpId: 1, userRole: 'member', perms: { board: 'edit', popup: 'edit', inquiries: 'edit' }, params: {}, query: {}, body: {}, ...req }, res);
     return res;
 };
 const post = { title: '공지', bodyHtml: '<p>본문</p>', isVisible: true };
@@ -53,14 +52,34 @@ const post = { title: '공지', bodyHtml: '<p>본문</p>', isVisible: true };
     assert.strictEqual(sanitizeHtml('<iframe src="https://evil"></iframe><h2>제목</h2>'), '<h2>제목</h2>');
     assert.strictEqual(sanitizeHtml('<span style="color:red;position:fixed">a</span>'), '<span style="color:red">a</span>');
 
-    // ── 권한 ──
-    const mw = req => new Promise(resolve => {
-        const res = { status: c => ({ json: b => resolve([c, b]) }) };
-        requireHomepage(req, res, () => resolve('next'));
-    });
-    assert.strictEqual(await mw({ userRole: 'admin', userHomepage: false }), 'next');
-    assert.strictEqual(await mw({ userRole: 'member', userHomepage: true }), 'next');
-    assert.deepStrictEqual(await mw({ userRole: 'member', userHomepage: false }), [403, { error: 'Homepage only' }]);
+    // ── 메뉴 권한(실제 라우터): 게시판·팝업·문의가 따로, 이미지 올리기는 편집 메뉴 수정 ──
+    {
+        const express = require('express');
+        const app = express();
+        let perms = {};
+        app.use((r, _res, next) => Object.assign(r, { userId: 'me@x', userCpId: 1, perms }) && next());
+        app.use('/api/admin/homepage', require('../src/routes/adminHomepage'));
+        const server = app.listen(0);
+        const send = async (method, p) => {
+            const r = await fetch(`http://127.0.0.1:${server.address().port}/api/admin/homepage${p}`, { method, headers: { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : '{}' });
+            return [r.status, (await r.json().catch(() => ({}))).menu];
+        };
+        perms = { popup: 'edit', inquiries: 'edit' };
+        assert.deepStrictEqual(await send('GET', '/posts/notice'), [403, 'board']);
+        assert.deepStrictEqual(await send('GET', '/faqs'), [403, 'board']);
+        perms = { board: 'edit' };
+        assert.deepStrictEqual(await send('GET', '/popups'), [403, 'popup']);
+        assert.deepStrictEqual(await send('GET', '/pages'), [403, 'popup']);
+        assert.deepStrictEqual(await send('GET', '/inquiries'), [403, 'inquiries']);
+        assert.deepStrictEqual(await send('GET', '/summary'), [403, 'inquiries']);
+        perms = { inquiries: 'view' };
+        assert.deepStrictEqual(await send('POST', '/inquiries/1'), [403, 'inquiries'], '보기 권한으로 문의 수정');
+        perms = { board: 'view', popup: 'view' };
+        assert.deepStrictEqual(await send('POST', '/files'), [403, 'board'], '보기 권한으로 이미지 올리기');
+        perms = { recruit: 'edit' };
+        assert.notStrictEqual((await send('POST', '/files'))[0], 403, '채용 수정 권한자가 이미지 못 올림');
+        server.close();
+    }
 
     // ── 글 ──
     let res = await call(ctrl.savePost, { params: { board: 'notice' }, body: { ...post, bodyHtml: '<p>a</p><script>x</script>' } });
@@ -143,18 +162,6 @@ const post = { title: '공지', bodyHtml: '<p>본문</p>', isVisible: true };
         res = await call(ctrl.uploadImage, { file });
         assert.deepStrictEqual([res.code, res.body.error], [400, 'Invalid file']);
     }
-
-    // ── 직원에게 홈페이지 권한 (hibye 관리자 API) ──
-    let grant;
-    Admin.findByMbNo = async (cpId, mbNo) => (mbNo === 3 ? { mb_no: 3, user_id: 'kim@x', user_name: '김직원' } : undefined);
-    Admin.updatePermission = async (mbNo, column, value) => (grant = [mbNo, column, value]);
-    const slack = require('../src/utils/slack');
-    slack.sendSlackMessage = async () => {};
-    const admin = require('../src/controllers/adminController');
-    res = await call(admin.changePermission, { userRole: 'admin', params: { mbNo: '3' }, body: { name: 'homepage_access', on: true } });
-    assert.deepStrictEqual([res.body, grant], [{ ok: true }, [3, 'homepage_access', 1]]);
-    res = await call(admin.changePermission, { userRole: 'admin', params: { mbNo: '3' }, body: { name: 'homepage_access', on: 'yes' } });
-    assert.strictEqual(res.code, 400);
 
     fs.rmSync(process.env.UPLOAD_ROOT, { recursive: true, force: true });
     // 새 문의 건수(관리 대시보드·메뉴 배지)

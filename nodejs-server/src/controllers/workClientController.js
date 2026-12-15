@@ -4,7 +4,7 @@ const box = require('../utils/secretBox'); // box.encrypt 형태로 호출 — �
 const { validateClient, validateClientMemo, validateCredential, validateReveal, CLIENT_KINDS, REVEAL_FIELDS } = require('../utils/clientValidation');
 const { WORK_UPLOAD_ROOT, isAllowedFile, saveWorkFile, removeWorkFile, attachmentHeader, isStoredName } = require('../utils/workUploads');
 
-// 거래처 접속정보 API — requireAuth·requireClientSecret 뒤. 모든 조회·변경은 req.userCpId 범위(모델이 업체 cp_id로 확인)
+// 거래처 접속정보 API — requireAuth·거래처 접속정보 메뉴 권한 뒤. 모든 조회·변경은 req.userCpId 범위(모델이 업체 cp_id로 확인)
 // 비밀번호·메모·예전 메모 평문은 reveal 응답에만. 목록·상세·오류·서버 로그에 넣지 않음
 
 const fail = (res, code, error) => res.status(code).json({ error });

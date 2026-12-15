@@ -2,7 +2,7 @@ const { Ledger, Account } = require('../models/ledgerModel');
 const Admin = require('../models/adminModel');
 const { validateLedger, validateAccount, SIDES } = require('../utils/ledgerValidation');
 
-// 매출/매입 장부·계정과목 API — requireAuth·requireWorkDoc 뒤. 모든 조회·변경은 req.userCpId 범위
+// 매출/매입 장부·계정과목 API — requireAuth·메뉴 권한(requireMenu, routes/work.js) 뒤. 모든 조회·변경은 req.userCpId 범위
 
 const MAX_SIZE = 100;
 

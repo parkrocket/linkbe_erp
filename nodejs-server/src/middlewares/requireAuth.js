@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/userModel');
+const Permission = require('../models/permissionModel');
+const { effectivePerms } = require('../utils/permissions');
 const { clearLoginCookie, isRevoked } = require('../utils/authCookie');
 
 // 로그인 없이 호출 가능한 API (경로는 /api 기준)
@@ -66,12 +68,15 @@ function requireAuth(req, res, next) {
         req.userRole = account.user_role;
         req.userCpId = account.cp_id;
         req.userMbNo = account.mb_no; // 직원 번호(알림 읽음 등 사람별 기록)
-        req.userHomepage = Number(account.homepage_access) === 1; // 홈페이지 관리 권한 (requireHomepage)
-        // 업무 문서·경비 승인 권한 — 관리자는 둘 다 가짐
-        const isAdmin = account.user_role === 'admin';
-        req.workDoc = isAdmin || Number(account.work_doc_access) === 1;
-        req.expenseApprover = isAdmin || Number(account.expense_approver) === 1;
-        req.clientSecret = isAdmin || Number(account.client_secret_access) === 1; // 거래처 접속정보 권한 (requireClientSecret)
+        // 메뉴별 권한(보기/수정) — 묶음 합치기 + 개별 조정, 최고 관리자는 모두 수정 (requireMenu가 검사)
+        try {
+            const isSuper = account.user_role === 'admin';
+            const groups = isSuper ? [] : await Permission.groupsFor(account.mb_no, account.cp_id);
+            req.perms = effectivePerms({ isSuper, groups, override: account.perm_override });
+        } catch (e) {
+            console.error('requireAuth perms lookup failed:', e.message);
+            return res.status(500).json({ isAuth: false, error: 'Database query error' });
+        }
         next();
     });
 }

@@ -1,4 +1,5 @@
 -- 계정·권한 묶음(2026-12-15) — **코드 배포 전에 실행** (requireAuth가 perm_override·묶음 표를 읽음)
+-- 이 파일은 예전 코드와 함께 있어도 안전(새 표·칸 추가만) → 미리 실행해도 됨. 알림 audience 바꾸기는 2026-12-15-permission-notify.sql(push 직전)
 -- 배포 직후에도 모든 사람의 접근 범위가 지금과 같도록 예전 스위치를 개별 조정(+추가)으로 옮김
 -- 되돌리기: DROP TABLE lk_perm_log, lk_user_perm_group, lk_perm_group;
 --           ALTER TABLE lk_user DROP COLUMN perm_override, DROP COLUMN perm_updated_at;
@@ -69,23 +70,6 @@ SET perm_override = JSON_MERGE_PATCH(
 WHERE user_role <> 'admin'
   AND (homepage_access = 1 OR work_doc_access = 1 OR expense_approver = 1 OR client_secret_access = 1);
 
--- 7) 알림 받는 쪽(audience)을 메뉴 키로 — 예전 행은 주소(href)로 메뉴를 정함
-ALTER TABLE lk_notification MODIFY audience VARCHAR(20) NOT NULL;
-UPDATE lk_notification
-SET audience = CASE
-        WHEN href LIKE '/admin/pending%' THEN 'pending'
-        WHEN href LIKE '/admin/leaves%' THEN 'leaves'
-        WHEN href LIKE '/admin/homepage/inquiries%' THEN 'inquiries'
-        WHEN href LIKE '/admin/homepage/orders%' THEN 'shop'
-        WHEN href LIKE '/admin/recruit%' THEN 'recruit'
-        WHEN href LIKE '/work/expense%' THEN 'expense'
-        WHEN href LIKE '/work/site-contracts%' THEN 'siteContracts'
-        WHEN href LIKE '/admin/blocked-ips%' OR href LIKE '/admin/site%' THEN 'site'
-        ELSE 'accounts'
-    END
-WHERE audience IN ('admin', 'homepage', 'expense', 'workdoc');
-
 -- 확인(건수만)
 SELECT COUNT(*) AS perm_groups FROM lk_perm_group;
 SELECT COUNT(*) AS users_with_override FROM lk_user WHERE perm_override IS NOT NULL;
-SELECT audience, COUNT(*) AS n FROM lk_notification GROUP BY audience;

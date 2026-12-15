@@ -4,16 +4,22 @@ const secretKey = require('../controllers/adminSecretKeyController');
 const blockedIp = require('../controllers/adminBlockedIpController');
 const router = express.Router();
 
-// /api/admin/* — index.js에서 requireAuth(/api 전체) 뒤에 requireAdmin과 함께 연결
-router.get('/users', admin.listUsers);
-router.get('/summary', admin.summary);
-router.get('/anniversaries', admin.anniversaries);
-router.get('/users/:mbNo', admin.getUser);
-router.post('/users/:mbNo/profile', admin.updateProfile);
-router.post('/users/:mbNo/status', admin.changeStatus);
-router.post('/users/:mbNo/role', admin.changeRole);
-router.post('/users/:mbNo/permission', admin.changePermission);
-router.delete('/users/:mbNo', admin.deleteApplicant);
+// /api/admin/* — index.js에서 requireAuth(/api 전체) 뒤. 메뉴 권한(requireMenu: 읽기는 보기, 저장은 수정)은 경로마다
+const { requireMenu, requireAnyMenu } = require('../middlewares/requireMenu');
+const { requireAdmin } = require('../middlewares/requireAdmin');
+const staff = requireAnyMenu(['members', 'pending']); // 직원 목록·상세 — 가입 승인 화면도 씀
+
+router.get('/users', staff, admin.listUsers);
+router.get('/summary', admin.summary); // 건수는 컨트롤러가 권한별로
+router.get('/anniversaries', requireMenu('members'), admin.anniversaries);
+router.get('/users/:mbNo', staff, admin.getUser);
+router.post('/users/:mbNo/profile', requireMenu('members'), admin.updateProfile);
+router.post('/users/:mbNo/status', requireAnyMenu(['members', 'pending'], 'edit'), admin.changeStatus); // 단계별 확인은 컨트롤러
+router.delete('/users/:mbNo', requireMenu('pending'), admin.deleteApplicant);
+router.use(['/blocked-ips', '/site-settings', '/login-protect', '/integrations'], requireMenu('site'));
+router.use('/balances', requireMenu('balances'));
+router.use('/leaves', requireMenu('leaves'));
+router.use('/org', requireMenu('org'));
 router.get('/blocked-ips', blockedIp.list);
 router.post('/blocked-ips', blockedIp.add);
 router.delete('/blocked-ips/:id', blockedIp.remove);
@@ -27,9 +33,9 @@ router.post('/org/:kind', admin.orgCreate);
 router.post('/org/:kind/:id', admin.orgRename);
 router.post('/org/:kind/:id/move', admin.orgMove);
 router.delete('/org/:kind/:id', admin.orgDelete);
-router.post('/client-secret-key/reveal', secretKey.reveal);
+router.post('/client-secret-key/reveal', requireAdmin, secretKey.reveal); // 암호화 키 — 최고 관리자만
 
-// 사이트 설정(회사 정보·검색 노출) — 관리자만(이 라우터는 requireAdmin 뒤)
+// 사이트 설정(회사 정보·검색 노출·로그인 보호·연동) — site 메뉴(위 router.use)
 const siteSetting = require('../controllers/siteSettingController');
 router.get('/site-settings', siteSetting.get);
 router.post('/site-settings', siteSetting.save);

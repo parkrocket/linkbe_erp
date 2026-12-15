@@ -4,7 +4,7 @@ const Admin = require('../models/adminModel');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
 const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, extOf, IMAGE_EXTS } = require('../utils/uploads');
 
-// 홈페이지 관리자 API — requireAuth + requireHomepage(관리자 또는 홈페이지 권한) 뒤에서만
+// 홈페이지 관리자 API — requireAuth 뒤, 메뉴 권한은 routes/adminHomepage.js(게시판·팝업·문의)
 // 저장하는 HTML은 항상 정제, 대표·팝업 이미지는 공개 파일만, 문의 첨부는 그 문의의 파일만 내려받기
 
 const BOARDS = ['notice', 'portfolio'];

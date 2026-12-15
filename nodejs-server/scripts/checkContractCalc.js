@@ -1,7 +1,7 @@
 // 견적·계약서 계산·권한·입력 검사 점검: node scripts/checkContractCalc.js  (DB 접속 없음)
 const assert = require('assert');
 const { vat, itemAmount, itemsTotal, receivable, contractStatus, RECEIVABLE_SQL } = require('../src/utils/contractCalc');
-const { requireWorkDoc } = require('../src/middlewares/requireWorkDoc');
+const { requireMenu } = require('../src/middlewares/requireMenu');
 const { validateContract, validateCategory, validateItemTemplate, validateDocTemplate } = require('../src/utils/contractValidation');
 
 // 계산 (화면 lib/contract.ts 테스트와 같은 값)
@@ -31,15 +31,15 @@ assert.strictEqual(contractStatus(open), 'unpaid');
 assert.strictEqual(contractStatus({ total: 1000000, paidAmount: 1100000 }), 'active');
 assert.ok(RECEIVABLE_SQL.includes('is_hold = 1') && RECEIVABLE_SQL.includes('paid_amount'));
 
-// requireWorkDoc
-const run = workDoc => {
+// 견적·계약서 메뉴 권한(routes/work.js가 /contracts에 연결)
+const run = perms => {
     const out = { next: false };
     const res = { status: code => ((out.code = code), res), json: body => ((out.body = body), res) };
-    requireWorkDoc({ workDoc }, res, () => (out.next = true));
+    requireMenu('contracts')({ method: 'GET', perms }, res, () => (out.next = true));
     return out;
 };
-assert.deepStrictEqual(run(false), { next: false, code: 403, body: { error: 'Work doc only' } });
-assert.strictEqual(run(true).next, true);
+assert.deepStrictEqual(run({ ledger: 'edit' }), { next: false, code: 403, body: { error: 'No permission', menu: 'contracts' } });
+assert.strictEqual(run({ contracts: 'view' }).next, true);
 
 // validateContract
 const min = { companyName: ' 테스트업체 ', total: 1000000, items: [{ content: '디자인', unitPrice: 100000, qty: 1 }], managers: [{ name: '홍길동' }] };
