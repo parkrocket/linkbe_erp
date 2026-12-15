@@ -23,7 +23,9 @@ export type AdminUser = {
 export const deleteApplicant = (mbNo: number) => apiFetch(`/api/admin/users/${mbNo}`, { method: 'DELETE' });
 
 // hibye.kr 접속 차단 IP
-export type BlockedIp = { id: number; ip: string; reason: string; mbNo: number | null; targetName: string | null; creatorName: string; createdAt: string };
+export type BlockedIp = { id: number; ip: string; reason: string; mbNo: number | null; targetName: string | null; creatorName: string; createdAt: string; expiresAt: string | null };
+export type LoginProtect = { autoBlock: boolean; maxFails: number; windowMin: number; blockMin: number; newDeviceAlert: boolean };
+export const saveLoginProtect = (v: LoginProtect) => apiFetch('/api/admin/login-protect', { method: 'POST', body: v });
 export const blockIp = (ip: string, reason: string, mbNo?: number) => apiFetch('/api/admin/blocked-ips', { method: 'POST', body: { ip, reason, mbNo } });
 export const unblockIp = (id: number) => apiFetch(`/api/admin/blocked-ips/${id}`, { method: 'DELETE' });
 

@@ -8,6 +8,10 @@ describe('loginErrorMessage', () => {
         expect(loginErrorMessage('Registration rejected')).toBe('가입이 승인되지 않았어요. 관리자에게 문의해 주세요.');
         expect(loginErrorMessage('Account inactive')).toBe('비활성화된 계정이에요. 관리자에게 문의해 주세요.');
     });
+    it('로그인 보호 — 시도 너무 많음·차단된 네트워크', () => {
+        expect(loginErrorMessage('Too many attempts')).toBe('로그인 시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
+        expect(loginErrorMessage('Blocked ip')).toBe('이 네트워크에서는 잠시 로그인할 수 없어요. 잠시 뒤 다시 시도하거나 관리자에게 문의해 주세요.');
+    });
 
     it('그 외(계정 없음·비밀번호 틀림)는 구분 없이 같은 문구 — 계정 존재 여부를 드러내지 않음', () => {
         expect(loginErrorMessage('User not found')).toBe('이메일 또는 비밀번호를 확인해 주세요.');

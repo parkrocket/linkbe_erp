@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, ApiError } from '@/lib/api';
 import { loginErrorMessage } from '@/lib/authMessages';
 import { safeRedirect } from '@/lib/redirect';
 
@@ -38,8 +38,9 @@ export function LoginForm() {
             }
             router.replace(safeRedirect(searchParams.get('redirect')));
             router.refresh();
-        } catch {
-            setError('로그인 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
+        } catch (e) {
+            // 차단된 IP(403 Blocked ip — 로그인 실패 반복 자동 차단 포함)는 따로 안내
+            setError(e instanceof ApiError && e.reason === 'Blocked ip' ? loginErrorMessage('Blocked ip') : '로그인 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
         } finally {
             setSubmitting(false);
         }

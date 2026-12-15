@@ -126,6 +126,8 @@ export function BlockedIpsPanel() {
                                             <td className="text-muted">{row.reason || '-'}</td>
                                             <td className="whitespace-nowrap text-muted tabular-nums">
                                                 {row.createdAt} · {row.creatorName}
+                                                {/* 로그인 보호 자동 차단은 만료 시각까지 */}
+                                                {row.expiresAt && <span className="ml-1.5 rounded bg-pending-bg px-1.5 py-0.5 text-[11px] font-semibold text-pending-fg">~{row.expiresAt}까지</span>}
                                             </td>
                                             <td className="text-right">
                                                 <Button variant="secondary" className="px-3.5 py-1.5 text-[13px]" disabled={busy} onClick={() => remove(row)}>
