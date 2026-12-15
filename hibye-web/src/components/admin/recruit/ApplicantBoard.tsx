@@ -13,10 +13,12 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { timeLabel } from '@/lib/notifications';
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE, periodLabel, recruitErrorText, STAGE_LABEL, STAGE_TONE, STAGES, type ApplicantCard, type Job, type Stage } from '@/lib/recruit';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { ApplicantPanel } from './ApplicantPanel';
 
 // 지원자 관리(피그마 '관리자PC_45') — 공고 고르기, 단계 칸 5개(끌어 옮기기 + 카드의 '단계' 선택), 카드를 누르면 오른쪽 상세
 export function ApplicantBoard({ jobId }: { jobId: number | null }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const jobs = useApiData<{ jobs: Job[] }>('/api/admin/recruit/jobs', undefined, 'GET');
     const list = jobs.state.status === 'ok' ? jobs.state.data.jobs.filter(j => j.status !== 'draft') : null;
     // 주소에 공고가 없으면 첫 공고(모집 중 우선 — 목록이 순서대로라 모집 중이 위에 있지 않을 수 있어 직접 고름)
@@ -34,9 +36,11 @@ export function ApplicantBoard({ jobId }: { jobId: number | null }) {
                     <Link href="/admin/recruit" className={buttonClass('secondary')}>
                         공고 관리
                     </Link>
+                    {canEdit && (
                     <Link href="/admin/recruit/new" className={buttonClass('primary', 'bg-ink! hover:bg-ink/85!')}>
                         채용공고 등록
                     </Link>
+                    )}
                 </div>
             </div>
             {jobs.state.status === 'loading' && <Skeleton className="h-64 w-full" />}

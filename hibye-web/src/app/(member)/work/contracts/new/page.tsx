@@ -22,6 +22,7 @@ async function NewContract({ searchParams }: { searchParams: Promise<{ from?: st
     const user = await getCurrentUser();
     if (!user) redirect('/login?redirect=/work/contracts/new');
     if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
+    if (!can(user.perms, 'contracts', 'edit')) redirect('/work/contracts'); // 보기 권한만이면 새로 만들기 대신 목록
     const from = Number((await searchParams).from);
     const copyFromId = Number.isInteger(from) && from > 0 ? from : undefined;
     return (

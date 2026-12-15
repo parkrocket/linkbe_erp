@@ -13,6 +13,7 @@ import { TextField } from '@/components/ui/TextField';
 import { kstInput, validatePopupForm, type FormErrors, type PopupForm, type PopupRow } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
 import { deletePopup, homepageErrorMessage, savePopup } from './homepageApi';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { ImageField } from './ImageField';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -25,6 +26,7 @@ const WHEN = new Intl.DateTimeFormat('ko-KR', {
 
 // 메인 팝업 — 기간 안이고 '보이기'일 때만 홈페이지 메인에 뜸
 export function PopupPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const { state, reload, refresh } = useApiData<{ popups?: PopupRow[] }>('/api/admin/homepage/popups', undefined, 'GET');
     const [editing, setEditing] = useState<PopupRow | 'new' | null>(null);
     const [notice, setNotice] = useState<Notice>(null);
@@ -37,7 +39,9 @@ export function PopupPanel() {
         <>
             <NoticeLine notice={notice} />
             <div className="flex justify-end">
+                {canEdit && (
                 <Button onClick={() => (setDirty(false), setEditing('new'))}>+ 팝업 추가</Button>
+                )}
             </div>
             <div className={TABLE_CARD}>
                 {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
@@ -122,6 +126,7 @@ const toForm = (p?: PopupRow): PopupForm => ({
 });
 
 function PopupEditor({ popup, onDone, onDirty }: { popup?: PopupRow; onDone: (text: string) => void; onDirty: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [form, setForm] = useState<PopupForm>(() => toForm(popup));
     const [errors, setErrors] = useState<FormErrors<PopupForm>>({});
     const [error, setError] = useState('');
@@ -187,13 +192,17 @@ function PopupEditor({ popup, onDone, onDirty }: { popup?: PopupRow; onDone: (te
             )}
             <div className="flex justify-end gap-2">
                 {popup && (
+                    canEdit && (
                     <Button variant="ghost" className="mr-auto text-rejected-fg" onClick={remove}>
                         삭제
                     </Button>
+                    )
                 )}
+                {canEdit && (
                 <Button disabled={saving} onClick={save}>
                     {saving ? '저장 중…' : '저장'}
                 </Button>
+                )}
             </div>
         </div>
     );

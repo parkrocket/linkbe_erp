@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { SiteContractPage } from '@/components/work/site-contract/SiteContractPage';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { can } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: '계약 관리 — hibye' };
@@ -23,9 +24,9 @@ async function SiteContracts() {
     if (!user) redirect('/login?redirect=/work/site-contracts');
     if (!can(user.perms, 'siteContracts')) return <NoPermission menu="siteContracts" />;
     return (
-        <>
+        <CanEdit value={can(user.perms, 'siteContracts', 'edit')}>
             <SiteContractPage />
-        </>
+        </CanEdit>
     );
 }
 

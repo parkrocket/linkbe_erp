@@ -8,10 +8,12 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import type { ContractDetail } from '@/lib/contract';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { ContractForm } from './ContractForm';
 
 // 계약 화면 — 보기 화면 없이 바로 수정(12-14 사용자 요청). 위쪽에 목록·인쇄·복사·삭제
 export function ContractView({ id }: { id: string }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const [detail, setDetail] = useState<ContractDetail | null>(null);
     const [loadState, setLoadState] = useState<'loading' | 'ok' | 'notFound' | 'error'>('loading');
@@ -76,12 +78,16 @@ export function ContractView({ id }: { id: string }) {
                             <Link href={`/work/contracts/${detail.id}/print?kind=contract`} className={buttonClass('secondary')}>
                                 계약서 인쇄
                             </Link>
+                            {canEdit && (
                             <Link href={`/work/contracts/new?from=${detail.id}`} className={buttonClass('secondary')}>
                                 복사
                             </Link>
+                            )}
+                            {canEdit && (
                             <Button variant="secondary" className="text-rejected-fg" disabled={busy} onClick={remove}>
                                 삭제
                             </Button>
+                            )}
                         </div>
                     </div>
                     {message && (

@@ -26,6 +26,7 @@ async function NewViral() {
     const user = await getCurrentUser();
     if (!user) redirect('/login?redirect=/work/viral/new');
     if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
+    if (!can(user.perms, 'contracts', 'edit')) redirect('/work/viral'); // 보기 권한만이면 새로 만들기 대신 목록
     return (
         <>
             <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">

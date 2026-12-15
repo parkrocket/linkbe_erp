@@ -24,7 +24,9 @@ import {
     type ProfileErrors,
     type ProfileForm,
 } from '@/lib/profile';
-import { changePermission, joinedAt, saveBalances, saveProfile, STATUS_LABEL, STATUS_TONE, type OrgItem, type OrgLists } from './adminApi';
+import { joinedAt, saveBalances, saveProfile, STATUS_LABEL, STATUS_TONE, type OrgItem, type OrgLists } from './adminApi';
+import Link from 'next/link';
+import { useCanEdit } from '@/components/ui/CanEdit';
 
 type Tab = 'profile' | 'balance';
 type Notice = { tab: Tab; tone: 'ok' | 'error'; text: string } | null;
@@ -35,6 +37,7 @@ const days = (v: number | null) => `${v ?? 0}일`;
 // 직원 상세 팝업 — 탭(기본 정보 / 연차·휴가), 탭마다 하단 고정 저장 버튼, 저장 안 된 변경은 닫기 전 확인
 // 입력 상태는 이 컴포넌트가 가짐: form이 null이면 '수정 안 함' → 서버 값에서 바로 계산 (불러온 뒤 상태 복사 불필요)
 export function MemberDialog({ mbNo, onClose, onChanged }: { mbNo: number; onClose: () => void; onChanged: () => void }) {
+    const canEdit = useCanEdit();
     const detail = useApiData<{ user?: MemberDetail }>(`/api/admin/users/${mbNo}`, undefined, 'GET');
     const org = useApiData<Partial<OrgLists>>('/api/admin/org', undefined, 'GET');
     const [tab, setTab] = useState<Tab>('profile');
@@ -151,7 +154,8 @@ export function MemberDialog({ mbNo, onClose, onChanged }: { mbNo: number; onClo
                         <BalanceFields row={row} edit={edit} reason={reason} onEdit={setEdit} onReason={setReason} />
                     )}
 
-                    {/* 하단 고정 — 스크롤 위치와 상관없이 저장 버튼이 보이게 */}
+                    {/* 하단 고정 — 스크롤 위치와 상관없이 저장 버튼이 보이게. 보기 권한만이면 없음 */}
+                    {canEdit && (
                     <div className="sticky bottom-0 -mb-6 mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-white py-4">
                         {notice?.tab === tab && (
                             <p
@@ -179,6 +183,7 @@ export function MemberDialog({ mbNo, onClose, onChanged }: { mbNo: number; onClo
                             </Button>
                         )}
                     </div>
+                    )}
                 </>
             )}
         </Modal>
@@ -210,7 +215,7 @@ function ProfileFields({
                 <dt className="text-muted">상태</dt>
                 <dd className="flex gap-1.5">
                     <Badge tone={STATUS_TONE[user.user_status]}>{STATUS_LABEL[user.user_status]}</Badge>
-                    {user.user_role === 'admin' && <Badge tone="info">관리자</Badge>}
+                    {user.user_role === 'admin' && <Badge tone="info">최고 관리자</Badge>}
                 </dd>
                 {/* 연차·휴가 탭으로 가지 않아도 잔여를 바로 확인 */}
                 <dt className="text-muted">잔여</dt>
@@ -218,10 +223,14 @@ function ProfileFields({
                     연차 {days(user.user_stip)} · 휴가 {days(user.user_vaca)}
                 </dd>
             </dl>
-            <PermissionToggle user={user} name="homepage_access" label="홈페이지 관리 권한" hint="linkbe.kr 공지·포트폴리오·문의를 관리할 수 있어요 (바로 적용)" />
-            <PermissionToggle user={user} name="work_doc_access" label="업무 문서 권한" hint="견적·계약서·매출/매입을 보고 쓸 수 있어요 (바로 적용)" />
-            <PermissionToggle user={user} name="expense_approver" label="경비 승인 권한" hint="모든 직원의 경비를 보고 승인·입금완료 처리하며 기안 알림을 받아요 (바로 적용)" />
-            <PermissionToggle user={user} name="client_secret_access" label="거래처 접속정보 권한" hint="업체별 FTP·관리자 계정 등 접속정보를 보고 고칠 수 있어요 (바로 적용)" />
+            {/* 메뉴 권한은 계정·권한 화면 한 곳에서(최고 관리자) */}
+            <p className="rounded-lg border border-line px-3 py-2.5 text-sm text-muted">
+                메뉴 권한은{' '}
+                <Link href={`/admin/accounts?open=${user.mb_no}`} className="font-semibold text-primary hover:underline">
+                    계정·권한
+                </Link>
+                에서 바꿔요.
+            </p>
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
@@ -404,39 +413,5 @@ function SelectField({
                 ))}
             </select>
         </label>
-    );
-}
-
-// 직원별 권한 — 체크하면 바로 저장 (관리자는 권한 없이도 항상 가능)
-type PermissionName = 'homepage_access' | 'work_doc_access' | 'expense_approver' | 'client_secret_access';
-
-function PermissionToggle({ user, name, label, hint }: { user: MemberDetail; name: PermissionName; label: string; hint: string }) {
-    const [on, setOn] = useState(Number(user[name]) === 1);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
-    if (user.user_role === 'admin') return null;
-
-    const toggle = async (next: boolean) => {
-        setSaving(true);
-        setError('');
-        try {
-            await changePermission(user.mb_no, name, next);
-            setOn(next);
-        } catch {
-            setError('권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    return (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm">
-            <label className="flex items-center gap-2 font-medium">
-                <input type="checkbox" checked={on} disabled={saving} onChange={e => toggle(e.target.checked)} className="size-4 accent-primary" />
-                {label}
-            </label>
-            <span className="text-xs text-muted">{hint}</span>
-            {error && <span className="w-full text-xs text-rejected-fg">{error}</span>}
-        </div>
     );
 }

@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import {
     COMPANY_FIELDS,
     DESCRIPTION_MAX,
@@ -37,6 +38,7 @@ function Form({ initial }: { initial: Settings }) {
     const [seo, setSeo] = useState<Settings['seo']>(initial.seo);
     const [page, setPage] = useState<SeoPageKey>('main');
     const [busy, setBusy] = useState(false);
+    const canEdit = useCanEdit(); // 보기 권한만이면 저장 버튼 비활성
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
     const entry = seo[page] ?? EMPTY_SEO;
     const setEntry = (patch: Partial<SeoEntry>) => setSeo(prev => ({ ...prev, [page]: { ...(prev[page] ?? EMPTY_SEO), ...patch } }));
@@ -61,7 +63,7 @@ function Form({ initial }: { initial: Settings }) {
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">사이트 설정</h1>
                     <p className="mt-1.5 text-sm text-muted">여기서 바꾼 내용이 linkbe.kr 푸터 · 오시는 길 · 검색 결과에 반영돼요.</p>
                 </div>
-                <Button disabled={busy} className="bg-ink! hover:bg-ink/85!" onClick={save}>
+                <Button disabled={busy || !canEdit} className="bg-ink! hover:bg-ink/85!" onClick={save}>
                     {busy ? '저장 중…' : '변경 사항 저장'}
                 </Button>
             </div>

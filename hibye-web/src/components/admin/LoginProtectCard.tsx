@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { saveLoginProtect, type LoginProtect } from './adminApi';
 
 // 사이트 설정 › 보안 오른쪽 '로그인 보호'(피그마 '관리자PC_35-1') — 실패 자동 차단·새 기기 알림. 해외 IP 막기는 사용자 결정으로 뺌
@@ -27,6 +28,7 @@ export function LoginProtectCard() {
 function Form({ initial }: { initial: LoginProtect }) {
     const [v, setV] = useState(initial);
     const [busy, setBusy] = useState(false);
+    const canEdit = useCanEdit(); // 보기 권한만이면 저장 버튼 비활성
     const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
     const set = <K extends keyof LoginProtect>(k: K, val: LoginProtect[K]) => setV(prev => ({ ...prev, [k]: val }));
     const num = (k: 'maxFails' | 'windowMin' | 'blockMin', min: number, max: number, unit: string, label: string) => (
@@ -72,7 +74,7 @@ function Form({ initial }: { initial: LoginProtect }) {
                 <Switch checked={v.newDeviceAlert} onChange={val => set('newDeviceAlert', val)} label="새 기기 로그인 알림" hint="처음 보는 브라우저에서 로그인하면 본인에게 Slack DM과 hibye 알림을 보내요" />
             </div>
             {msg && <p className={`text-sm ${msg.ok ? 'text-approved-fg' : 'text-rejected-fg'}`}>{msg.text}</p>}
-            <Button disabled={busy} className="self-start" onClick={save}>
+            <Button disabled={busy || !canEdit} className="self-start" onClick={save}>
                 {busy ? '저장 중…' : '저장'}
             </Button>
         </>

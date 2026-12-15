@@ -5,6 +5,7 @@ import { BalancesTab } from '@/components/admin/BalancesTab';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '연차·휴가 — 관리 — hibye' };
@@ -22,9 +23,9 @@ async function Body() {
     const access = await requireMenuPage('balances');
     if (!access) return <NoPermission menu="balances" />;
     return (
-        <>
+        <CanEdit value={access.canEdit}>
             <AdminHeading title="연차·휴가" desc="남은 연차·휴가 일수를 고치고 기록을 확인해요. 연차는 0.25일 단위, 휴가는 하루 단위예요." />
             <Card><BalancesTab /></Card>
-        </>
+        </CanEdit>
     );
 }

@@ -15,6 +15,7 @@ import { ClientFiles } from './ClientFiles';
 import { ClientFormDialog, useClientListRefresh } from './ClientList';
 import { ClientMemo } from './ClientMemo';
 import { CredentialDialog } from './CredentialDialog';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { CredentialRow } from './CredentialRow';
 
 // 접속정보 항목 정렬 — 이름 가나다순(숫자는 크기순: 2번 → 10번), 이름 없는 항목은 맨 뒤
@@ -28,6 +29,7 @@ const matches = (c: Credential, word: string) =>
 // 업체 상세(피그마 '관리자PC_08' 오른쪽) — 제목·버튼 / 업체 안 찾기·종류 칩 / 종류별 접는 묶음 / 예전 메모·첨부·메모·최근 기록
 // 왼쪽 목록·제목은 layout의 ClientsShell. 모바일에서는 이 상세만 보이고 '← 업체 목록'으로 돌아감
 export function ClientDetail({ id }: { id: string }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const refreshList = useClientListRefresh();
     const valid = /^[1-9]\d{0,14}$/.test(id);
@@ -158,15 +160,21 @@ export function ClientDetail({ id }: { id: string }) {
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        {canEdit && (
                         <Button variant="secondary" className="px-3.5 py-2" onClick={() => setDialog('new')}>
                             + 항목 추가
                         </Button>
+                        )}
+                        {canEdit && (
                         <Button variant="secondary" className="px-3.5 py-2" onClick={() => setDialog('client')}>
                             업체 고치기
                         </Button>
+                        )}
+                        {canEdit && (
                         <Button variant="ghost" className="px-3 py-2 text-rejected-fg" onClick={removeClient}>
                             업체 삭제
                         </Button>
+                        )}
                     </div>
                 </div>
 

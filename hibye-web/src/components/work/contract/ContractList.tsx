@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CONTRACT_STATUS_LABEL, deliveryDday, type Category, type ContractRow, type ContractStatus, vat } from '@/lib/contract';
 import { kstDate } from '@/lib/schedule';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { formatWon } from '@/lib/shop';
 
 type ListResponse = {
@@ -36,6 +37,7 @@ const EMPTY: Filters = { categoryId: '', status: '', from: '', to: '', q: '' };
 
 // 견적·계약서 목록 — 필터·업체 합계·페이지 이동
 export function ContractList() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     // draft = 입력 중, applied = 조회에 쓰는 값 (조회 버튼·Enter로 반영)
     const [draft, setDraft] = useState<Filters>(EMPTY);
     const [applied, setApplied] = useState<Filters>(EMPTY);
@@ -80,10 +82,12 @@ export function ContractList() {
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">견적·계약서</h1>
                     <p className="mt-1.5 text-sm text-muted">견적서와 계약서를 한곳에서 관리해요. 입금·미수·계산서 발행까지 함께 봐요.</p>
                 </div>
+                {canEdit && (
                 <Link href="/work/contracts/new" className={buttonClass('primary')}>
                     <Plus aria-hidden className="size-4" />
                     새 계약
                 </Link>
+                )}
             </div>
 
             <div role="group" aria-label="상태" className="flex flex-wrap gap-2">

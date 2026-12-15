@@ -15,6 +15,7 @@ import { NoticeLine } from './HomepageTab';
 import { PAGE_SIZE, Pager } from './Pager';
 import { deletePost, homepageErrorMessage, savePost } from './homepageApi';
 import { ImageField } from './ImageField';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { RichTextEditor } from './RichTextEditor';
 
 const DATE = new Intl.DateTimeFormat('ko-KR', {
@@ -26,6 +27,7 @@ type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
 // 공지사항·포트폴리오 목록 — 숨김 글도 보임(관리용)
 export function PostsPanel({ board }: { board: Board }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [page, setPage] = useState(1);
     const { state, reload, refresh } = useApiData<{
         rows?: PostRow[];
@@ -39,7 +41,9 @@ export function PostsPanel({ board }: { board: Board }) {
         <>
             <NoticeLine notice={notice} />
             <div className="flex justify-end">
+                {canEdit && (
                 <Button onClick={() => setEditing('new')}>{BOARD_LABEL[board]} 쓰기</Button>
+                )}
             </div>
             <div className={TABLE_CARD}>
                 {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
@@ -150,6 +154,7 @@ const toForm = (p?: PostRow): PostForm => ({
 });
 
 function PostEditor({ board, post, onDone, onDirty }: { board: Board; post?: PostRow; onDone: (text: string) => void; onDirty: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [form, setForm] = useState<PostForm>(() => toForm(post));
     const [errors, setErrors] = useState<FormErrors<PostForm>>({});
     const [saving, setSaving] = useState(false);
@@ -228,13 +233,17 @@ function PostEditor({ board, post, onDone, onDirty }: { board: Board; post?: Pos
             )}
             <div className="flex justify-end gap-2">
                 {post && (
+                    canEdit && (
                     <Button variant="ghost" className="mr-auto text-rejected-fg" onClick={remove}>
                         삭제
                     </Button>
+                    )
                 )}
+                {canEdit && (
                 <Button disabled={saving} onClick={save}>
                     {saving ? '저장 중…' : '저장'}
                 </Button>
+                )}
             </div>
         </div>
     );

@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { STAGE_LABEL, STAGE_TONE, type ApplicantDetail } from '@/lib/recruit';
 
 // 지원자 상세(오른쪽 패널) — 연락처·경력·자기소개·포트폴리오·서류 내려받기·메모·삭제. 지원자가 쓴 글은 글자 그대로
@@ -26,6 +27,7 @@ export function ApplicantPanel({ id, onClose, onChanged, onDeleted }: { id: numb
 }
 
 function Detail({ a, onChanged, onDeleted }: { a: ApplicantDetail; onChanged: () => void; onDeleted: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [memo, setMemo] = useState(a.adminMemo);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -113,12 +115,16 @@ function Detail({ a, onChanged, onDeleted }: { a: ApplicantDetail; onChanged: ()
             </label>
             {notice && <p className={`text-sm ${notice.ok ? 'text-approved-fg' : 'text-rejected-fg'}`}>{notice.text}</p>}
             <div className="grid grid-cols-2 gap-2">
+                {canEdit && (
                 <Button variant="secondary" className="text-rejected-fg" disabled={busy} onClick={remove}>
                     지원서 삭제
                 </Button>
+                )}
+                {canEdit && (
                 <Button disabled={busy} onClick={saveMemo}>
                     메모 저장
                 </Button>
+                )}
             </div>
         </div>
     );

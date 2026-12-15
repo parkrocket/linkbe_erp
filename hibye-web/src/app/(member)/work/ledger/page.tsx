@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { LedgerPage } from '@/components/work/ledger/LedgerPage';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { can } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: '매출/매입 — hibye' };
@@ -23,9 +24,9 @@ async function Ledger() {
     if (!user) redirect('/login?redirect=/work/ledger');
     if (!can(user.perms, 'ledger')) return <NoPermission menu="ledger" />;
     return (
-        <>
+        <CanEdit value={can(user.perms, 'ledger', 'edit')}>
             <LedgerPage />
-        </>
+        </CanEdit>
     );
 }
 

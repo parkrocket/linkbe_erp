@@ -15,12 +15,14 @@ import { NoticeLine } from './HomepageTab';
 import { Pager } from './Pager';
 import { deleteProduct, saveProduct, shopErrorMessage } from './homepageApi';
 import { ImageField } from './ImageField';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
 // 개인결제 상품 — 판매 안 함 상품도 보임(관리용)
 export function ProductsPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [page, setPage] = useState(1);
     const { state, reload, refresh } = useApiData<{
         products?: ProductRow[];
@@ -34,7 +36,9 @@ export function ProductsPanel() {
         <>
             <NoticeLine notice={notice} />
             <div className="flex justify-end">
+                {canEdit && (
                 <Button onClick={() => setEditing('new')}>+ 상품 등록</Button>
+                )}
             </div>
             <div className={TABLE_CARD}>
                 {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
@@ -127,6 +131,7 @@ const toForm = (p?: ProductRow): ProductForm => ({
 });
 
 function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onDone: (text: string) => void; onDirty: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [form, setForm] = useState<ProductForm>(() => toForm(product));
     const [errors, setErrors] = useState<ReturnType<typeof validateProductForm>>({});
     const [saving, setSaving] = useState(false);
@@ -196,13 +201,17 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
             )}
             <div className="flex justify-end gap-2">
                 {product && (
+                    canEdit && (
                     <Button variant="ghost" className="mr-auto text-rejected-fg" onClick={remove}>
                         삭제
                     </Button>
+                    )
                 )}
+                {canEdit && (
                 <Button disabled={saving} onClick={save}>
                     {saving ? '저장 중…' : '저장'}
                 </Button>
+                )}
             </div>
         </div>
     );

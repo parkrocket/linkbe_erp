@@ -15,6 +15,7 @@ import { CONTACT_METHOD_LABEL, INQUIRY_CATEGORY_LABEL, INQUIRY_KIND_LABEL, INQUI
 import { NoticeLine } from './HomepageTab';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { homepageErrorMessage, inquiryFileUrl, updateInquiry } from './homepageApi';
 
 const STATUS_TONE: Record<InquiryStatus, BadgeTone> = {
@@ -150,6 +151,7 @@ function InquiryDialog({ id, onClose, onSaved }: { id: number; onClose: () => vo
 }
 
 function InquiryDetail({ inquiry, files, onSaved }: { inquiry: InquiryRow; files: InquiryFile[]; onSaved: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [status, setStatus] = useState<InquiryStatus>(inquiry.status);
     const [memo, setMemo] = useState(inquiry.admin_memo ?? '');
     const [saving, setSaving] = useState(false);
@@ -235,9 +237,11 @@ function InquiryDetail({ inquiry, files, onSaved }: { inquiry: InquiryRow; files
                 <textarea rows={3} maxLength={2000} value={memo} onChange={e => setMemo(e.target.value)} className={`${FIELD} font-normal`} />
             </label>
             <NoticeLine notice={notice} />
+            {canEdit && (
             <Button disabled={saving} onClick={save}>
                 {saving ? '저장 중…' : '저장'}
             </Button>
+            )}
         </div>
     );
 }

@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { accountGroups, codeStartsWith, SIDE_LABEL, type Account, type Side } from '@/lib/ledger';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import type { Notice } from './settingsApi';
 
 const ACCOUNTS_API = '/api/work/accounts';
@@ -33,6 +34,7 @@ function accountError(e: unknown): string {
 
 // 계정과목 — 구분별 목록(묶음은 굵게, 항목은 들여쓰기). 장부·하위가 있으면 삭제 불가
 export function AccountsPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const { state, reload, refresh } = useApiData<{ accounts: Account[] }>(ACCOUNTS_API, undefined, 'GET');
     const [notice, setNotice] = useState<Notice>(null);
     const [form, setForm] = useState<Form>(EMPTY);
@@ -99,9 +101,11 @@ export function AccountsPanel() {
                 <li key={a.id} className="py-2">
                     <FormFields value={edit} onChange={setEdit} idPrefix={`edit-${a.id}`} sideLocked={a.used > 0} />
                     <div className="mt-2 flex gap-2">
+                        {canEdit && (
                         <Button disabled={busy} onClick={() => save(a.id)}>
                             저장
                         </Button>
+                        )}
                         <Button variant="ghost" onClick={() => setEditId(null)}>
                             취소
                         </Button>
@@ -126,9 +130,11 @@ export function AccountsPanel() {
                 >
                     고치기
                 </Button>
+                {canEdit && (
                 <Button variant="secondary" className="px-3 py-1.5" disabled={busy || locked} title={locked ? IN_USE : undefined} onClick={() => remove(a)}>
                     삭제
                 </Button>
+                )}
                 {locked && <span className="w-full text-xs text-muted">{IN_USE}</span>}
             </li>
         );
@@ -145,9 +151,11 @@ export function AccountsPanel() {
                 }}
             >
                 <FormFields value={form} onChange={setForm} idPrefix="new" />
+                {canEdit && (
                 <Button type="submit" className="mt-2" disabled={busy}>
                     추가
                 </Button>
+                )}
             </form>
             {(['sales', 'purchase'] as Side[]).map(side => {
                 const groups = accountGroups(accounts, side);

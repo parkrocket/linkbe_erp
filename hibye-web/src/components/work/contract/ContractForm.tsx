@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { apiFetch, ApiError } from '@/lib/api';
 import { kstDate } from '@/lib/schedule';
 import { copyForNew, formatMoneyInput, itemAmount, itemsTotal, parseMoney, receivable, vat, type Category, type ContractDetail, type ContractManager, type ItemTemplate } from '@/lib/contract';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { fromFormItem, toFormItem, type FormItem, ItemsEditor } from './ItemsEditor';
 
 const MAX_AMOUNT = 2000000000;
@@ -121,6 +122,7 @@ export function ContractForm({
     onSaved?: () => void | Promise<void>;
     onReload?: () => void | Promise<void>;
 }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const [form, setForm] = useState<FormState>(() => toState(initial));
     const [categories, setCategories] = useState<Category[]>([]);
@@ -476,9 +478,11 @@ export function ContractForm({
                         <Button variant="secondary" disabled={busy} onClick={() => (onCancel ? onCancel() : router.push('/work/contracts'))}>
                             취소
                         </Button>
+                        {canEdit && (
                         <Button type="submit" disabled={busy}>
                             {busy ? '저장 중…' : '저장'}
                         </Button>
+                        )}
                     </div>
                 </div>
             </div>

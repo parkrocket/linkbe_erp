@@ -21,6 +21,7 @@ import {
     type DocTemplate,
 } from '@/lib/contract';
 import { kstDate } from '@/lib/schedule';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { deleteSetting, postSetting, settingsError, SETTINGS_API, type Notice } from './settingsApi';
 
 // 미리보기용 가짜 계약 — 실제 업체 값은 쓰지 않음
@@ -87,6 +88,7 @@ export function DocTemplateEditor({
     onCopy: (id: number) => void;
     onClose: () => void;
 }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [form, setForm] = useState<Form>(EMPTY_FORM);
     const [updatedAt, setUpdatedAt] = useState<string | undefined>(undefined); // 동시 수정 검사용
     const [loadState, setLoadState] = useState<'loading' | 'ok' | 'error'>(id === 'new' && !copyFromId ? 'ok' : 'loading');
@@ -289,21 +291,27 @@ export function DocTemplateEditor({
                         />
                     </details>
                     <div className="flex flex-wrap items-center gap-2">
+                        {canEdit && (
                         <Button disabled={busy} onClick={save}>
                             {busy ? '저장 중…' : '저장'}
                         </Button>
+                        )}
                         <Button variant="secondary" onClick={() => setShowPreview(v => !v)}>
                             {showPreview ? '미리보기 닫기' : '미리보기'}
                         </Button>
                         {id !== 'new' && (
+                            canEdit && (
                             <Button variant="secondary" disabled={busy} onClick={() => onCopy(id)}>
                                 복사해서 새 양식
                             </Button>
+                            )
                         )}
                         {id !== 'new' && (
+                            canEdit && (
                             <Button variant="ghost" className="ml-auto" disabled={busy} onClick={remove}>
                                 삭제
                             </Button>
+                            )
                         )}
                     </div>
                 </div>

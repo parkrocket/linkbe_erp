@@ -3,10 +3,12 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { clientErrorText, formatSize, MAX_FILE_MB, type ClientFileRow } from '@/lib/clients';
 
 // 첨부 — 목록·올리기·내려받기(같은 출처 링크, 쿠키로 인증)·삭제
 export function ClientFiles({ clientId, files, onChanged }: { clientId: number; files: ClientFileRow[]; onChanged: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const input = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
@@ -53,9 +55,11 @@ export function ClientFiles({ clientId, files, onChanged }: { clientId: number; 
                 </h2>
                 <div>
                     <input ref={input} type="file" className="sr-only" id="client-file-input" disabled={busy} onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
+                    {canEdit && (
                     <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
                         {busy ? '처리 중…' : '파일 올리기'}
                     </Button>
+                    )}
                 </div>
             </div>
             <p className="mb-2 text-xs text-muted">파일 하나 {MAX_FILE_MB}MB, 업체당 20개까지 (pdf·이미지·문서·zip). 파일은 암호화되지 않고 내려받기 기록만 남아요.</p>
@@ -79,9 +83,11 @@ export function ClientFiles({ clientId, files, onChanged }: { clientId: number; 
                                 >
                                     내려받기
                                 </a>
+                                {canEdit && (
                                 <Button variant="ghost" className="px-2 py-1 text-xs text-rejected-fg" disabled={busy} onClick={() => remove(f)}>
                                     삭제
                                 </Button>
+                                )}
                             </span>
                         </li>
                     ))}

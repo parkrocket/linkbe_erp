@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { kstDate } from '@/lib/schedule';
 import { daysLeft, leftBadge, SOON_DAYS, STATUS_LABEL, type SiteContract } from '@/lib/siteContract';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { SiteContractDialog } from './SiteContractDialog';
 
 const FIELD_CLASS =
@@ -20,6 +21,7 @@ const isLink = (url: string) => /^https?:\/\//i.test(url);
 
 // 계약 관리 — 업체별 홈페이지 계약 기간 목록·팝업. 건수가 적어 한 번에 받아 화면에서 걸러 봄
 export function SiteContractPage() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const list = useApiData<{ contracts: SiteContract[] }>('/api/work/site-contracts', undefined, 'GET');
     // 탭(시안): 진행·만료 예정(진행 중이면서 60일 안·지난 것)·종료·전체
     const [view, setView] = useState<'run' | 'soon' | 'stop' | 'all'>('run');
@@ -55,10 +57,12 @@ export function SiteContractPage() {
                         {all && ` 진행 ${running.length}건 · ${SOON_DAYS}일 안 만료(지난 것 포함) ${soon}건`}
                     </p>
                 </div>
+                {canEdit && (
                 <Button disabled={!all} onClick={() => setDialog('new')}>
                     <Plus aria-hidden className="size-4" />
                     새 계약
                 </Button>
+                )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3" role="search" aria-label="계약 검색">

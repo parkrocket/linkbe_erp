@@ -14,12 +14,14 @@ import { TextField } from '@/components/ui/TextField';
 import type { FaqRow } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
 import { deleteFaq, homepageErrorMessage, moveFaq, saveFaq } from './homepageApi';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
 // FAQ — 질문·답·순서(▲▼)·보이기
 export function FaqPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const { state, reload, refresh } = useApiData<{ faqs?: FaqRow[] }>('/api/admin/homepage/faqs', undefined, 'GET');
     const [editing, setEditing] = useState<FaqRow | 'new' | null>(null);
     const [notice, setNotice] = useState<Notice>(null);
@@ -39,7 +41,9 @@ export function FaqPanel() {
         <>
             <NoticeLine notice={notice} />
             <div className="flex justify-end">
+                {canEdit && (
                 <Button onClick={() => (setDirty(false), setEditing('new'))}>FAQ 추가</Button>
+                )}
             </div>
             <div className={TABLE_CARD}>
                 {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
@@ -83,12 +87,16 @@ export function FaqPanel() {
                                             </td>
                                             <td>
                                                 <div className="flex justify-end gap-1">
+                                                    {canEdit && (
                                                     <IconButton label="위로" disabled={i === 0} onClick={() => move(f.id, 'up')}>
                                                         <ChevronUp className="size-4" />
                                                     </IconButton>
+                                                    )}
+                                                    {canEdit && (
                                                     <IconButton label="아래로" disabled={i === faqs.length - 1} onClick={() => move(f.id, 'down')}>
                                                         <ChevronDown className="size-4" />
                                                     </IconButton>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -122,6 +130,7 @@ export function FaqPanel() {
 }
 
 function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: string) => void; onDirty: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [question, setQuestion] = useState(faq?.question ?? '');
     const [answerHtml, setAnswerHtml] = useState(faq?.answer_html ?? '');
     const [isVisible, setIsVisible] = useState(faq ? faq.is_visible === 1 : true);
@@ -169,13 +178,17 @@ function FaqEditor({ faq, onDone, onDirty }: { faq?: FaqRow; onDone: (text: stri
             )}
             <div className="flex justify-end gap-2">
                 {faq && (
+                    canEdit && (
                     <Button variant="ghost" className="mr-auto text-rejected-fg" onClick={remove}>
                         삭제
                     </Button>
+                    )
                 )}
+                {canEdit && (
                 <Button disabled={saving} onClick={save}>
                     {saving ? '저장 중…' : '저장'}
                 </Button>
+                )}
             </div>
         </div>
     );

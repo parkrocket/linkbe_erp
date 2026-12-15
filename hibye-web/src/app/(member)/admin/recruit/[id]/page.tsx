@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { JobFormLoader } from '@/components/admin/recruit/JobForm';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { requireMenuPage } from '@/lib/adminPage';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = { title: '채용공고 수정 — 관리 — hibye' };
@@ -26,5 +27,9 @@ async function Body({ params, searchParams }: { params: Params; searchParams: Se
     const { id } = await params;
     const { saved } = await searchParams;
     if (!/^[1-9]\d{0,9}$/.test(id)) notFound();
-    return <JobFormLoader id={Number(id)} saved={saved} />;
+    return (
+        <CanEdit value={access.canEdit}>
+            <JobFormLoader id={Number(id)} saved={saved} />
+        </CanEdit>
+    );
 }

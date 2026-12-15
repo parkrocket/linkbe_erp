@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { FIELD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { adminErrorMessage } from '@/lib/authMessages';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { blockIp, unblockIp, type BlockedIp } from './adminApi';
 
 // hibye.kr 접속 차단 IP — 목록·직접 추가·해제 (linkbe.kr은 막지 않음)
@@ -16,6 +17,7 @@ export function BlockedIpsPanel() {
     const [ip, setIp] = useState('');
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·해제 비활성
     const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
     const act = async (action: () => Promise<unknown>, done: string) => {
@@ -82,7 +84,7 @@ export function BlockedIpsPanel() {
                     maxLength={200}
                     placeholder="사유 (예: 스팸 문의 반복)"
                 />
-                <Button type="submit" disabled={busy || !ip.trim()}>
+                <Button type="submit" disabled={busy || !canEdit || !ip.trim()}>
                     차단 추가
                 </Button>
             </form>
@@ -130,7 +132,7 @@ export function BlockedIpsPanel() {
                                                 {row.expiresAt && <span className="ml-1.5 rounded bg-pending-bg px-1.5 py-0.5 text-[11px] font-semibold text-pending-fg">~{row.expiresAt}까지</span>}
                                             </td>
                                             <td className="text-right">
-                                                <Button variant="secondary" className="px-3.5 py-1.5 text-[13px]" disabled={busy} onClick={() => remove(row)}>
+                                                <Button variant="secondary" className="px-3.5 py-1.5 text-[13px]" disabled={busy || !canEdit} onClick={() => remove(row)}>
                                                     해제
                                                 </Button>
                                             </td>

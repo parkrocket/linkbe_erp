@@ -5,6 +5,7 @@ import { JobList } from '@/components/admin/recruit/JobList';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { requireMenuPage } from '@/lib/adminPage';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { kstToday } from '@/lib/recruit';
 
 export const metadata: Metadata = { title: '채용공고 — 관리 — hibye' };
@@ -22,5 +23,9 @@ async function Body() {
     const access = await requireMenuPage('recruit');
     if (!access) return <NoPermission menu="recruit" />;
     await connection();
-    return <JobList today={kstToday()} />;
+    return (
+        <CanEdit value={access.canEdit}>
+            <JobList today={kstToday()} />
+        </CanEdit>
+    );
 }

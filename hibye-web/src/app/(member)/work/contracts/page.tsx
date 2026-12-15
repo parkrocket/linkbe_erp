@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ContractList } from '@/components/work/contract/ContractList';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { can } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: '견적·계약서 — hibye' };
@@ -23,9 +24,9 @@ async function Contracts() {
     if (!user) redirect('/login?redirect=/work/contracts');
     if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     return (
-        <>
+        <CanEdit value={can(user.perms, 'contracts', 'edit')}>
             <ContractList />
-        </>
+        </CanEdit>
     );
 }
 

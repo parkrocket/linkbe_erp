@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { SettingsPanel } from '@/components/work/settings/SettingsPage';
 import { isWorkSettingsTab } from '@/lib/adminNav';
 import { NoPermission } from '@/components/layout/NoPermission';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { requireMenuPage } from '@/lib/adminPage';
 
 type Params = Promise<{ tab: string }>;
@@ -28,7 +29,7 @@ async function Body({ params }: { params: Params }) {
     const { tab } = await params;
     if (!isWorkSettingsTab(tab)) notFound();
     return (
-        <>
+        <CanEdit value={access.canEdit}>
             <AdminHeading title="업무 설정" desc="견적·계약서·장부에 쓰는 기준을 관리해요." />
             {/* 양식은 목록|편집 두 카드를 스스로 그림 */}
             {tab === 'docs' ? (
@@ -38,6 +39,6 @@ async function Body({ params }: { params: Params }) {
                     <SettingsPanel tab={tab} />
                 </Card>
             )}
-        </>
+        </CanEdit>
     );
 }

@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { BoardList } from '@/components/work/board/BoardList';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { can } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: '바이럴 — hibye' };
@@ -23,9 +24,9 @@ async function Viral() {
     if (!user) redirect('/login?redirect=/work/viral');
     if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     return (
-        <>
+        <CanEdit value={can(user.perms, 'contracts', 'edit')}>
             <BoardList />
-        </>
+        </CanEdit>
     );
 }
 

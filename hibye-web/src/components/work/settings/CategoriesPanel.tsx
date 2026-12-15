@@ -6,10 +6,12 @@ import { NoticeLine } from '@/components/admin/homepage/HomepageTab';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Category } from '@/lib/contract';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { CATEGORY_IN_USE, deleteSetting, postSetting, settingsError, type Notice } from './settingsApi';
 
 // 분류 — 이름·순서(▲▼)·사용 중 계약 수. 쓰는 곳이 있으면 삭제 불가
 export function CategoriesPanel({ categories, refresh }: { categories: Category[]; refresh: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [notice, setNotice] = useState<Notice>(null);
     const [newName, setNewName] = useState('');
     const [editId, setEditId] = useState<number | null>(null);
@@ -72,9 +74,11 @@ export function CategoriesPanel({ categories, refresh }: { categories: Category[
                     placeholder="새 분류 이름"
                     className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-primary-soft"
                 />
+                {canEdit && (
                 <Button type="submit" disabled={busy}>
                     추가
                 </Button>
+                )}
             </form>
             {!categories.length ? (
                 <EmptyState message="분류가 없어요" />
@@ -103,15 +107,21 @@ export function CategoriesPanel({ categories, refresh }: { categories: Category[
                                 <>
                                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</span>
                                     <span className="text-xs text-muted">계약 {c.used}건</span>
+                                    {canEdit && (
                                     <MoveButton label="위로" disabled={busy || i === 0} onClick={() => act(() => postSetting(`/categories/${c.id}/move`, { dir: 'up' }))}>
                                         <ChevronUp className="size-4" />
                                     </MoveButton>
+                                    )}
+                                    {canEdit && (
                                     <MoveButton label="아래로" disabled={busy || i === categories.length - 1} onClick={() => act(() => postSetting(`/categories/${c.id}/move`, { dir: 'down' }))}>
                                         <ChevronDown className="size-4" />
                                     </MoveButton>
+                                    )}
+                                    {canEdit && (
                                     <Button variant="secondary" className="px-3 py-1.5" onClick={() => (setEditId(c.id), setEditName(c.name))}>
                                         이름 고치기
                                     </Button>
+                                    )}
                                     {/* 계약 수만 알 수 있어 0이어도 품목 문구·양식이 쓰면 서버가 거절 → 같은 안내를 보여 줌 */}
                                     <Button
                                         variant="secondary"

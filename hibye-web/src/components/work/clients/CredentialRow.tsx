@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { apiFetch } from '@/lib/api';
 import { useClearOnHide } from '@/lib/clearOnHide';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { clientErrorText, CREDENTIAL_KIND_LABEL, isLongMemo, isWebUrl, maskedLabel, REVEAL_MS, splitServer, type Credential, type SecretField } from '@/lib/clients';
 
 // 가리는 칸은 비밀번호들뿐 — 메모는 화면에 바로 보임(11-04)
@@ -13,6 +14,7 @@ const SECRET_NAME: Record<SecretField, string> = { secret: '비밀번호', admin
 
 // 항목 한 줄 — 평문은 '보기' 응답만 React state에 두고 30초 뒤·화면을 떠나거나 탭이 숨겨지면 지움 (저장소·주소·콘솔에 남기지 않음)
 export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { clientId: number; credential: Credential; onEdit: () => void; onDelete: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [plain, setPlain] = useState<Partial<Record<SecretField, string>>>({});
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
@@ -129,12 +131,16 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
                 <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold text-muted">{CREDENTIAL_KIND_LABEL[c.kind]}</span>
                 <strong>{c.label || '(이름 없음)'}</strong>
                 <span className="ml-auto flex gap-1">
+                    {canEdit && (
                     <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onEdit}>
                         고치기
                     </Button>
+                    )}
+                    {canEdit && (
                     <Button variant="ghost" className="px-2 py-1 text-xs text-rejected-fg" onClick={onDelete}>
                         삭제
                     </Button>
+                    )}
                 </span>
             </div>
             {c.kind === 'site' ? (

@@ -12,6 +12,7 @@ import { TextField } from '@/components/ui/TextField';
 import type { PageRow } from '@/lib/homepage';
 import { NoticeLine } from './HomepageTab';
 import { homepageErrorMessage, savePage } from './homepageApi';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { RichTextEditor } from './RichTextEditor';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -23,6 +24,7 @@ const DATE = new Intl.DateTimeFormat('ko-KR', {
 
 // 안내 페이지(개인정보처리방침·이메일무단수집거부 등) — 주소는 linkbe.kr/policy/{영문 이름}
 export function PagesPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const { state, reload, refresh } = useApiData<{ pages?: PageRow[] }>('/api/admin/homepage/pages', undefined, 'GET');
     const [editing, setEditing] = useState<string | 'new' | null>(null);
     const [notice, setNotice] = useState<Notice>(null);
@@ -33,7 +35,9 @@ export function PagesPanel() {
         <>
             <NoticeLine notice={notice} />
             <div className="flex justify-end">
+                {canEdit && (
                 <Button onClick={() => (setDirty(false), setEditing('new'))}>+ 페이지 추가</Button>
+                )}
             </div>
             <div className={TABLE_CARD}>
                 {state.status === 'loading' && <Skeleton className="h-32 w-full" />}
@@ -108,6 +112,7 @@ function ExistingPage({ slug, onDone, onDirty }: { slug: string; onDone: (text: 
 }
 
 function PageEditor({ page, onDone, onDirty, existing = [] }: { page?: PageRow; onDone: (text: string) => void; onDirty: () => void; existing?: string[] }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [slug, setSlug] = useState(page?.slug ?? '');
     const [title, setTitle] = useState(page?.title ?? '');
     const [bodyHtml, setBodyHtml] = useState(page?.body_html ?? '');
@@ -151,9 +156,11 @@ function PageEditor({ page, onDone, onDirty, existing = [] }: { page?: PageRow; 
                     {error}
                 </p>
             )}
+            {canEdit && (
             <Button className="self-end" disabled={saving} onClick={save}>
                 {saving ? '저장 중…' : '저장'}
             </Button>
+            )}
         </div>
     );
 }

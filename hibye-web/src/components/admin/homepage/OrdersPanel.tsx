@@ -14,6 +14,7 @@ import { cancelConfirmText, formatWon, isKcpCancel, ORDER_STATUS_LABEL, PAY_METH
 import { NoticeLine } from './HomepageTab';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { cancelOrder, orderAction, ordersPath, saveOrderMemo, shopErrorMessage } from './homepageApi';
 
 const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
@@ -207,6 +208,7 @@ function OrderDialog({ id, onClose, onChanged, onNotice }: { id: number; onClose
 }
 
 function OrderDetail({ order, onChanged, onStale, onNotice }: { order: OrderRow; onChanged: () => void; onStale: () => void; onNotice: (n: Notice) => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [memo, setMemo] = useState(order.adminMemo ?? '');
     const [reason, setReason] = useState('');
     const [cancelling, setCancelling] = useState(false);
@@ -295,26 +297,34 @@ function OrderDetail({ order, onChanged, onStale, onNotice }: { order: OrderRow;
                     관리자 메모 (고객에게 보이지 않음)
                     <textarea rows={3} maxLength={1000} value={memo} onChange={e => setMemo(e.target.value)} className={`${FIELD} font-normal`} />
                 </label>
+                {canEdit && (
                 <Button variant="secondary" className="self-end" disabled={busy} onClick={() => run(() => saveOrderMemo(order.id, memo), '메모를 저장했어요.')}>
                     메모 저장
                 </Button>
+                )}
             </div>
             <NoticeLine notice={notice} />
             <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
                 {order.status === 'awaiting_deposit' && (
+                    canEdit && (
                     <Button disabled={busy} onClick={() => run(() => orderAction(order.id, 'confirm-deposit'), '입금을 확인했어요.', onChanged)}>
                         입금 확인
                     </Button>
+                    )
                 )}
                 {order.status === 'paid' && (
+                    canEdit && (
                     <Button disabled={busy} onClick={() => run(() => orderAction(order.id, 'complete'), '완료 처리했어요.', onChanged)}>
                         완료 처리
                     </Button>
+                    )
                 )}
                 {canCancel && (
+                    canEdit && (
                     <Button variant="ghost" className="text-rejected-fg" disabled={busy} onClick={() => setCancelling(v => !v)}>
                         취소
                     </Button>
+                    )
                 )}
             </div>
             {cancelling && canCancel && (
@@ -329,9 +339,11 @@ function OrderDetail({ order, onChanged, onStale, onNotice }: { order: OrderRow;
                             KCP 상점관리자에서 이미 취소했어요 (상태만 바꿈)
                         </label>
                     )}
+                    {canEdit && (
                     <Button variant="ghost" className="self-end text-rejected-fg" disabled={busy} onClick={doCancel}>
                         주문 취소하기
                     </Button>
+                    )}
                 </div>
             )}
         </div>

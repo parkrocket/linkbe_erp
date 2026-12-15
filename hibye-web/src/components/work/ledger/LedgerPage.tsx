@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { accountGroups, groupTotals, SIDE_LABEL, type Account, type LedgerRow, type LedgerSummary, type Side } from '@/lib/ledger';
 import { kstDate } from '@/lib/schedule';
 import { formatWon } from '@/lib/shop';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { LedgerDialog } from './LedgerDialog';
 
 type ListResponse = { entries: LedgerRow[]; total: number; page: number; size: number; summary: LedgerSummary };
@@ -26,6 +27,7 @@ const Money = ({ n }: { n: number }) => <span className={`tabular-nums ${n < 0 ?
 
 // 매출/매입 장부 — 필터·요약·계정별 합계·목록·팝업
 export function LedgerPage() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     // 기본 연도는 KST 올해
     const [initial] = useState<Filters>(() => ({ year: kstDate(Date.now()).slice(0, 4), month: '', side: '', accountId: '', q: '' }));
     const [draft, setDraft] = useState<Filters>(initial);
@@ -64,10 +66,12 @@ export function LedgerPage() {
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">매출/매입</h1>
                     <p className="mt-1.5 text-sm text-muted">매출·매입 장부를 정리해요. 기간·구분·계정과목별로 합계를 봐요.</p>
                 </div>
+                {canEdit && (
                 <Button disabled={!accountsReady} onClick={() => setDialog('new')}>
                     <Plus aria-hidden className="size-4" />
                     새 장부
                 </Button>
+                )}
             </div>
 
             <form onSubmit={submit} className="flex flex-wrap items-center gap-2" role="search" aria-label="장부 검색">

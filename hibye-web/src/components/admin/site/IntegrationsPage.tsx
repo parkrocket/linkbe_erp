@@ -5,6 +5,7 @@ import { useApiData } from '@/components/dashboard/useApiData';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { apiFetch } from '@/lib/api';
 
 type Item = { key: string; title: string; state: 'ok' | 'setup' | 'soon'; desc: string; channels?: string[]; info?: [string, string][]; testable: boolean };
@@ -40,6 +41,7 @@ function Card({ item: i }: { item: Item }) {
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
     const [label, tone] = BADGE[i.state];
+    const canEdit = useCanEdit(); // 연결 테스트(Slack 시험 메시지)는 수정 권한
     const test = async () => {
         setBusy(true);
         setResult(null);
@@ -83,7 +85,7 @@ function Card({ item: i }: { item: Item }) {
                     {result.message}
                 </p>
             )}
-            {i.testable && (
+            {i.testable && canEdit && (
                 <Button variant="secondary" className="mt-auto self-start" disabled={busy} onClick={test}>
                     {busy ? '확인 중…' : '연결 테스트'}
                 </Button>

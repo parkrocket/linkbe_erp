@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD, PillTabs, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { dDay, JOB_GROUPS, JOB_STATUS_LABEL, JOB_STATUS_TONE, periodLabel, recruitErrorText, type Job, type JobStatus } from '@/lib/recruit';
 
 const SITE = 'https://linkbe.kr';
@@ -19,6 +20,7 @@ type Tab = JobStatus | '';
 
 // 채용공고 목록(피그마 '관리자PC_45-2') — 상태 탭·직군, 표(끌어서 순서·지원자·상태·⋯ 메뉴), 선택한 공고 마감·다시 열기·삭제
 export function JobList({ today }: { today: string }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const { state, reload, refresh } = useApiData<{ jobs: Job[]; counts: Record<'all' | JobStatus, number> }>('/api/admin/recruit/jobs', undefined, 'GET');
     const [tab, setTab] = useState<Tab>('');
@@ -88,9 +90,11 @@ export function JobList({ today }: { today: string }) {
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">채용</h1>
                     <p className="mt-1.5 text-sm text-muted">웹사이트 채용 메뉴에 올라가는 공고와 지원자를 관리해요.</p>
                 </div>
+                {canEdit && (
                 <Link href="/admin/recruit/new" className={buttonClass('primary', 'bg-ink! hover:bg-ink/85!')}>
                     채용공고 등록
                 </Link>
+                )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -237,15 +241,21 @@ export function JobList({ today }: { today: string }) {
 
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] text-muted">선택한 공고</span>
+                {canEdit && (
                 <Button variant="secondary" disabled={busy || !checked.length} onClick={() => setStatus(checked, 'closed')}>
                     마감하기
                 </Button>
+                )}
+                {canEdit && (
                 <Button variant="secondary" disabled={busy || !checked.length} onClick={() => setStatus(checked, 'open')}>
                     다시 열기
                 </Button>
+                )}
+                {canEdit && (
                 <Button variant="secondary" className="border-rejected-fg/40 text-rejected-fg" disabled={busy || !checked.length} onClick={() => remove(checked)}>
                     삭제
                 </Button>
+                )}
                 {order && (
                     <>
                         <span className="ml-auto text-[13px] text-pending-fg">순서를 바꿨어요.</span>

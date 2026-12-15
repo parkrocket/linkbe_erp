@@ -11,6 +11,7 @@ import { FIELD, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoticeLine } from './HomepageTab';
 import { Pager } from './Pager';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { homepageErrorMessage, customersPath, leaveCustomer, type Customer } from './homepageApi';
 
 const DAY = new Intl.DateTimeFormat('ko-KR', {
@@ -24,6 +25,7 @@ const TD = 'whitespace-nowrap';
 
 // 고객 회원 — 개인결제 사이트 가입자 목록·검색·대신 탈퇴 (비밀번호 기능 없음)
 export function CustomersPanel() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [input, setInput] = useState('');
     const [q, setQ] = useState('');
     const [page, setPage] = useState(1);
@@ -117,9 +119,11 @@ export function CustomersPanel() {
                                             <td className={TD}>{m.status === 'left' ? <Badge tone="neutral">탈퇴</Badge> : <Badge tone="approved">활동</Badge>}</td>
                                             <td className={`${TD} text-right`}>
                                                 {m.status === 'active' && (
+                                                    canEdit && (
                                                     <Button variant="secondary" disabled={busy} onClick={() => leave(m)}>
                                                         탈퇴
                                                     </Button>
+                                                    )
                                                 )}
                                             </td>
                                         </tr>

@@ -8,7 +8,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import type { RunAction } from './useAdminUsers';
 import { MemberDialog } from './MemberDialog';
 import { Ban, Trash2 } from 'lucide-react';
-import { blockIp, changeRole, changeStatus, deleteApplicant, joinedAt, STATUS_LABEL, STATUS_TONE, type AdminUser, type OrgLists } from './adminApi';
+import { useCanEdit } from '@/components/ui/CanEdit';
+import { blockIp, changeStatus, deleteApplicant, joinedAt, STATUS_LABEL, STATUS_TONE, type AdminUser, type OrgLists } from './adminApi';
 
 // 상태 탭(시안 '관리자PC_11_직원') — 재직 = 승인
 const FILTERS: { value: AdminUser['user_status'] | 'all'; label: string }[] = [
@@ -144,6 +145,7 @@ function IconActions({ user: u, run }: { user: AdminUser; run: RunAction }) {
 
 function MemberRow({ user: u, deptPos, isMe, run, onOpen }: { user: AdminUser; deptPos: string; isMe: boolean; run: RunAction; onOpen: () => void }) {
     const btn = 'px-3.5 py-2 text-[13px]';
+    const canEdit = useCanEdit(); // 보기 권한만이면 '보기'만, 상태 변경·차단·삭제 숨김
     return (
         <tr>
             <td className="px-4 py-3.5">
@@ -157,29 +159,19 @@ function MemberRow({ user: u, deptPos, isMe, run, onOpen }: { user: AdminUser; d
             </td>
             <td className="px-4 py-3.5 whitespace-nowrap">{deptPos || '-'}</td>
             <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">{joinedAt(u.user_datetime)}</td>
-            <td className="px-4 py-3.5">{u.user_role === 'admin' ? <Badge tone="info">관리자</Badge> : <Badge tone="neutral">직원</Badge>}</td>
+            <td className="px-4 py-3.5">{u.user_role === 'admin' ? <Badge tone="info">최고 관리자</Badge> : <Badge tone="neutral">직원</Badge>}</td>
             <td className="px-4 py-3.5">
                 <Badge tone={STATUS_TONE[u.user_status]}>{u.user_status === 'approved' ? '재직' : STATUS_LABEL[u.user_status]}</Badge>
             </td>
             <td className="px-4 py-3.5">
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button variant="secondary" className={btn} onClick={onOpen}>
-                        수정
+                        {canEdit ? '수정' : '보기'}
                     </Button>
-                    {isMe ? (
+                    {!canEdit ? null : isMe ? (
                         <span className="text-xs text-muted">자기 자신은 변경할 수 없어요</span>
                     ) : (
                         <>
-                            {u.user_status === 'approved' &&
-                                (u.user_role === 'admin' ? (
-                                    <Button variant="secondary" className={btn} onClick={() => run(() => changeRole(u.mb_no, 'member'), `${u.user_name}님의 관리자 권한을 해제했어요.`)}>
-                                        권한 해제
-                                    </Button>
-                                ) : (
-                                    <Button variant="secondary" className={btn} onClick={() => run(() => changeRole(u.mb_no, 'admin'), `${u.user_name}님을 관리자로 지정했어요.`)}>
-                                        관리자로 지정
-                                    </Button>
-                                ))}
                             {u.user_status === 'approved' && (
                                 <Button variant="secondary" className={`${btn} border-rejected-fg/40 text-rejected-fg`} onClick={() => run(() => changeStatus(u.mb_no, 'inactive'), `${u.user_name}님을 비활성화했어요.`)}>
                                     비활성화

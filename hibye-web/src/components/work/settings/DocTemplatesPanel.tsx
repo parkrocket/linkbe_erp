@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { groupTemplates, type Category, type DocTemplateSummary } from '@/lib/contract';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { DocTemplateEditor } from './DocTemplateEditor';
 
 export const KIND_LABEL = { estimate: '견적서', contract: '계약서' } as const;
@@ -14,6 +15,7 @@ type Editing = number | 'new' | { copyOf: number } | null;
 
 // 양식 — 그룹(기본·고객사)별 목록(종류·이름·분류·기본)과 편집 화면 전환
 export function DocTemplatesPanel({ categories, docTemplates, refresh }: { categories: Category[]; docTemplates: DocTemplateSummary[]; refresh: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [editing, setEditing] = useState<Editing>(null);
     const categoryName = (id: number | null) => (id == null ? '공통' : (categories.find(c => c.id === id)?.name ?? '(삭제된 분류)'));
     const grouped = groupTemplates(docTemplates);
@@ -28,7 +30,9 @@ export function DocTemplatesPanel({ categories, docTemplates, refresh }: { categ
             <section aria-label="양식 목록" className={`rounded-(--radius-card) bg-white p-5 lg:p-6 ${editing !== null ? 'max-lg:hidden' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[17px] font-bold">양식</h2>
+                    {canEdit && (
                     <Button onClick={() => setEditing('new')}>+ 새 양식</Button>
+                    )}
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-muted">고객사별 양식은 기존 양식을 열어 &apos;복사해서 새 양식&apos;으로 만들고 그룹에 고객사 이름을 적어요.</p>
                 {!docTemplates.length ? (

@@ -12,6 +12,7 @@ import { ApiError } from '@/lib/api';
 import { adminErrorMessage } from '@/lib/authMessages';
 import { balanceErrors, diffBalances, type BalanceDraft, type BalanceRow } from '@/lib/balance';
 import { saveBalances } from './adminApi';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { BalanceHistory, describeChange } from './BalanceHistory';
 
 type Kind = 'stip' | 'vaca';
@@ -22,6 +23,7 @@ const CURRENT: Record<Kind, (row: BalanceRow) => number | null> = {
 
 // 연차·휴가 탭 — 표에서 여러 명 덮어쓰기 → 사유 → 확인 → 한 번에 저장 (스펙 4장)
 export function BalancesTab() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 저장 막대 숨김
     const { state, reload } = useApiData<{ users?: BalanceRow[] }>('/api/admin/balances', undefined, 'GET');
     const [draft, setDraft] = useState<BalanceDraft>({});
     const [reason, setReason] = useState('');
@@ -128,7 +130,7 @@ export function BalancesTab() {
                 </ul>
             )}
 
-            {(changes.length > 0 || hasError) && (
+            {canEdit && (changes.length > 0 || hasError) && (
                 <div className="sticky bottom-0 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-3">
                     <span className="text-sm font-bold text-primary">{changes.length}명 변경됨</span>
                     <input

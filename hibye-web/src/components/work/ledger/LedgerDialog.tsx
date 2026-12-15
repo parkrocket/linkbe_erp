@@ -10,6 +10,7 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { formatMoneyInput, parseMoney, vat } from '@/lib/contract';
 import { accountGroups, nextTax, SIDE_LABEL, type Account, type LedgerDetail, type Side } from '@/lib/ledger';
 import { kstDate } from '@/lib/schedule';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { formatWon } from '@/lib/shop';
 
 const MAX_AMOUNT = 2_000_000_000;
@@ -70,6 +71,7 @@ export function LedgerDialog({
     onClose: () => void;
     onChanged: () => void;
 }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const isNew = target === 'new';
     const [loadError, setLoadError] = useState(false);
     const [loaded, setLoaded] = useState(isNew);
@@ -293,17 +295,21 @@ export function LedgerDialog({
                         <textarea rows={4} maxLength={5000} className={FIELD_CLASS} value={form.memo} onChange={e => set('memo', e.target.value)} />
                     </label>
                     {!isNew && (
+                        canEdit && (
                         <Button variant="ghost" className="self-start px-3 py-1.5 text-rejected-fg" disabled={busy} onClick={remove}>
                             이 장부 삭제
                         </Button>
+                        )
                     )}
                     <div className="grid grid-cols-2 gap-2">
                         <Button variant="secondary" disabled={busy} onClick={() => canClose() && onClose()}>
                             취소
                         </Button>
+                        {canEdit && (
                         <Button disabled={busy} onClick={save}>
                             {busy ? '저장 중…' : '저장'}
                         </Button>
+                        )}
                     </div>
                 </div>
             )}

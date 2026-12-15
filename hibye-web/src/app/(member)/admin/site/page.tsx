@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { SiteSettingsPage } from '@/components/admin/site/SiteSettingsPage';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '사이트 설정 — 관리 — hibye' };
@@ -19,5 +20,9 @@ export default function Page() {
 async function Body() {
     const access = await requireMenuPage('site');
     if (!access) return <NoPermission menu="site" />;
-    return <SiteSettingsPage />;
+    return (
+        <CanEdit value={access.canEdit}>
+            <SiteSettingsPage />
+        </CanEdit>
+    );
 }

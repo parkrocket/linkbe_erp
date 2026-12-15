@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { formatMoneyInput, parseMoney, type Category, type ItemTemplate } from '@/lib/contract';
 import { MoveButton } from './CategoriesPanel';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { deleteSetting, postSetting, settingsError, SETTINGS_API, type Notice } from './settingsApi';
 
 // 품목 문구 — 분류를 고르면 그 분류의 자주 쓰는 품목 목록 (계약 작성 때 불러다 씀)
@@ -65,6 +66,7 @@ const toDraft = (t: ItemTemplate): Draft => ({
 });
 
 function ItemList({ categoryId }: { categoryId: number }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const { state, reload, refresh } = useApiData<{ itemTemplates: ItemTemplate[] }>(`${SETTINGS_API}/item-templates?categoryId=${categoryId}`, undefined, 'GET');
     const [editing, setEditing] = useState<ItemTemplate | 'new' | null>(null);
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -136,7 +138,9 @@ function ItemList({ categoryId }: { categoryId: number }) {
         <>
             <NoticeLine notice={notice} />
             <div className="mb-3 flex justify-end">
+                {canEdit && (
                 <Button onClick={() => open('new')}>+ 품목 문구 추가</Button>
+                )}
             </div>
             {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
             {state.status === 'error' && <ErrorState onRetry={reload} />}
@@ -192,9 +196,11 @@ function ItemList({ categoryId }: { categoryId: number }) {
                                             >
                                                 <ChevronDown className="size-4" />
                                             </MoveButton>
+                                            {canEdit && (
                                             <Button variant="ghost" className="px-2 py-1" disabled={busy} onClick={() => remove(t)}>
                                                 삭제
                                             </Button>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
@@ -252,9 +258,11 @@ function ItemList({ categoryId }: { categoryId: number }) {
                         <Button variant="ghost" onClick={() => setEditing(null)}>
                             취소
                         </Button>
+                        {canEdit && (
                         <Button type="submit" disabled={busy}>
                             저장
                         </Button>
+                        )}
                     </div>
                 </form>
             </Modal>

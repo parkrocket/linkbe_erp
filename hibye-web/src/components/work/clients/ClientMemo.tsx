@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { apiFetch } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { clientErrorText, MAX_CLIENT_MEMO } from '@/lib/clients';
 
 const FIELD_CLASS = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft disabled:bg-surface';
 
 // 업체 메모 — 화면에 그대로 보이는 칸(저장은 암호화). 비밀번호는 항목의 비밀번호 칸에
 export function ClientMemo({ clientId, memo, unreadable, onChanged }: { clientId: number; memo: string | null; unreadable: boolean; onChanged: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const saved = memo ?? '';
     const [text, setText] = useState(saved);
     const [busy, setBusy] = useState(false);
@@ -58,9 +60,11 @@ export function ClientMemo({ clientId, memo, unreadable, onChanged }: { clientId
                         }}
                     />
                     <div className="mt-2 flex flex-wrap items-center gap-3">
+                        {canEdit && (
                         <Button disabled={busy || text === saved} onClick={save}>
                             {busy ? '저장 중…' : '메모 저장'}
                         </Button>
+                        )}
                         <span className="text-xs text-muted" role="status">
                             {done && text === saved ? '저장했어요.' : '메모는 화면에 그대로 보여요 — 비밀번호는 항목의 비밀번호 칸에 넣어 주세요'}
                         </span>

@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { emptyJobForm, EMPLOYMENT_TYPES, JOB_GROUPS, JOB_STATUS_LABEL, recruitErrorText, toJobForm, toJobPayload, type Job, type JobForm as Form } from '@/lib/recruit';
 
 const SITE = 'https://linkbe.kr';
@@ -33,6 +34,7 @@ function Loaded({ loadId, editing, saved }: { loadId: number; editing: boolean; 
 
 // 피그마 '관리자PC_45-1' — 왼쪽 기본 정보·공고 내용, 오른쪽 모집 기간·전형·제출 서류·지원 알림, 위쪽 미리보기·임시 저장·공고 게시
 function JobFormView({ job, initial, onSaved, saved }: { job?: Job; initial: Form; onSaved?: () => void; saved?: string }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const [form, setForm] = useState<Form>(initial);
     const [stageInput, setStageInput] = useState('');
@@ -81,13 +83,17 @@ function JobFormView({ job, initial, onSaved, saved }: { job?: Job; initial: For
                             미리보기 ↗
                         </a>
                     )}
+                    {canEdit && (
                     <Button variant="secondary" disabled={busy} onClick={() => save(false)}>
                         {published ? '저장' : '임시 저장'}
                     </Button>
+                    )}
                     {!published && (
+                        canEdit && (
                         <Button disabled={busy} className="bg-ink! hover:bg-ink/85!" onClick={() => save(true)}>
                             공고 게시
                         </Button>
+                        )
                     )}
                 </div>
             </div>

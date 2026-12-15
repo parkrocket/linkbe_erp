@@ -23,6 +23,7 @@ import {
     type OrgLists,
 } from './adminApi';
 import { MemberDialog } from './MemberDialog';
+import { useCanEdit } from '@/components/ui/CanEdit';
 
 const KIND_LABEL: Record<OrgKind, string> = { departments: '부서', positions: '직급' };
 type Act = (action: () => Promise<unknown>, doneText: string) => Promise<boolean>;
@@ -163,6 +164,7 @@ function OrgMembersDialog({
 
 function OrgList({ kind, items, act, onView }: { kind: OrgKind; items: OrgItem[]; act: Act; onView: View }) {
     const label = KIND_LABEL[kind];
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·순서·이름·삭제 숨김
     const [name, setName] = useState('');
 
     const add = async (event: FormEvent) => {
@@ -191,6 +193,7 @@ function OrgList({ kind, items, act, onView }: { kind: OrgKind; items: OrgItem[]
                     ))}
                 </ul>
             )}
+            {canEdit && (
             <form onSubmit={add} className="mt-2 flex gap-2">
                 <input
                     aria-label={`새 ${label} 이름`}
@@ -204,6 +207,7 @@ function OrgList({ kind, items, act, onView }: { kind: OrgKind; items: OrgItem[]
                     추가
                 </Button>
             </form>
+            )}
         </section>
     );
 }
@@ -223,6 +227,7 @@ function OrgRow({
     act: Act;
     onView: View;
 }) {
+    const canEdit = useCanEdit();
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(item.name);
 
@@ -271,6 +276,8 @@ function OrgRow({
                 {item.name}
                 <span className="ml-1.5 text-xs text-muted">{item.member_count}명</span>
             </button>
+            {canEdit && (
+            <>
             <IconButton
                 label={`${item.name} 위로`}
                 disabled={first}
@@ -299,6 +306,8 @@ function OrgRow({
                 >
                     삭제
                 </Button>
+            )}
+            </>
             )}
         </li>
     );

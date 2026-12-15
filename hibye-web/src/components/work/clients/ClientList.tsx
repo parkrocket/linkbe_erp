@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { clientErrorText, CLIENT_KIND_LABEL, validateClientName, type ClientKind, type ClientRow } from '@/lib/clients';
 
 const SELECT_CLASS =
@@ -25,6 +26,7 @@ const ListContext = createContext<{ refresh: () => void }>({ refresh: () => {} }
 export const useClientListRefresh = () => useContext(ListContext).refresh;
 
 export function ClientsShell({ children }: { children: ReactNode }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const pathname = usePathname();
     const selectedId = Number(pathname.split('/')[3]) || null;
@@ -69,10 +71,12 @@ export function ClientsShell({ children }: { children: ReactNode }) {
                         <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">거래처 접속정보</h1>
                         <p className="mt-1.5 text-sm text-muted">비밀번호·메모를 보거나 복사하면 누가 언제 봤는지 기록이 남아요.</p>
                     </div>
+                    {canEdit && (
                     <Button onClick={() => setCreating(true)}>
                         <Plus aria-hidden className="size-4" />
                         새 업체
                     </Button>
+                    )}
                 </div>
 
                 <div className={`flex flex-wrap items-center justify-between gap-2 ${selectedId ? 'max-lg:hidden' : ''}`}>

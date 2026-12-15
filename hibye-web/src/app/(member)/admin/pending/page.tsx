@@ -5,6 +5,7 @@ import { PendingScreen } from '@/components/admin/UserScreens';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '가입 승인 — 관리 — hibye' };
@@ -22,7 +23,7 @@ async function Body() {
     const access = await requireMenuPage('pending');
     if (!access) return <NoPermission menu="pending" />;
     return (
-        <>
+        <CanEdit value={access.canEdit}>
             <AdminHeading title="가입 승인" desc="회원가입 신청을 확인하고 승인해요. 승인된 계정만 들어올 수 있어요. 모든 조치는 #hibye-관리에 기록돼요." />
             <PendingScreen />
             {/* 시안 '관리자PC_10_가입_승인' 아래 안내 — 지금 동작 기준 */}
@@ -33,6 +34,6 @@ async function Body() {
                     <li>· 거절한 이메일로는 다시 가입할 수 없어요. 필요하면 &apos;직원&apos; 화면에서 다시 승인하거나 신청을 삭제해요.</li>
                 </ul>
             </Card>
-        </>
+        </CanEdit>
     );
 }

@@ -5,11 +5,13 @@ import { Modal } from '@/components/leave/Modal';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { RunAction } from './useAdminUsers';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { changeStatus, joinedAt, type AdminUser } from './adminApi';
 
 // 가입 승인 탭 — 승인은 바로, 거절은 확인 후
 export function PendingTab({ users, run }: { users: AdminUser[]; run: RunAction }) {
     const [rejectTarget, setRejectTarget] = useState<AdminUser | null>(null);
+    const canEdit = useCanEdit(); // 보기 권한만이면 승인·거절 숨김
 
     if (!users.length) return <EmptyState message="승인을 기다리는 가입 신청이 없어요" />;
 
@@ -40,12 +42,14 @@ export function PendingTab({ users, run }: { users: AdminUser[]; run: RunAction 
                                 <td className="px-4 py-3.5 tabular-nums">{joinedAt(u.user_datetime)}</td>
                                 <td className="px-4 py-3.5">
                                     <div className="flex justify-end gap-2">
+                                        {canEdit && <>
                                         <Button className="px-4 py-2 text-[13px]" onClick={() => run(() => changeStatus(u.mb_no, 'approved'), `${u.user_name}님을 승인했어요.`)}>
                                             승인
                                         </Button>
                                         <Button variant="secondary" className="border-rejected-fg/40 px-4 py-2 text-[13px] text-rejected-fg" onClick={() => setRejectTarget(u)}>
                                             거절
                                         </Button>
+                                        </>}
                                     </div>
                                 </td>
                             </tr>

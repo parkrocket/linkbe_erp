@@ -5,6 +5,7 @@ import { Modal } from '@/components/leave/Modal';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { STATUS_LABEL, type SiteContract, type SiteContractStatus } from '@/lib/siteContract';
 
 const FIELD_CLASS = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft';
@@ -43,6 +44,7 @@ function errorText(e: unknown) {
 
 // 계약 팝업 — target이 'new'면 새 계약, 아니면 보기·수정·삭제(목록에서 받은 값 그대로 사용)
 export function SiteContractDialog({ target, onClose, onChanged }: { target: 'new' | SiteContract; onClose: () => void; onChanged: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const isNew = target === 'new';
     const [initial] = useState<Form>(() => (isNew ? EMPTY : toForm(target)));
     const [form, setForm] = useState<Form>(initial);
@@ -131,17 +133,21 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
                     />
                 </label>
                 {!isNew && (
+                    canEdit && (
                     <Button variant="ghost" className="self-start px-3 py-1.5 text-rejected-fg" disabled={busy} onClick={remove}>
                         이 계약 삭제
                     </Button>
+                    )
                 )}
                 <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" disabled={busy} onClick={() => canClose() && onClose()}>
                         취소
                     </Button>
+                    {canEdit && (
                     <Button disabled={busy} onClick={save}>
                         {busy ? '저장 중…' : isNew ? '등록' : '저장'}
                     </Button>
+                    )}
                 </div>
             </div>
         </Modal>

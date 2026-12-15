@@ -27,6 +27,7 @@ import { adminErrorMessage } from '@/lib/authMessages';
 import { LEAVE_TYPES, leaveLabel, type Holiday } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
 import type { LeaveType } from '@/lib/types';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { cancelLeaveByAdmin, type AdminUser, type OrgLists } from './adminApi';
 
 type Period = 'month' | 'year';
@@ -300,6 +301,7 @@ function LeaveList({
     compact?: boolean;
     onCancel: (leave: AdminLeave) => void;
 }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 대신 취소 숨김
     if (!rows.length) return <EmptyState message="해당하는 근태가 없어요" />;
     return (
         <ul className="divide-y divide-line">
@@ -317,7 +319,7 @@ function LeaveList({
                     <span className="ml-auto">
                         {/* 오늘 이후만 대신 취소 (서버도 지난 날짜 거절) */}
                         {r.date >= today ? (
-                            <Button variant="ghost" className="px-2 py-1 text-rejected-fg" onClick={() => onCancel(r)}>
+                            canEdit && <Button variant="ghost" className="px-2 py-1 text-rejected-fg" onClick={() => onCancel(r)}>
                                 대신 취소
                             </Button>
                         ) : (

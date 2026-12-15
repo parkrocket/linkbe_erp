@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PrintView } from '@/components/work/contract/PrintView';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { can } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: '견적서·계약서 인쇄 — hibye' };
@@ -32,8 +33,8 @@ async function Print({ params, searchParams }: Props) {
     // kind가 이상하면 견적서, template이 숫자가 아니면 기본 양식
     const templateId = /^\d+$/.test(template || '') ? Number(template) : null;
     return (
-        <>
+        <CanEdit value={can(user.perms, 'contracts', 'edit')}>
             <PrintView id={id} kind={kind === 'contract' ? 'contract' : 'estimate'} templateId={templateId} />
-        </>
+        </CanEdit>
     );
 }

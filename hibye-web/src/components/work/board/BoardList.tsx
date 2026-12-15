@@ -6,6 +6,7 @@ import { useApiData } from '@/components/dashboard/useApiData';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useCanEdit } from '@/components/ui/CanEdit';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 type Post = {
@@ -26,6 +27,7 @@ const SIZE = 20;
 
 // 바이럴 게시판 목록 — 검색·페이지 이동
 export function BoardList() {
+    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const [draft, setDraft] = useState('');
     const [q, setQ] = useState('');
     const [page, setPage] = useState(1);
@@ -53,9 +55,11 @@ export function BoardList() {
         <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-bold">바이럴</h1>
+                {canEdit && (
                 <Link href="/work/viral/new" className={buttonClass('primary')}>
                     글쓰기
                 </Link>
+                )}
             </div>
 
             <form

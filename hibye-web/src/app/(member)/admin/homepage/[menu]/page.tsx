@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { requireMenuPage } from '@/lib/adminPage';
 import { menuForPath } from '@/lib/perms';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { HOMEPAGE_MENUS, isHomepageMenu, type HomepageMenu } from '@/lib/adminNav';
 
 type Params = Promise<{ menu: string }>;
@@ -51,11 +52,11 @@ async function Body({ params }: { params: Params }) {
     if (!access) return <NoPermission menu={key} />;
     const [title, desc] = HEADINGS[menu];
     return (
-        <>
+        <CanEdit value={access.canEdit}>
             <AdminHeading title={title} desc={desc} />
             <div className="flex flex-col gap-4 lg:gap-5">
                 <HomepagePanel menu={menu} />
             </div>
-        </>
+        </CanEdit>
     );
 }

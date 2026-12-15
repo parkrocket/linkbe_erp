@@ -4,6 +4,7 @@ import { AdminHeading } from '@/components/admin/AdminHeading';
 import { MembersScreen } from '@/components/admin/UserScreens';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NoPermission } from '@/components/layout/NoPermission';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '직원 관리 — 관리 — hibye' };
@@ -22,9 +23,9 @@ async function Body() {
     if (!access) return <NoPermission menu="members" />;
     const { user } = access;
     return (
-        <>
+        <CanEdit value={access.canEdit}>
             <AdminHeading title="직원" desc="직원 정보·권한·상태를 관리해요. 모든 조치는 #hibye-관리에 기록돼요." />
             <MembersScreen myUserId={user.user_id} />
-        </>
+        </CanEdit>
     );
 }

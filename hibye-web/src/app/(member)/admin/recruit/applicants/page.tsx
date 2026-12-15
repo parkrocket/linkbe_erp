@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { ApplicantBoard } from '@/components/admin/recruit/ApplicantBoard';
 import { NoPermission } from '@/components/layout/NoPermission';
 import { requireMenuPage } from '@/lib/adminPage';
+import { CanEdit } from '@/components/ui/CanEdit';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = { title: '지원자 관리 — 관리 — hibye' };
@@ -22,5 +23,9 @@ async function Body({ searchParams }: { searchParams: Search }) {
     const access = await requireMenuPage('recruit');
     if (!access) return <NoPermission menu="recruit" />;
     const { job } = await searchParams;
-    return <ApplicantBoard jobId={job && /^[1-9]\d{0,9}$/.test(job) ? Number(job) : null} />;
+    return (
+        <CanEdit value={access.canEdit}>
+            <ApplicantBoard jobId={job && /^[1-9]\d{0,9}$/.test(job) ? Number(job) : null} />
+        </CanEdit>
+    );
 }
