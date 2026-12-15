@@ -16,12 +16,13 @@ Notification.visible = who => {
     return { sql: `(${parts.join(' OR ')}) AND n.created_at >= NOW() - INTERVAL ${DAYS} DAY`, params };
 };
 
-// 저장 — 같은 dedupeKey는 한 번만(INSERT IGNORE + UNIQUE)
+// 저장 — 같은 dedupeKey는 한 번만(INSERT IGNORE + UNIQUE). 새로 저장했으면 true
 Notification.add = async n => {
-    await pool.query(
+    const [r] = await pool.query(
         'INSERT IGNORE INTO lk_notification (cp_id, audience, target_mb_no, category, title, body, href, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [n.cpId ?? null, n.audience, n.targetMbNo ?? null, n.category, cut(n.title, 200), cut(n.body, 300), cut(n.href, 300), n.dedupeKey ?? null],
     );
+    return r.affectedRows > 0;
 };
 
 // 목록 — 최신순 size건(+1건 더 읽어 hasMore), before = 이 id보다 이전

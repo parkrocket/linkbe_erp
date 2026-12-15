@@ -14,9 +14,10 @@ async function notify(n) {
         if (!AUDIENCES.includes(n.audience) || !CATEGORIES.includes(n.category)) throw new Error(`bad notification ${n.audience}/${n.category}`);
         if (typeof n.href !== 'string' || !n.href.startsWith('/') || n.href.startsWith('//')) throw new Error('bad notification href');
         if (n.audience === 'user' && !n.targetMbNo) throw new Error('notification without target');
-        await Notification.add(n);
+        return await Notification.add(n); // 새로 저장했으면 true(같은 dedupeKey면 false)
     } catch (e) {
         console.error('notify failed:', e.message);
+        return false;
     }
 }
 

@@ -18,6 +18,7 @@ const port = 5000;
 const requestIp = require('request-ip');
 const { requireAuth } = require('./middlewares/requireAuth');
 const { requireMenu } = require('./middlewares/requireMenu');
+const { requireAdmin } = require('./middlewares/requireAdmin');
 const { keepRawBody } = require('./middlewares/verifySlack');
 
 app.use(cors()); // CORS 미들웨어 사용
@@ -108,6 +109,11 @@ app.use('/api/admin/recruit', requireMenu('recruit'), require('./routes/adminRec
 // 깨진 JSON은 /api/work에서만 400 Invalid JSON(다른 경로 동작은 그대로)
 const workRoutes = require('./routes/work');
 app.use('/api/work', workRoutes, workRoutes.jsonError);
+
+// 계정·권한 — 관리는 최고 관리자만, 권한 없음 화면(묶음 안내·요청)은 로그인 직원
+const permissionRoutes = require('./routes/permission');
+app.use('/api/admin/permissions', requireAdmin, permissionRoutes.admin);
+app.use('/api/permissions', permissionRoutes.member);
 
 // 관리 API — requireAuth(위 /api 전체) 뒤
 app.use('/api/admin', require('./routes/admin')); // 메뉴 권한은 라우터 안에서
