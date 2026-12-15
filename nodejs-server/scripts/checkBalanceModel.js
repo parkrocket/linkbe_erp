@@ -78,8 +78,8 @@ const input = changes => ({ cpId: 1, actorMbNo: 2, reason: '2027년 연차 부�
     assert.ok(/UPDATE lk_user SET user_stip = \?, user_vaca = \? WHERE mb_no = \? AND cp_id = \?/.test(updates()[0].sql));
     assert.deepStrictEqual(updates()[0].params, [15, 3, 3, 1]);
     assert.deepStrictEqual(logs().map(l => l.params), [
-        [1, 3, 2, 'admin', 2.5, 15, 0, 3, '2027년 연차 부여'],
-        [1, 4, 2, 'admin', 1, 1, 2, 5, '2027년 연차 부여'],
+        [1, 3, 2, 'admin', 2.5, 15, 0, 3, '2027년 연차 부여', null, null], // 끝 두 칸 = 접속 위치(요청 밖이라 null)
+        [1, 4, 2, 'admin', 1, 1, 2, 5, '2027년 연차 부여', null, null],
     ]);
     assert.strictEqual(queries.filter(q => q === 'COMMIT').length, 1);
 

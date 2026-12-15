@@ -1,4 +1,5 @@
 const pool = require('../config/dbPromise');
+const { ctx } = require('../utils/requestContext');
 
 // 권한 묶음 — 저장은 lk_perm_group(묶음)·lk_user_perm_group(사람↔묶음), 개별 조정은 lk_user.perm_override
 // 모든 조회·변경은 회사(cp_id) 범위. 상태 코드 오류는 { status } 를 붙여 throw(컨트롤러가 그대로 응답)
@@ -53,7 +54,7 @@ async function withTx(fn) {
 }
 
 const log = (conn, cpId, actorNo, type, id, summary, before, after) =>
-    conn.query('INSERT INTO lk_perm_log (cp_id, actor_mb_no, target_type, target_id, summary, before_json, after_json) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    conn.query('INSERT INTO lk_perm_log (cp_id, actor_mb_no, target_type, target_id, summary, before_json, after_json, ip, ua) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
         cpId,
         actorNo,
         type,
@@ -61,6 +62,8 @@ const log = (conn, cpId, actorNo, type, id, summary, before, after) =>
         summary.slice(0, 300),
         before == null ? null : JSON.stringify(before),
         after == null ? null : JSON.stringify(after),
+        ctx().ip, // 접속 위치(변경 기록)
+        ctx().ua,
     ]);
 
 Permission.createGroup = (cpId, actorNo, { name, perms }) =>

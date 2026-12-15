@@ -223,21 +223,21 @@ function reset(user = { mb_no: 5, cp_id: 1, user_name: '홍길동', user_stip: 5
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 90 }]]);
     await Apply.insertMany({ userId: 'me', dates: ['2026-11-20', '2026-11-18', '2026-11-19'], type: 'day' });
     assert.strictEqual(logs().length, 1);
-    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 2, 2, 2, '연차 신청 11/18, 11/19, 11/20']);
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 2, 2, 2, '연차 신청 11/18, 11/19, 11/20', null, null]);
     assert.ok(queries.indexOf(logs()[0]) < queries.indexOf('COMMIT'), '장부는 커밋 전에 기록');
     // 반차 0.5일
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 91 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'half' });
-    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.5, 2, 2, '반차 신청 11/03']);
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.5, 2, 2, '반차 신청 11/03', null, null]);
     // 반반차 0.25일 + 캘린더는 그날 16~18시(하루 종일 아님)
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 95 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'quarter' });
-    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.75, 2, 2, '반반차 신청 11/03']);
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 4.75, 2, 2, '반반차 신청 11/03', null, null]);
     assert.deepStrictEqual([lastEvent.start.dateTime, lastEvent.end.dateTime, lastEvent.summary], ['2026-11-03T16:00:00+09:00', '2026-11-03T18:00:00+09:00', '[홍길동] 반반차']);
     // 휴가는 user_vaca만 변화
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 92 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'vacation' });
-    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 5, 2, 1, '휴가 신청 11/03']);
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'apply', 5, 5, 2, 1, '휴가 신청 11/03', null, null]);
     // 재택은 차감이 없어 기록하지 않음
     reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 93 }]]);
     await Apply.insert({ userId: 'me', date: '2026-11-03', type: 'home' });
@@ -252,7 +252,7 @@ function reset(user = { mb_no: 5, cp_id: 1, user_name: '홍길동', user_stip: 5
     await Apply.cancel({ id: 7, userId: 'me' });
     assert.ok(ran(/FROM lk_user WHERE user_id = \? FOR UPDATE/), '취소도 사용자 행 잠금');
     assert.strictEqual(logs().length, 1);
-    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'cancel', 5, 5.5, 2, 2, '반차 취소 11/05']);
+    assert.deepStrictEqual(logs()[0].params, [1, 5, 5, 'cancel', 5, 5.5, 2, 2, '반차 취소 11/05', null, null]);
     // 취소 재택 → 기록 없음
     reset(undefined, [[/FROM lk_vacation/, [{ id: 8, user_id: 'me', type: 'home', calendar_id: null, md: '11/05' }]]]);
     await Apply.cancel({ id: 8, userId: 'me' });

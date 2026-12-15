@@ -54,8 +54,8 @@ const lee = { mb_no: 4, cp_id: 1, user_name: '이<b>신입', user_stip: null, us
     const updates = find(/UPDATE lk_user SET user_stip = COALESCE\(user_stip, 0\) \+ 1 WHERE mb_no = \?/);
     assert.deepStrictEqual(updates.map(u => u.params), [[3], [4]]);
     assert.deepStrictEqual(find(/INSERT INTO lk_balance_log/).map(l => l.params), [
-        [1, 3, 0, 'grant', 2, 3, 0, 0, '2026-11 월차 자동 부여'],
-        [1, 4, 0, 'grant', null, 1, null, null, '2026-11 월차 자동 부여'], // 잔여 NULL → 1
+        [1, 3, 0, 'grant', 2, 3, 0, 0, '2026-11 월차 자동 부여', null, null], // 크론은 접속 위치 없음
+        [1, 4, 0, 'grant', null, 1, null, null, '2026-11 월차 자동 부여', null, null], // 잔여 NULL → 1
     ]);
     assert.strictEqual(queries.filter(q => q === 'COMMIT').length, 1);
 

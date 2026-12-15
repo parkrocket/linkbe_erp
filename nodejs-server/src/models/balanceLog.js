@@ -1,4 +1,5 @@
 const pool = require('../config/dbPromise');
+const { ctx } = require('../utils/requestContext');
 
 // 잔여 장부(lk_balance_log) — 연차·휴가가 바뀌는 모든 경우(관리자 조정·신청·취소)를 1행씩 기록
 const BalanceLog = {};
@@ -9,8 +10,8 @@ const MEMO_MAX = 200; // 컬럼 VARCHAR(200)
 BalanceLog.insert = (conn, { cpId, mbNo, actorMbNo, kind, before, after, memo }) => {
     const text = memo.length > MEMO_MAX ? `${memo.slice(0, MEMO_MAX - 1)}…` : memo;
     return conn.query(
-        'INSERT INTO lk_balance_log (cp_id, mb_no, actor_mb_no, kind, stip_before, stip_after, vaca_before, vaca_after, memo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [cpId, mbNo, actorMbNo, kind, before.stip, after.stip, before.vaca, after.vaca, text],
+        'INSERT INTO lk_balance_log (cp_id, mb_no, actor_mb_no, kind, stip_before, stip_after, vaca_before, vaca_after, memo, ip, ua) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [cpId, mbNo, actorMbNo, kind, before.stip, after.stip, before.vaca, after.vaca, text, ctx().ip, ctx().ua], // 접속 위치(변경 기록)
     );
 };
 

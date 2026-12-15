@@ -7,6 +7,7 @@ const rateLimit = require('./rateLimit');
 const slack = require('./slack'); // 호출 시점 참조(점검에서 가짜 교체)
 const slackDm = require('./slackDm');
 const { escapeSlack } = require('./slackEscape');
+const Audit = require('../models/auditModel');
 
 const TTL_SEC = 180; // 번호 유효 3분
 const MAX_TRIES = 5; // 5번 틀리면
@@ -70,7 +71,7 @@ async function start(user, remember) {
 const load = async id => {
     const [rows] = await pool.query(
         `SELECT c.id, c.mb_no, c.code_hash, c.remember, c.attempts, c.resend_count, c.expires_at > NOW() AS alive, TIMESTAMPDIFF(SECOND, c.last_sent_at, NOW()) AS since,
-            u.user_id, u.user_name
+            u.user_id, u.user_name, u.cp_id
          FROM lk_login_challenge c JOIN lk_user u ON u.mb_no = c.mb_no WHERE c.id = ?`,
         [id],
     );
@@ -96,6 +97,7 @@ async function verify({ challenge, code }) {
         rateLimit.clear(failKey);
         await pool.query('DELETE FROM lk_login_challenge WHERE id = ?', [challenge]);
         rateLimit.hit(lockKey(row.user_id), 1, LOCK_MS);
+        await Audit.securityLog('2fa_lock', { cpId: row.cp_id ?? null, mbNo: row.mb_no, summary: `${row.user_name} — 2단계 인증 번호 ${MAX_TRIES}번 틀림, 10분 잠금` });
         await slack.sendSlackMessage('#hibye-관리', `🔐 ${escapeSlack(row.user_name)}님 계정 2단계 인증 번호가 ${MAX_TRIES}번 틀려 10분 동안 로그인을 막았어요`).catch(() => {});
         return { ok: false, error: 'Too many attempts' };
     }

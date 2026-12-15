@@ -8,6 +8,8 @@ const ipBlock = require('./ipBlock');
 const slack = require('./slack'); // 호출 시점 참조(점검에서 가짜 교체)
 const slackDm = require('./slackDm');
 const { notify } = require('./notify');
+const { deviceName } = require('./requestContext'); // User-Agent → '브라우저 / OS'
+const Audit = require('../models/auditModel');
 
 const DEFAULTS = { autoBlock: true, maxFails: 5, windowMin: 15, blockMin: 30, newDeviceAlert: true };
 const ACCOUNT_MAX = 10; // 같은 계정 실패 한도(IP를 바꿔 가며 시도하는 경우)
@@ -69,6 +71,7 @@ async function onFail(rawIp, email) {
             [ip, s.blockMin],
         );
         await ipBlock.invalidate();
+        await Audit.securityLog('ip_block', { summary: `로그인 실패 반복 — IP ${ip} ${s.blockMin}분 자동 차단` });
         await slack.sendSlackMessage('#hibye-관리', `⚠️ 로그인 실패가 반복돼 IP ${ip}를 ${s.blockMin}분 동안 막았어요(사이트 설정 › 보안에서 해제 가능)`).catch(() => {});
     } catch (e) {
         console.error('login protect fail:', e.message);
@@ -81,12 +84,6 @@ function onSuccess(rawIp, email) {
     if (ip) rateLimit.clear(`loginfail:ip:${ip}`);
 }
 
-// User-Agent → '브라우저 / OS' (대략)
-function deviceName(ua = '') {
-    const browser = /Edg\//.test(ua) ? 'Edge' : /Whale\//.test(ua) ? 'Whale' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '브라우저';
-    const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
-    return os ? `${browser} / ${os}` : browser;
-}
 const cookieOf = (req, name) => {
     const m = String(req.headers?.cookie ?? '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
     return m ? decodeURIComponent(m[1]) : '';

@@ -29,7 +29,7 @@ const fakeConn = () => {
     assert.strictEqual(conn.calls.length, 1);
     assert.strictEqual(poolCalls.length, 0, 'pool이 아니라 전달한 conn 사용');
     assert.ok(/INSERT INTO lk_balance_log/.test(conn.calls[0].sql));
-    assert.deepStrictEqual(conn.calls[0].params, [1, 5, 2, 'admin', 2.5, 15, 0, 3, '2027년 연차 부여']);
+    assert.deepStrictEqual(conn.calls[0].params, [1, 5, 2, 'admin', 2.5, 15, 0, 3, '2027년 연차 부여', null, null]); // 끝 두 칸 = 접속 위치(요청 밖이라 null)
 
     // insert: 메모 200자 초과는 잘라서 저장 (VARCHAR(200) 오류로 신청이 실패하지 않게)
     const long = fakeConn();

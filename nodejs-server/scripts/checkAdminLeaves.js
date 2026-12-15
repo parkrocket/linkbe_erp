@@ -45,7 +45,7 @@ const input = { id: 7, cpId: 1, actorMbNo: 1, reason: '날짜 잘못 신청' };
     assert.ok(find(/DELETE FROM lk_vacation WHERE id = \?/).length === 1);
     const restore = find(/UPDATE lk_user SET user_stip = user_stip \+ \?/)[0];
     assert.deepStrictEqual(restore.params, [1, 'kim@x']);
-    assert.deepStrictEqual(find(/INSERT INTO lk_balance_log/)[0].params, [1, 3, 1, 'cancel', 4, 5, 1, 1, '연차 취소 11/05 (관리자: 날짜 잘못 신청)']);
+    assert.deepStrictEqual(find(/INSERT INTO lk_balance_log/)[0].params, [1, 3, 1, 'cancel', 4, 5, 1, 1, '연차 취소 11/05 (관리자: 날짜 잘못 신청)', null, null]);
     assert.ok(queries.includes('COMMIT'));
     assert.deepStrictEqual(calendarCalls, ['delete:evt-7']);
 

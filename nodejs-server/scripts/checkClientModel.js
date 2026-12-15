@@ -35,7 +35,7 @@ const lockedThenLogged = (cp, id, log) => {
     assert.ok(calls.every(c => c.tx), '트랜잭션 밖 SQL');
     const last = calls[calls.length - 1];
     assert.ok(/^INSERT INTO wk_credential_log/.test(last.sql), '기록 없음');
-    assert.deepStrictEqual(last.params, [cp, id, log.credentialId ?? null, log.fileId ?? null, log.target, log.action, 7, '홍길동']);
+    assert.deepStrictEqual(last.params, [cp, id, log.credentialId ?? null, log.fileId ?? null, log.target, log.action, 7, '홍길동', null, null]); // 끝 두 칸 = 접속 위치(요청 밖이라 null)
     assert.deepStrictEqual(events, ['begin', 'commit', 'release']);
 };
 
@@ -139,7 +139,7 @@ const lockedThenLogged = (cp, id, log) => {
     assert.strictEqual(await Client.create(1, { kind: 'client', name: '테스트업체' }, actor), 9);
     assert.ok(/^INSERT INTO wk_client \(cp_id, kind, name\)/.test(calls[0].sql));
     assert.deepStrictEqual(calls[0].params, [1, 'client', '테스트업체']);
-    assert.deepStrictEqual(calls[1].params, [1, 9, null, null, 'client', 'create', 7, '홍길동']);
+    assert.deepStrictEqual(calls[1].params, [1, 9, null, null, 'client', 'create', 7, '홍길동', null, null]);
     assert.deepStrictEqual(events, ['begin', 'commit', 'release']);
 
     reset([found, ok]);
@@ -257,7 +257,7 @@ const lockedThenLogged = (cp, id, log) => {
     // ---- 기록(보기·복사·내려받기): pool에 바로 ----
     reset([ok]);
     await CredentialLog.insert(null, { cpId: 1, clientId: 5, credentialId: 3, target: 'secret', action: 'copy', actor });
-    assert.deepStrictEqual(calls[0].params, [1, 5, 3, null, 'secret', 'copy', 7, '홍길동']);
+    assert.deepStrictEqual(calls[0].params, [1, 5, 3, null, 'secret', 'copy', 7, '홍길동', null, null]);
     assert.strictEqual(calls[0].tx, false);
 
     console.log('checkClientModel ✅');

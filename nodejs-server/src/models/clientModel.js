@@ -1,4 +1,5 @@
 const pool = require('../config/dbPromise');
+const { ctx } = require('../utils/requestContext'); // 기록의 접속 위치(IP·브라우저)
 
 // 거래처 접속정보(wk_client·wk_client_credential·wk_file·wk_credential_log) — 값은 바인딩.
 // wk_client_credential에는 cp_id가 없으므로 항목·첨부·기록은 언제나 cp_id로 확인한 업체(client_id) 범위에서만 다룸:
@@ -17,8 +18,8 @@ const MAX_FILES = 20;
 // 기록 한 줄 — db는 트랜잭션 연결(쓰기와 함께) 또는 null(pool: 보기·복사·내려받기)
 CredentialLog.insert = (db, { cpId, clientId, credentialId = null, fileId = null, target, action, actor }) =>
     (db || pool).query(
-        'INSERT INTO wk_credential_log (cp_id, client_id, credential_id, file_id, target, action, actor_no, actor_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [cpId, clientId, credentialId, fileId, target, action, actor.no, actor.name],
+        'INSERT INTO wk_credential_log (cp_id, client_id, credential_id, file_id, target, action, actor_no, actor_name, ip, ua) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [cpId, clientId, credentialId, fileId, target, action, actor.no, actor.name, ctx().ip, ctx().ua], // 접속 위치(변경 기록)
     );
 
 // 최근 30건 — 지운 항목은 이름 없음(NULL)
