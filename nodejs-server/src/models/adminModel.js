@@ -5,7 +5,7 @@ const Admin = {};
 
 // dept_id·position_id: 조직 탭 소속 명단용 (개인정보 아님)
 // last_login_ip·at: 가입·로그인 때 기록한 마지막 접속(관리자 화면의 IP 차단용 — 관리자 API에서만)
-const SAFE_COLUMNS = "mb_no, user_id, user_name, user_phone, user_role, user_status, user_datetime, dept_id, position_id, homepage_access, work_doc_access, expense_approver, client_secret_access, last_login_ip, DATE_FORMAT(last_login_at, '%Y-%m-%d %H:%i') AS last_login_at";
+const SAFE_COLUMNS = "mb_no, user_id, user_name, user_phone, user_role, user_status, user_datetime, dept_id, position_id, last_login_ip, DATE_FORMAT(last_login_at, '%Y-%m-%d %H:%i') AS last_login_at";
 // 직원 관리 목록 순서: 승인 대기 → 승인 → 비활성 → 거절
 const STATUS_ORDER = "FIELD(user_status, 'pending', 'approved', 'inactive', 'rejected')";
 
