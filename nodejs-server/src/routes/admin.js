@@ -29,4 +29,9 @@ router.post('/org/:kind/:id/move', admin.orgMove);
 router.delete('/org/:kind/:id', admin.orgDelete);
 router.post('/client-secret-key/reveal', secretKey.reveal);
 
+// 사이트 설정(회사 정보·검색 노출) — 관리자만(이 라우터는 requireAdmin 뒤)
+const siteSetting = require('../controllers/siteSettingController');
+router.get('/site-settings', siteSetting.get);
+router.post('/site-settings', siteSetting.save);
+
 module.exports = router;

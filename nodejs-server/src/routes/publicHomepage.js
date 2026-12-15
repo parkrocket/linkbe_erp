@@ -16,6 +16,7 @@ router.get('/faqs', ctrl.listFaqs);
 router.get('/popups', ctrl.listPopups);
 router.get('/pages/:slug', ctrl.getPage);
 router.get('/files/:id', ctrl.getFile);
+router.get('/site', require('../controllers/siteSettingController').publicSite); // 회사 정보·검색 문구(사이트 설정)
 router.post('/inquiries/:kind', attachments, ctrl.createInquiry);
 
 // 채용 — 모집 중 공고·지원(이력서 resume 1개 필수 + files 최대 2개, 각 10MB)
