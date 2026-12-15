@@ -4,11 +4,12 @@ import { AdminHeading } from '@/components/admin/AdminHeading';
 import { BlockedIpsPanel } from '@/components/admin/BlockedIpsPanel';
 import { LoginProtectCard } from '@/components/admin/LoginProtectCard';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '차단 IP — 관리 — hibye' };
 
-// /admin/blocked-ips — 관리자 전용 (홈페이지 권한자는 문의함으로)
+// /admin/blocked-ips — site 메뉴 권한(requireMenuPage)
 export default function Page() {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -18,7 +19,8 @@ export default function Page() {
 }
 
 async function Body() {
-    await requireAdminPage();
+    const access = await requireMenuPage('site');
+    if (!access) return <NoPermission menu="site" />;
     return (
         <>
             <AdminHeading title="사이트 설정" desc="hibye.kr 접속·로그인 보안을 관리해요. 관리자만 바꿀 수 있어요." />

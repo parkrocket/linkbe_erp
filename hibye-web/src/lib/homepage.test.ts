@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canManageHomepage, kstInput, pageCount, validatePopupForm, validatePostForm, type PopupForm, type PostForm } from './homepage';
-
-describe('canManageHomepage', () => {
-    it('관리자 또는 홈페이지 권한자', () => {
-        expect(canManageHomepage({ user_role: 'admin', homepage_access: 0 })).toBe(true);
-        expect(canManageHomepage({ user_role: 'member', homepage_access: 1 })).toBe(true);
-        expect(canManageHomepage({ user_role: 'member', homepage_access: 0 })).toBe(false);
-        expect(canManageHomepage({ user_role: 'member' })).toBe(false);
-    });
-});
+import { kstInput, pageCount, validatePopupForm, validatePostForm, type PopupForm, type PostForm } from './homepage';
 
 describe('kstInput', () => {
     it('서버 시각(ISO) → 한국 시간 입력값', () => {

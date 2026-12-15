@@ -3,11 +3,12 @@ import { Suspense } from 'react';
 import { AdminHeading } from '@/components/admin/AdminHeading';
 import { MembersScreen } from '@/components/admin/UserScreens';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '직원 관리 — 관리 — hibye' };
 
-// /admin/members — 관리자 전용 (홈페이지 권한자는 문의함으로)
+// /admin/members — members 메뉴 권한(requireMenuPage)
 export default function Page() {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -17,7 +18,9 @@ export default function Page() {
 }
 
 async function Body() {
-    const user = await requireAdminPage();
+    const access = await requireMenuPage('members');
+    if (!access) return <NoPermission menu="members" />;
+    const { user } = access;
     return (
         <>
             <AdminHeading title="직원" desc="직원 정보·권한·상태를 관리해요. 모든 조치는 #hibye-관리에 기록돼요." />

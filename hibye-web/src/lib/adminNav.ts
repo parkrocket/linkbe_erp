@@ -1,6 +1,4 @@
-import { canManageHomepage } from './homepage';
-import type { User } from './types';
-import { canClientSecret, canWorkDoc } from './workDoc';
+import { can, type Perms } from './perms';
 // 관리 화면 메뉴 — 묶음·주소·이름·권한을 한 곳에서 (사이드 메뉴·모바일 선택 상자·예전 주소 이동이 함께 씀)
 
 export const HOMEPAGE_MENUS = [
@@ -38,22 +36,11 @@ export type NavTab = { href: string; label: string };
 // tabs: 한 메뉴 안의 여러 화면(화면 위 탭으로 이동) — 메뉴는 그 화면들 어디서든 선택 표시
 export type NavItem = { href: string; label: string; badge?: NavBadge; tabs?: NavTab[] };
 export type NavGroup = { title: string; items: NavItem[] };
-export type NavPerms = { admin: boolean; homepage: boolean; workDoc: boolean; clientSecret: boolean };
-
-// 로그인 사용자 → 메뉴 권한(관리자는 모든 권한을 가진 것으로 봄 — 서버 requireAuth와 같은 기준)
-export function permsOf(u: Pick<User, 'user_role' | 'homepage_access' | 'work_doc_access' | 'client_secret_access'>): NavPerms {
-    const role = { user_role: u.user_role ?? 'member' };
-    return {
-        admin: u.user_role === 'admin',
-        homepage: canManageHomepage({ ...role, homepage_access: u.homepage_access }),
-        workDoc: canWorkDoc({ ...role, work_doc_access: u.work_doc_access }),
-        clientSecret: canClientSecret({ ...role, client_secret_access: u.client_secret_access }),
-    };
-}
-
 const hp = (key: HomepageMenu): NavTab => ({ href: `/admin/homepage/${key}`, label: HOMEPAGE_MENUS.find(m => m.key === key)!.label });
 
-export function navFor(p: NavPerms): NavGroup[] {
+// 보기 권한이 있는 메뉴만, 빈 묶음은 뺌 (perms = 로그인 응답 user.perms — 서버 requireAuth와 같은 계산)
+export function navFor(p: Perms): NavGroup[] {
+    const pick = (items: [boolean, NavItem][]) => items.filter(([ok]) => ok).map(([, item]) => item);
     const groups: NavGroup[] = [
         {
             title: '내 업무',
@@ -61,55 +48,54 @@ export function navFor(p: NavPerms): NavGroup[] {
                 { href: '/', label: '홈' },
                 { href: '/vaca', label: '근태' },
                 { href: '/calendar', label: '일정' },
-                { href: '/work/expense', label: '경비', badge: 'expense' },
-                ...(p.workDoc
-                    ? [
-                          { href: '/work/contracts', label: '견적·계약서' },
-                          { href: '/work/ledger', label: '매출/매입' },
-                          { href: '/work/site-contracts', label: '계약 관리' },
-                      ]
-                    : []),
-                ...(p.clientSecret ? [{ href: '/work/clients', label: '거래처 접속정보' }] : []),
+                { href: '/work/expense', label: '경비', badge: 'expense' }, // 내 경비는 누구나, 전체 보기·승인은 경비 권한
+                ...pick([
+                    [can(p, 'contracts'), { href: '/work/contracts', label: '견적·계약서' }],
+                    [can(p, 'ledger'), { href: '/work/ledger', label: '매출/매입' }],
+                    [can(p, 'siteContracts'), { href: '/work/site-contracts', label: '계약 관리' }],
+                    [can(p, 'clients'), { href: '/work/clients', label: '거래처 접속정보' }],
+                ]),
             ],
         },
-    ];
-    if (p.homepage)
-        groups.push({
+        {
             title: '웹사이트',
-            items: [
-                { href: hp('inquiries').href, label: '문의', badge: 'inquiries' },
-                { href: hp('orders').href, label: '개인결제', badge: 'orders', tabs: [hp('orders'), hp('products'), hp('customers')] },
+            items: pick([
+                [can(p, 'inquiries'), { href: hp('inquiries').href, label: '문의', badge: 'inquiries' }],
+                [can(p, 'shop'), { href: hp('orders').href, label: '개인결제', badge: 'orders', tabs: [hp('orders'), hp('products'), hp('customers')] }],
                 // 채용 — 공고 목록·등록(/admin/recruit, /new, /<id>)과 지원자 관리
-                { href: '/admin/recruit', label: '채용', badge: 'recruit', tabs: [{ href: '/admin/recruit', label: '채용공고' }, { href: '/admin/recruit/applicants', label: '지원자 관리' }] },
-                { href: hp('notice').href, label: '게시판', tabs: [hp('notice'), hp('portfolio'), hp('faq')] },
-                { href: hp('popup').href, label: '팝업·안내 페이지', tabs: [hp('popup'), hp('pages')] },
-            ],
-        });
-    if (p.admin)
-        groups.push(
-            {
-                title: '직원',
-                items: [
-                    { href: '/admin/pending', label: '가입 승인', badge: 'pending' },
-                    { href: '/admin/members', label: '직원' },
-                    { href: '/admin/leaves', label: '근태 현황' },
-                    { href: '/admin/balances', label: '연차·휴가' },
-                    { href: '/admin/org', label: '조직' },
-                ],
-            },
-            {
-                title: '설정',
-                items: [
-                    { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/site/integrations', label: '연동' }, { href: '/admin/blocked-ips', label: '보안' }] },
+                [can(p, 'recruit'), { href: '/admin/recruit', label: '채용', badge: 'recruit', tabs: [{ href: '/admin/recruit', label: '채용공고' }, { href: '/admin/recruit/applicants', label: '지원자 관리' }] }],
+                [can(p, 'board'), { href: hp('notice').href, label: '게시판', tabs: [hp('notice'), hp('portfolio'), hp('faq')] }],
+                [can(p, 'popup'), { href: hp('popup').href, label: '팝업·안내 페이지', tabs: [hp('popup'), hp('pages')] }],
+            ]),
+        },
+        {
+            title: '직원',
+            items: pick([
+                [can(p, 'pending'), { href: '/admin/pending', label: '가입 승인', badge: 'pending' }],
+                [can(p, 'members'), { href: '/admin/members', label: '직원' }],
+                [can(p, 'leaves'), { href: '/admin/leaves', label: '근태 현황' }],
+                [can(p, 'balances'), { href: '/admin/balances', label: '연차·휴가' }],
+                [can(p, 'org'), { href: '/admin/org', label: '조직' }],
+            ]),
+        },
+        {
+            title: '설정',
+            items: pick([
+                [can(p, 'site'), { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/site/integrations', label: '연동' }, { href: '/admin/blocked-ips', label: '보안' }] }],
+                [
+                    can(p, 'workSettings'),
                     {
                         href: '/admin/work/categories',
                         label: '업무 설정',
-                        tabs: [...WORK_SETTINGS.map(m => ({ href: `/admin/work/${m.key}`, label: m.label })), { href: '/admin/security', label: '암호화 키' }],
+                        // 암호화 키는 최고 관리자만(계정·권한과 같은 기준)
+                        tabs: [...WORK_SETTINGS.map(m => ({ href: `/admin/work/${m.key}`, label: m.label })), ...(can(p, 'accounts') ? [{ href: '/admin/security', label: '암호화 키' }] : [])],
                     },
                 ],
-            },
-        );
-    return groups;
+                [can(p, 'accounts'), { href: '/admin/accounts', label: '계정·권한', tabs: [{ href: '/admin/accounts', label: '직원 계정' }, { href: '/admin/accounts/groups', label: '권한 묶음' }] }],
+            ]),
+        },
+    ];
+    return groups.filter(g => g.items.length > 0);
 }
 
 // 메뉴가 지금 주소를 담당하는지 — 홈('/')은 정확히 그 주소, 나머지는 하위 주소·탭 화면까지

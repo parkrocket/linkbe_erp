@@ -6,7 +6,8 @@ import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SettingsPanel } from '@/components/work/settings/SettingsPage';
 import { isWorkSettingsTab } from '@/lib/adminNav';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 type Params = Promise<{ tab: string }>;
 
@@ -22,7 +23,8 @@ export default function Page({ params }: { params: Params }) {
 }
 
 async function Body({ params }: { params: Params }) {
-    await requireAdminPage();
+    const access = await requireMenuPage('workSettings');
+    if (!access) return <NoPermission menu="workSettings" />;
     const { tab } = await params;
     if (!isWorkSettingsTab(tab)) notFound();
     return (

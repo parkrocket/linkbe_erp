@@ -126,13 +126,14 @@ const runMiddleware = (mw, req) =>
         assert.strictEqual(ar.body.isAuth, false, status);
         assert.strictEqual(ar.body.error, 'Account not active');
     }
-    User.findByEmail = (id, cb) => cb(null, { user_id: id, user_name: '홍', user_password: 'hash', user_status: 'approved' });
+    User.findByEmail = (id, cb) => cb(null, { user_id: id, user_name: '홍', user_password: 'hash', user_status: 'approved', user_role: 'member', perm_override: { ledger: 'view' } });
     const okAuth = fakeRes();
     await new Promise(resolve => {
         okAuth.json = b => ((okAuth.body = b), resolve(), okAuth);
         userController.auth({ body: { x_auth: token } }, okAuth);
     });
     assert.strictEqual(okAuth.body.isAuth, true);
+    assert.deepStrictEqual([okAuth.body.user.perms.ledger, okAuth.body.user.perms.home, okAuth.body.user.perms.accounts], ['view', 'edit', undefined], '화면용 메뉴 권한');
 
     // refresh: 요청 바디의 userId가 아닌 토큰 주인(req.userId)으로 조회
     let refreshedId;

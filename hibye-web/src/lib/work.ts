@@ -1,6 +1,5 @@
-// 업무(경비 등) 공통 — 이름표·입력 검사·권한 판단 (서버 workExpenseController 응답 모양)
+// 업무(경비 등) 공통 — 이름표·입력 검사 (서버 workExpenseController 응답 모양)
 import { digitsOnly } from './shop';
-import type { User } from './types';
 
 export const EXPENSE_CATEGORY_LABEL = {
     server: '서버/도메인',
@@ -41,10 +40,6 @@ export type ExpenseItem = {
     createdAt: string;
 };
 export type ExpenseDetail = ExpenseItem & { body: string; history: string };
-
-// 관리자는 승인 권한을 가진 것으로 봄
-export const canApproveExpense = (user: Pick<User, 'user_role' | 'expense_approver'>) =>
-    user.user_role === 'admin' || Number(user.expense_approver) === 1;
 
 export type ExpenseForm = { spentOn: string; category: ExpenseCategory | ''; amount: string; title: string; body: string };
 

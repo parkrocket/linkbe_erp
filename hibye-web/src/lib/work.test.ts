@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canApproveExpense, sumWonInText, EXPENSE_STATUS_LABEL, shiftMonth, toExpensePayload, validateExpenseForm, type ExpenseForm } from './work';
+import { sumWonInText, EXPENSE_STATUS_LABEL, shiftMonth, toExpensePayload, validateExpenseForm, type ExpenseForm } from './work';
 
 const ok: ExpenseForm = { spentOn: '2026-11-03', category: 'etc', amount: '12,000', title: '테스트', body: '' };
 
@@ -18,14 +18,6 @@ describe('validateExpenseForm', () => {
         expect(validateExpenseForm({ ...ok, amount: '2000000001' }).amount).toBeTruthy();
         expect(validateExpenseForm({ ...ok, title: 'a'.repeat(101) }).title).toBeTruthy();
         expect(validateExpenseForm({ ...ok, body: 'a'.repeat(5001) }).body).toBeTruthy();
-    });
-});
-
-describe('canApproveExpense', () => {
-    it('관리자나 승인 권한자만 true', () => {
-        expect(canApproveExpense({ user_role: 'admin', expense_approver: 0 })).toBe(true);
-        expect(canApproveExpense({ user_role: 'member', expense_approver: 1 })).toBe(true);
-        expect(canApproveExpense({ user_role: 'member' })).toBe(false);
     });
 });
 

@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/userModel');
+const Permission = require('../models/permissionModel');
+const { effectivePerms } = require('../utils/permissions');
 const secretKey = process.env.JWT_SECRET_KEY;
 
 const { toSafeUser } = require('../utils/safeUser');
@@ -151,7 +153,13 @@ exports.auth = (req, res) => {
             if (isRevoked(decoded.iat, user.pw_changed_at)) {
                 return res.status(200).json({ isAuth: false, error: 'Session expired' });
             }
-            return res.json({ isAuth: true, user: toSafeUser(user) });
+            // 화면은 이 perms(메뉴별 보기/수정)만 보고 메뉴·페이지·버튼을 정함 — requireAuth와 같은 계산
+            Permission.groupsFor(user.mb_no, user.cp_id)
+                .then(groups => res.json({ isAuth: true, user: { ...toSafeUser(user), perms: effectivePerms({ isSuper: user.user_role === 'admin', groups, override: user.perm_override }) } }))
+                .catch(e => {
+                    console.error('auth perms lookup failed:', e.message);
+                    res.status(200).json({ isAuth: false, error: 'Database query error' });
+                });
         });
     });
 };

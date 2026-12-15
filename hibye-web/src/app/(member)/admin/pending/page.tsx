@@ -4,11 +4,12 @@ import { AdminHeading } from '@/components/admin/AdminHeading';
 import { PendingScreen } from '@/components/admin/UserScreens';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '가입 승인 — 관리 — hibye' };
 
-// /admin/pending — 관리자 전용 (홈페이지 권한자는 문의함으로)
+// /admin/pending — pending 메뉴 권한(requireMenuPage)
 export default function Page() {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -18,7 +19,8 @@ export default function Page() {
 }
 
 async function Body() {
-    await requireAdminPage();
+    const access = await requireMenuPage('pending');
+    if (!access) return <NoPermission menu="pending" />;
     return (
         <>
             <AdminHeading title="가입 승인" desc="회원가입 신청을 확인하고 승인해요. 승인된 계정만 들어올 수 있어요. 모든 조치는 #hibye-관리에 기록돼요." />

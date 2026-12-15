@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { ExpensePage } from '@/components/work/ExpensePage';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { getCurrentUser } from '@/lib/auth';
-import { canApproveExpense } from '@/lib/work';
+import { can } from '@/lib/perms';
 
 export const metadata: Metadata = { title: '경비 — hibye' };
 
@@ -23,7 +23,7 @@ async function Expense() {
     if (!user) redirect('/login?redirect=/work/expense');
     return (
         <>
-            <ExpensePage canApprove={canApproveExpense(user)} />
+            <ExpensePage canApprove={can(user.perms, 'expense', 'edit')} />
         </>
     );
 }

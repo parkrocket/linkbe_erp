@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { JobFormLoader } from '@/components/admin/recruit/JobForm';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = { title: '채용공고 수정 — 관리 — hibye' };
@@ -19,6 +21,8 @@ export default function Page({ params, searchParams }: { params: Params; searchP
 }
 
 async function Body({ params, searchParams }: { params: Params; searchParams: Search }) {
+    const access = await requireMenuPage('recruit');
+    if (!access) return <NoPermission menu="recruit" />;
     const { id } = await params;
     const { saved } = await searchParams;
     if (!/^[1-9]\d{0,9}$/.test(id)) notFound();

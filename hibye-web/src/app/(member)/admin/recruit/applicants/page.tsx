@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ApplicantBoard } from '@/components/admin/recruit/ApplicantBoard';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = { title: '지원자 관리 — 관리 — hibye' };
@@ -17,6 +19,8 @@ export default function Page({ searchParams }: { searchParams: Search }) {
 }
 
 async function Body({ searchParams }: { searchParams: Search }) {
+    const access = await requireMenuPage('recruit');
+    if (!access) return <NoPermission menu="recruit" />;
     const { job } = await searchParams;
     return <ApplicantBoard jobId={job && /^[1-9]\d{0,9}$/.test(job) ? Number(job) : null} />;
 }

@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BoardForm } from '@/components/work/board/BoardForm';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { can } from '@/lib/perms';
 import { getCurrentUser } from '@/lib/auth';
-import { canWorkDoc } from '@/lib/workDoc';
 
 export const metadata: Metadata = { title: '새 글 — hibye' };
 
@@ -24,7 +25,7 @@ export default function NewViralRoute() {
 async function NewViral() {
     const user = await getCurrentUser();
     if (!user) redirect('/login?redirect=/work/viral/new');
-    if (!canWorkDoc(user)) redirect('/work/expense');
+    if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     return (
         <>
             <main className="mx-auto w-full max-w-page flex-1 px-4 py-8">

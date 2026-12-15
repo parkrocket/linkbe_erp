@@ -4,6 +4,9 @@ import { Suspense } from 'react';
 import { AdminHeading } from '@/components/admin/AdminHeading';
 import { HomepagePanel } from '@/components/admin/homepage/HomepageTab';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
+import { menuForPath } from '@/lib/perms';
 import { HOMEPAGE_MENUS, isHomepageMenu, type HomepageMenu } from '@/lib/adminNav';
 
 type Params = Promise<{ menu: string }>;
@@ -31,7 +34,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: `${label} — 관리 — hibye` };
 }
 
-// /admin/homepage/<메뉴> — 관리자·홈페이지 권한자(layout이 확인). 없는 메뉴는 404
+// /admin/homepage/<메뉴> — 메뉴 권한(requireMenuPage). 없는 메뉴는 404
 export default function Page({ params }: { params: Params }) {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -43,6 +46,9 @@ export default function Page({ params }: { params: Params }) {
 async function Body({ params }: { params: Params }) {
     const { menu } = await params;
     if (!isHomepageMenu(menu)) notFound();
+    const key = menuForPath(`/admin/homepage/${menu}`)!; // 문의·개인결제·게시판·팝업 메뉴
+    const access = await requireMenuPage(key);
+    if (!access) return <NoPermission menu={key} />;
     const [title, desc] = HEADINGS[menu];
     return (
         <>

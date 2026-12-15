@@ -3,11 +3,13 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { JobList } from '@/components/admin/recruit/JobList';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 import { kstToday } from '@/lib/recruit';
 
 export const metadata: Metadata = { title: '채용공고 — 관리 — hibye' };
 
-// /admin/recruit — 관리자·홈페이지 권한자(admin layout이 확인). 오늘(KST) 기준 D-n을 그려서 요청마다
+// /admin/recruit — 채용 메뉴 권한(requireMenuPage). 오늘(KST) 기준 D-n을 그려서 요청마다
 export default function Page() {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -17,6 +19,8 @@ export default function Page() {
 }
 
 async function Body() {
+    const access = await requireMenuPage('recruit');
+    if (!access) return <NoPermission menu="recruit" />;
     await connection();
     return <JobList today={kstToday()} />;
 }

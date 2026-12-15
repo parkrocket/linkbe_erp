@@ -1,3 +1,5 @@
+import type { Perms } from './perms';
+
 // nodejs-server 응답 형태 (필요한 필드만 명시, 나머지는 unknown)
 
 export type User = {
@@ -9,10 +11,7 @@ export type User = {
     user_vaca?: number | string | null;
     user_role?: 'member' | 'admin';
     user_status?: 'pending' | 'approved' | 'rejected' | 'inactive';
-    homepage_access?: number; // 1이면 홈페이지 관리 권한
-    work_doc_access?: number; // 1이면 업무 문서 권한
-    expense_approver?: number; // 1이면 경비 승인 권한
-    client_secret_access?: number; // 1이면 거래처 접속정보 권한
+    perms?: Perms; // 메뉴별 보기/수정(lib/perms) — 서버 /users/auth가 계산
     [key: string]: unknown;
 };
 

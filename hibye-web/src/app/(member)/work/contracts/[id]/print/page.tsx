@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PrintView } from '@/components/work/contract/PrintView';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { can } from '@/lib/perms';
 import { getCurrentUser } from '@/lib/auth';
-import { canWorkDoc } from '@/lib/workDoc';
 
 export const metadata: Metadata = { title: '견적서·계약서 인쇄 — hibye' };
 
@@ -27,7 +28,7 @@ async function Print({ params, searchParams }: Props) {
     const { kind, template } = await searchParams;
     const user = await getCurrentUser();
     if (!user) redirect(`/login?redirect=/work/contracts/${encodeURIComponent(id)}/print`);
-    if (!canWorkDoc(user)) redirect('/work/expense');
+    if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     // kind가 이상하면 견적서, template이 숫자가 아니면 기본 양식
     const templateId = /^\d+$/.test(template || '') ? Number(template) : null;
     return (

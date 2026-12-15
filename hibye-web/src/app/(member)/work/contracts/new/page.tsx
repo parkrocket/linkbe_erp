@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ContractForm } from '@/components/work/contract/ContractForm';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { can } from '@/lib/perms';
 import { getCurrentUser } from '@/lib/auth';
-import { canWorkDoc } from '@/lib/workDoc';
 
 export const metadata: Metadata = { title: '새 계약 — hibye' };
 
@@ -20,7 +21,7 @@ export default function NewContractRoute({ searchParams }: { searchParams: Promi
 async function NewContract({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
     const user = await getCurrentUser();
     if (!user) redirect('/login?redirect=/work/contracts/new');
-    if (!canWorkDoc(user)) redirect('/work/expense');
+    if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     const from = Number((await searchParams).from);
     const copyFromId = Number.isInteger(from) && from > 0 ? from : undefined;
     return (

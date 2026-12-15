@@ -3,11 +3,12 @@ import { Suspense } from 'react';
 import { AdminHeading } from '@/components/admin/AdminHeading';
 import { OrgTab } from '@/components/admin/OrgTab';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '조직 — 관리 — hibye' };
 
-// /admin/org — 관리자 전용 (홈페이지 권한자는 문의함으로)
+// /admin/org — org 메뉴 권한(requireMenuPage)
 export default function Page() {
     return (
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -17,7 +18,8 @@ export default function Page() {
 }
 
 async function Body() {
-    await requireAdminPage();
+    const access = await requireMenuPage('org');
+    if (!access) return <NoPermission menu="org" />;
     return (
         <>
             <AdminHeading title="조직" desc="부서와 직급을 관리해요. 순서는 화살표로 바꾸고, 사용 중인 항목은 지울 수 없어요." />

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { SiteSettingsPage } from '@/components/admin/site/SiteSettingsPage';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { requireAdminPage } from '@/lib/adminPage';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { requireMenuPage } from '@/lib/adminPage';
 
 export const metadata: Metadata = { title: '사이트 설정 — 관리 — hibye' };
 
@@ -16,6 +17,7 @@ export default function Page() {
 }
 
 async function Body() {
-    await requireAdminPage();
+    const access = await requireMenuPage('site');
+    if (!access) return <NoPermission menu="site" />;
     return <SiteSettingsPage />;
 }

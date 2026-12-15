@@ -56,10 +56,6 @@ export type InquiryFile = { id: number; name: string; mime: string; size: number
 
 export const fileUrl = (id: number | null) => (id ? `/node/api/public/homepage/files/${id}` : null);
 
-// 관리자 또는 홈페이지 권한을 받은 직원
-export const canManageHomepage = (user: { user_role: string; homepage_access?: number | null }) =>
-    user.user_role === 'admin' || Number(user.homepage_access) === 1;
-
 // 서버 시각(ISO) → <input type="datetime-local"> 값(한국 시간)
 export const kstInput = (iso: string) => (iso ? `${kstDate(iso)}T${kstTime(iso)}` : '');
 

@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BoardView } from '@/components/work/board/BoardView';
+import { NoPermission } from '@/components/layout/NoPermission';
+import { can } from '@/lib/perms';
 import { getCurrentUser } from '@/lib/auth';
-import { canWorkDoc } from '@/lib/workDoc';
 
 export const metadata: Metadata = { title: '바이럴 — hibye' };
 
@@ -30,7 +31,7 @@ async function ViralPost({ params }: { params: Promise<{ id: string }> }) {
     const user = await getCurrentUser();
     if (!user)
         redirect(`/login?redirect=/work/viral/${encodeURIComponent(id)}`);
-    if (!canWorkDoc(user)) redirect('/work/expense');
+    if (!can(user.perms, 'contracts')) return <NoPermission menu="contracts" />;
     return (
         <>
             <BoardView key={id} id={id} />

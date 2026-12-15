@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
-import { navFor, permsOf } from '@/lib/adminNav';
+import { navFor } from '@/lib/adminNav';
 import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
-import { canApproveExpense } from '@/lib/work';
+import { can } from '@/lib/perms';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
 
 // 로그인 후 모든 화면의 공통 틀 — 왼쪽 사이드바(권한별 메뉴)·위쪽 막대·모바일 하단 탭
@@ -31,21 +31,21 @@ async function SidebarWithUser() {
     // API 장애면 메뉴 없이(본문은 각 화면·error.tsx가 안내)
     const user = await getCurrentUser().catch(() => null);
     if (!user) return <SidebarFallback />;
-    const p = permsOf(user);
-    const approver = canApproveExpense({ user_role: user.user_role ?? 'member', expense_approver: user.expense_approver });
+    const p = user.perms ?? {};
+    // 배지는 그 메뉴 권한이 있을 때만(경비는 승인할 수 있는 사람)
     const [pending, inquiries, orders, expense, recruit] = await Promise.all([
-        p.admin ? getAdminPendingCount() : 0,
-        p.homepage ? getNewInquiryCount() : 0,
-        p.homepage ? getShopAwaitingCount() : 0,
-        approver ? getWorkPendingCount() : 0,
-        p.homepage ? getRecruitReviewCount() : 0,
+        can(p, 'pending') ? getAdminPendingCount() : 0,
+        can(p, 'inquiries') ? getNewInquiryCount() : 0,
+        can(p, 'shop') ? getShopAwaitingCount() : 0,
+        can(p, 'expense', 'edit') ? getWorkPendingCount() : 0,
+        can(p, 'recruit') ? getRecruitReviewCount() : 0,
     ]);
-    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit }} userName={user.user_name} userSub={p.admin ? '관리자' : '직원'} />;
+    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit }} userName={user.user_name} userSub={user.user_role === 'admin' ? '최고 관리자' : '직원'} />;
 }
 
 async function TabsWithUser() {
     const user = await getCurrentUser().catch(() => null);
-    return user ? <SectionTabs groups={navFor(permsOf(user))} /> : null;
+    return user ? <SectionTabs groups={navFor(user.perms ?? {})} /> : null;
 }
 
 function SidebarFallback() {
