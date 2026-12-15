@@ -32,7 +32,7 @@ async function call(path, { method = 'POST', cookie, headers = {}, body = '{}' }
     assert.strictEqual((await call('/api/admin/recruit/applicants/1/files/1', { method: 'GET' })).status, 401, '지원 서류 내려받기 열려 있음');
     assert.strictEqual((await call('/api/notifications/read-all', { body: '{}' })).status, 401, '알림 읽음 열려 있음');
     // 계정·권한(관리·권한 요청)
-    for (const [method, p] of [['GET', '/api/admin/permissions/users'], ['POST', '/api/admin/permissions/users/1'], ['GET', '/api/admin/permissions/groups'], ['POST', '/api/admin/permissions/groups'], ['DELETE', '/api/admin/permissions/groups/1'], ['GET', '/api/permissions/groups-for/ledger'], ['POST', '/api/permissions/request']]) {
+    for (const [method, p] of [['GET', '/api/admin/permissions/users'], ['POST', '/api/admin/permissions/users/1'], ['GET', '/api/admin/permissions/groups'], ['POST', '/api/admin/permissions/groups'], ['DELETE', '/api/admin/permissions/groups/1'], ['GET', '/api/permissions/groups-for/ledger'], ['POST', '/api/permissions/request'], ['GET', '/api/admin/audit']]) {
         assert.strictEqual((await call(p, { method })).status, 401, `${method} ${p} 계정·권한 API 열려 있음`);
     }
     for (const path of ['/api/calendar/in', '/api/calendar/update', '/api/calendar/delete']) {

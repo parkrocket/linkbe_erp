@@ -34,6 +34,7 @@ router.post('/org/:kind/:id', admin.orgRename);
 router.post('/org/:kind/:id/move', admin.orgMove);
 router.delete('/org/:kind/:id', admin.orgDelete);
 router.post('/client-secret-key/reveal', requireAdmin, secretKey.reveal); // 암호화 키 — 최고 관리자만
+router.get('/audit', requireAdmin, require('../controllers/auditController').list); // 변경 기록 — 최고 관리자만
 
 // 사이트 설정(회사 정보·검색 노출·로그인 보호·연동) — site 메뉴(위 router.use)
 const siteSetting = require('../controllers/siteSettingController');
