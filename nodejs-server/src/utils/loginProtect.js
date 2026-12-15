@@ -93,6 +93,7 @@ const cookieOf = (req, name) => {
 };
 
 // 로그인 성공 뒤 — 기기 쿠키(400일)로 처음 보는 기기면 본인에게 알림. 기기 기록이 하나도 없으면(첫 로그인·배포 직후) 기록만
+// 돌려주는 값 = 기기 id(2단계 인증 '30일 묻지 않기'가 씀), 실패면 빈 문자열
 async function checkDevice(req, res, user) {
     try {
         let id = cookieOf(req, DEVICE_COOKIE);
@@ -107,7 +108,7 @@ async function checkDevice(req, res, user) {
             'INSERT INTO lk_login_device (mb_no, device_id, user_agent) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE last_seen = NOW(), user_agent = VALUES(user_agent)',
             [user.mb_no, id, ua],
         );
-        if (!Number(n) || known.length || !(await settings()).newDeviceAlert) return;
+        if (!Number(n) || known.length || !(await settings()).newDeviceAlert) return id;
         const name = deviceName(ua);
         const when = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ');
         await slackDm.sendDm(user.user_id, `🔐 새 기기에서 hibye에 로그인했어요 · ${name} · ${when}. 본인이 아니면 바로 비밀번호를 바꿔 주세요(마이페이지).`).catch(() => {});
