@@ -28,6 +28,7 @@ async function call(path, { method = 'POST', cookie, headers = {}, body = '{}' }
     assert.strictEqual((await call('/api/admin/recruit/jobs', { method: 'GET' })).status, 401, '채용 관리 API 열려 있음');
     assert.strictEqual((await call('/api/admin/site-settings', { body: '{}' })).status, 401, '사이트 설정 저장 열려 있음');
     assert.strictEqual((await call('/api/admin/login-protect', { body: '{}' })).status, 401, '로그인 보호 설정 열려 있음');
+    assert.strictEqual((await call('/api/admin/integrations/slack/test', { body: '{}' })).status, 401, '연동 테스트 열려 있음');
     assert.strictEqual((await call('/api/admin/recruit/applicants/1/files/1', { method: 'GET' })).status, 401, '지원 서류 내려받기 열려 있음');
     assert.strictEqual((await call('/api/notifications/read-all', { body: '{}' })).status, 401, '알림 읽음 열려 있음');
     for (const path of ['/api/calendar/in', '/api/calendar/update', '/api/calendar/delete']) {

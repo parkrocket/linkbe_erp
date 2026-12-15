@@ -37,5 +37,9 @@ router.post('/site-settings', siteSetting.save);
 const loginProtect = require('../controllers/loginProtectController');
 router.get('/login-protect', loginProtect.get);
 router.post('/login-protect', loginProtect.save);
+// 연동 상태·연결 테스트(비밀값은 내보내지 않음)
+const integrations = require('../controllers/integrationsController');
+router.get('/integrations', integrations.status);
+router.post('/integrations/:name/test', integrations.test);
 
 module.exports = router;

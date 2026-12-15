@@ -100,7 +100,7 @@ export function navFor(p: NavPerms): NavGroup[] {
             {
                 title: '설정',
                 items: [
-                    { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/blocked-ips', label: '보안' }] },
+                    { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/site/integrations', label: '연동' }, { href: '/admin/blocked-ips', label: '보안' }] },
                     {
                         href: '/admin/work/categories',
                         label: '업무 설정',
