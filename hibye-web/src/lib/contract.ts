@@ -73,6 +73,7 @@ export type ContractDetail = {
     opsServer2: string;
     opsSpend: string;
     opsSite: string;
+    payProductId?: number | null; // 개인결제 링크(05-7)
     createdAt: string;
     updatedAt: string; // 동시 수정 검사용(저장 때 그대로 되돌려 보냄)
     updatedAtKst: string; // 표시용 KST

@@ -73,6 +73,7 @@ const toDetail = (r, categoryName) => ({
     opsServer2: r.ops_server2,
     opsSpend: r.ops_spend,
     opsSite: r.ops_site,
+    payProductId: r.pay_product_id ?? null, // 개인결제 링크(05-7)
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     updatedAtKst: r.updated_at_kst,
@@ -169,4 +170,70 @@ exports.remove = handle(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id || !(await Contract.remove(req.userCpId, id))) return notFound(res);
     res.json({ ok: true });
+});
+
+// ── 입금 등록(시안 05-5) ──
+const toPayment = p => ({
+    id: p.id,
+    paidOn: p.paid_on,
+    amount: Number(p.amount),
+    kind: p.kind,
+    payer: p.payer,
+    account: p.account,
+    memo: p.memo,
+    createdAt: p.created_at,
+    createdByName: p.created_by_name ?? null,
+});
+const text = (v, max) => (v === undefined || v === null ? '' : typeof v === 'string' && v.trim().length <= max ? v.trim() : null);
+
+exports.payments = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    const row = id && (await Contract.findById(req.userCpId, id));
+    if (!row) return notFound(res);
+    res.json({ payments: (await Contract.payments(req.userCpId, id)).map(toPayment) });
+});
+
+exports.addPayment = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const b = req.body || {};
+    const amount = Number(b.amount);
+    const p = { paidOn: b.paidOn, amount, kind: b.kind, payer: text(b.payer, 100), account: text(b.account, 100), memo: text(b.memo, 200) };
+    // 금액은 0이 아닌 정수(환불·조정은 음수 가능), 날짜는 실제 있는 날
+    if (!isRealDate(p.paidOn) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_AMOUNT || !Contract.PAYMENT_KINDS.includes(p.kind) || [p.payer, p.account, p.memo].includes(null))
+        return fail(res, 400, 'Invalid payment');
+    const me = await Admin.findByUserId(req.userCpId, req.userId);
+    const result = await Contract.addPayment(req.userCpId, id, p, me?.mb_no ?? null);
+    if (!result) return notFound(res);
+    res.json(result);
+});
+
+exports.removePayment = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    const pid = parseId(req.params.pid);
+    if (!id || !pid) return notFound(res);
+    const result = await Contract.removePayment(req.userCpId, id, pid);
+    if (!result) return notFound(res);
+    res.json(result);
+});
+
+// ── 개인결제로 등록(시안 05-7) — 남은 금액으로 linkbe.kr 개인결제 상품을 만들고 링크. 개인결제 수정 권한도 필요 ──
+const Product = require('../models/productModel');
+const { can } = require('../utils/permissions');
+const payUrl = productId => `${(process.env.SHOP_SITE_URL || 'https://linkbe.kr').replace(/\/$/, '')}/pay/${productId}`;
+
+exports.payLink = handle(async (req, res) => {
+    if (!can(req.perms, 'shop', 'edit')) return res.status(403).json({ error: 'No permission', menu: 'shop' });
+    const id = parseId(req.params.id);
+    const row = id && (await Contract.findById(req.userCpId, id));
+    if (!row) return notFound(res);
+    // 이미 만든 링크가 있고 상품이 남아 있으면 그대로
+    if (row.pay_product_id && (await Product.findById(row.pay_product_id))) return res.json({ productId: row.pay_product_id, url: payUrl(row.pay_product_id), existing: true });
+    const title = text(req.body?.title, 100);
+    const price = Number(req.body?.price);
+    if (!title || !Number.isInteger(price) || price < 100 || price > MAX_AMOUNT) return fail(res, 400, 'Invalid payment');
+    const me = await Admin.findByUserId(req.userCpId, req.userId);
+    const productId = await Product.save(null, { title, price, bodyHtml: '', imageFileId: null, isVisible: 1, sortOrder: 0 }, me?.mb_no ?? null);
+    await Contract.setPayProduct(req.userCpId, id, productId);
+    res.json({ productId, url: payUrl(productId), existing: false });
 });

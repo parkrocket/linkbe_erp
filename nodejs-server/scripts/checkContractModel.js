@@ -179,7 +179,7 @@ const value = (patch = {}) => ({
     assert.strictEqual(await Contract.remove(1, 9), true);
     assert.deepStrictEqual(calls[0].params, [1, 9]);
     assert.ok(calls[0].sql.includes('cp_id = ?'));
-    assert.deepStrictEqual(calls.slice(1).map(c => c.sql), ['DELETE FROM wk_contract_item WHERE contract_id = ?', 'DELETE FROM wk_contract_manager WHERE contract_id = ?']);
+    assert.deepStrictEqual(calls.slice(1).map(c => c.sql), ['DELETE FROM wk_contract_item WHERE contract_id = ?', 'DELETE FROM wk_contract_manager WHERE contract_id = ?', 'DELETE FROM wk_contract_payment WHERE contract_id = ?']); // 입금 기록도 함께 삭제
     assert.deepStrictEqual(events, ['begin', 'commit', 'release']);
     reset([[/^DELETE FROM wk_contract WHERE/, [{ affectedRows: 0 }]]]);
     assert.strictEqual(await Contract.remove(2, 9), false);

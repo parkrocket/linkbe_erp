@@ -15,6 +15,9 @@ import { NoticeLine } from './HomepageTab';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { apiFetch } from '@/lib/api';
+import { downloadCsv, fetchAll } from '@/lib/csv';
+import { toast } from '@/components/ui/Feedback';
 import { cancelOrder, orderAction, ordersPath, saveOrderMemo, shopErrorMessage } from './homepageApi';
 
 const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
@@ -112,6 +115,23 @@ export function OrdersPanel() {
                         검색
                     </Button>
                 </form>
+                {/* 엑셀 내려받기(시안 16) — 지금 조건 그대로 전부 */}
+                <Button
+                    variant="secondary"
+                    onClick={async () => {
+                        try {
+                            const rows = await fetchAll(async p => {
+                                const r = await apiFetch<{ orders?: OrderRow[]; total?: number }>(ordersPath({ ...filter, page: p }).replace('size=30', 'size=100'));
+                                return { items: r.orders ?? [], total: r.total ?? 0 };
+                            });
+                            downloadCsv('개인결제', ['결제번호', '상품', '결제자', '수단', '금액', '상태', '결제일', '입금자명'], rows.map(r => [r.orderNo, r.productTitle, r.buyerName, PAY_METHOD_LABEL[r.payMethod], r.amount, ORDER_STATUS_LABEL[r.status], r.paidAt ?? r.createdAt, r.depositName ?? '']));
+                        } catch {
+                            toast('내려받지 못했어요');
+                        }
+                    }}
+                >
+                    엑셀 내려받기
+                </Button>
             </div>
             {st && (
                 <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">

@@ -9,6 +9,7 @@ import { copyForNew, formatMoneyInput, itemAmount, itemsTotal, parseMoney, recei
 import { useCanEdit } from '@/components/ui/CanEdit';
 import { toast } from '@/components/ui/Feedback';
 import { fromFormItem, toFormItem, type FormItem, ItemsEditor } from './ItemsEditor';
+import { PayLinkDialog, PaymentDialog } from './PaymentDialogs';
 
 const MAX_AMOUNT = 2000000000;
 const INPUT = 'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-normal focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft';
@@ -126,6 +127,10 @@ export function ContractForm({
     const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const router = useRouter();
     const [form, setForm] = useState<FormState>(() => toState(initial));
+    // 입금 등록(05-5)·개인결제로 등록(05-7) 팝업 — 수정 화면에서만
+    const [payOpen, setPayOpen] = useState(false);
+    const [linkOpen, setLinkOpen] = useState(false);
+    const [payProductId, setPayProductId] = useState<number | null>(initial?.payProductId ?? null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [templates, setTemplates] = useState<ItemTemplate[]>([]);
     const [suggest, setSuggest] = useState<Company[]>([]);
@@ -280,6 +285,7 @@ export function ContractForm({
     const debt = receivable({ total: totalNum, paidAmount: parseMoney(form.paidAmount), isHold: form.isHold, isCancelled: form.isCancelled });
 
     return (
+        <>
         <form
             className="flex flex-col gap-4"
             onSubmit={e => {
@@ -418,7 +424,22 @@ export function ContractForm({
                             <input className={`${INPUT} text-right`} {...money('balance')} />
                         </Field>
                         <Field label="입금액" wide>
-                            <input className={`${INPUT} text-right`} {...money('paidAmount')} />
+                            {initial ? (
+                                // 수정 화면: 입금은 '입금 등록'으로 한 줄씩(합계가 입금액)
+                                <div className="flex flex-col gap-2">
+                                    <input className={`${INPUT} text-right`} value={form.paidAmount} readOnly aria-readonly />
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button className="px-3 py-2 text-[13px]" onClick={() => setPayOpen(true)}>
+                                            + 입금 등록
+                                        </Button>
+                                        <Button variant="secondary" className="px-3 py-2 text-[13px]" onClick={() => setLinkOpen(true)}>
+                                            {payProductId ? '개인결제 링크' : '개인결제로 등록'}
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <input className={`${INPUT} text-right`} {...money('paidAmount')} />
+                            )}
                         </Field>
                         <dl className="col-span-full grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-xl bg-surface px-4 py-3 text-[13px]" aria-live="polite">
                             <dt className="text-muted">부가세</dt>
@@ -490,6 +511,20 @@ export function ContractForm({
                 </div>
             </div>
         </form>
+        {initial && payOpen && (
+            <PaymentDialog contractId={initial.id} due={totalNum + vat(totalNum)} onClose={() => setPayOpen(false)} onChanged={r => (set('paidAmount', formatMoneyInput(String(r.paidAmount))), set('isPaidFull', r.isPaidFull))} />
+        )}
+        {initial && linkOpen && (
+            <PayLinkDialog
+                contractId={initial.id}
+                existingId={payProductId}
+                defaultTitle={`[${(form.companyName.trim() || '고객').slice(0, 2)}***] ${form.projectName.trim() || '계약'} · 잔금`}
+                amount={debt}
+                onCreated={setPayProductId}
+                onClose={() => setLinkOpen(false)}
+            />
+        )}
+        </>
     );
 }
 

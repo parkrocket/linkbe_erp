@@ -13,6 +13,9 @@ import { kstDate } from '@/lib/schedule';
 import { formatWon } from '@/lib/shop';
 import { useCanEdit } from '@/components/ui/CanEdit';
 import { LedgerDialog } from './LedgerDialog';
+import { apiFetch } from '@/lib/api';
+import { downloadCsv, fetchAll } from '@/lib/csv';
+import { toast } from '@/components/ui/Feedback';
 
 type ListResponse = { entries: LedgerRow[]; total: number; page: number; size: number; summary: LedgerSummary };
 
@@ -40,6 +43,24 @@ export function LedgerPage() {
 
     // 늦게 온 응답이 최신 필터 결과를 덮지 않음 (useApiData가 path가 바뀌면 이전 요청 결과를 버림)
     const list = useApiData<ListResponse>(`/api/work/ledger?${params}`, undefined, 'GET');
+    const [exporting, setExporting] = useState(false);
+    const exportCsv = async () => {
+        setExporting(true);
+        try {
+            const rows = await fetchAll(async p => {
+                const q = new URLSearchParams(params);
+                q.set('page', String(p));
+                q.set('size', '100');
+                const r = await apiFetch<ListResponse>(`/api/work/ledger?${q}`);
+                return { items: r.entries, total: r.total };
+            });
+            const name = (id: number) => accounts.find(a => a.id === id)?.name ?? '';
+            downloadCsv(`매출매입_${applied.year}${applied.month ? '-' + applied.month : ''}`, ['날짜', '구분', '계정과목', '제목', '공급가', '부가세', '합계', '메모'], rows.map(r => [r.entryDate, r.side === 'sales' ? '매출' : '매입', name(r.accountId), r.title, r.supply, r.tax, r.total, r.memo]));
+        } catch {
+            toast('내려받지 못했어요');
+        }
+        setExporting(false);
+    };
     const acc = useApiData<{ accounts: Account[] }>('/api/work/accounts', undefined, 'GET');
     const data = list.state.status === 'ok' ? list.state.data : null;
     const accounts = acc.state.status === 'ok' ? acc.state.data.accounts : [];
@@ -66,12 +87,18 @@ export function LedgerPage() {
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">매출/매입</h1>
                     <p className="mt-1.5 text-sm text-muted">매출·매입 장부를 정리해요. 기간·구분·계정과목별로 합계를 봐요.</p>
                 </div>
-                {canEdit && (
-                <Button disabled={!accountsReady} onClick={() => setDialog('new')}>
-                    <Plus aria-hidden className="size-4" />
-                    새 장부
-                </Button>
-                )}
+                <div className="flex gap-2">
+                    {/* 엑셀 내려받기(시안 06) — 지금 조건 그대로 전부 */}
+                    <Button variant="secondary" disabled={exporting} onClick={exportCsv}>
+                        {exporting ? '만드는 중…' : '엑셀 내려받기'}
+                    </Button>
+                    {canEdit && (
+                        <Button disabled={!accountsReady} onClick={() => setDialog('new')}>
+                            <Plus aria-hidden className="size-4" />
+                            새 장부
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <form onSubmit={submit} className="flex flex-wrap items-center gap-2" role="search" aria-label="장부 검색">

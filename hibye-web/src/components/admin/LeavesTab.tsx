@@ -28,6 +28,7 @@ import { LEAVE_TYPES, leaveLabel, type Holiday } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
 import type { LeaveType } from '@/lib/types';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { downloadCsv } from '@/lib/csv';
 import { cancelLeaveByAdmin, type AdminUser, type OrgLists } from './adminApi';
 
 type Period = 'month' | 'year';
@@ -160,6 +161,21 @@ export function LeavesTab() {
                         </option>
                     ))}
                 </select>
+                {/* 엑셀 내려받기 — 지금 기간·필터 그대로 */}
+                <Button
+                    variant="secondary"
+                    className="ml-auto"
+                    disabled={rows.length === 0}
+                    onClick={() =>
+                        downloadCsv(
+                            `근태_${period === 'month' ? ym : ym.slice(0, 4)}`,
+                            ['날짜', '직원', '부서', '종류', '신청 시각'],
+                            rows.map(r => [r.date, r.user_name, deptName(r.dept_id), leaveLabel(r.type), r.va_datetime]),
+                        )
+                    }
+                >
+                    엑셀 내려받기
+                </Button>
             </div>
 
             {/* 건수 요약 (필터 적용) */}

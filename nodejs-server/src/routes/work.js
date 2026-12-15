@@ -40,6 +40,11 @@ router.post('/contracts', contract.create);
 router.get('/contracts/:id', contract.detail);
 router.post('/contracts/:id', contract.update);
 router.delete('/contracts/:id', contract.remove);
+// 입금 등록(05-5)·개인결제로 등록(05-7)
+router.get('/contracts/:id/payments', contract.payments);
+router.post('/contracts/:id/payments', contract.addPayment);
+router.delete('/contracts/:id/payments/:pid', contract.removePayment);
+router.post('/contracts/:id/pay-link', contract.payLink);
 
 // 매출/매입 장부·계정과목
 router.get('/ledger', ledger.list);

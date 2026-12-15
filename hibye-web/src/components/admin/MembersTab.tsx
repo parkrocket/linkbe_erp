@@ -9,6 +9,7 @@ import type { RunAction } from './useAdminUsers';
 import { MemberDialog } from './MemberDialog';
 import { Ban, Trash2 } from 'lucide-react';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { downloadCsv } from '@/lib/csv';
 import { blockIp, changeStatus, deleteApplicant, joinedAt, STATUS_LABEL, STATUS_TONE, type AdminUser, type OrgLists } from './adminApi';
 
 // 상태 탭(시안 '관리자PC_11_직원') — 재직 = 승인
@@ -65,6 +66,19 @@ export function MembersTab({ users, myUserId, run, onChanged }: { users: AdminUs
                         ))}
                     </select>
                     <input type="search" aria-label="이름·이메일 검색" placeholder="이름·이메일 검색" maxLength={100} className={`${FIELD} w-full sm:w-56`} value={q} onChange={e => setQ(e.target.value)} />
+                    {/* 엑셀 내려받기(시안 11) — 지금 보이는 목록 그대로 */}
+                    <Button
+                        variant="secondary"
+                        onClick={() =>
+                            downloadCsv(
+                                '직원',
+                                ['이름', '이메일', '연락처', '부서', '직급', '가입일', '권한', '상태'],
+                                shown.map(u => [u.user_name, u.user_id, u.user_phone ?? '', nameOf(depts, u.dept_id), nameOf(positions, u.position_id), joinedAt(u.user_datetime), u.user_role === 'admin' ? '최고 관리자' : '직원', STATUS_LABEL[u.user_status]]),
+                            )
+                        }
+                    >
+                        엑셀 내려받기
+                    </Button>
                 </div>
             </div>
 

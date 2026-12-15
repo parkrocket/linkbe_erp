@@ -1,5 +1,5 @@
 const pool = require('../config/dbPromise');
-const { RECEIVABLE_SQL } = require('../utils/contractCalc');
+const { RECEIVABLE_SQL, vat } = require('../utils/contractCalc');
 
 // 견적·계약서(wk_contract) — 모든 조회·변경은 cp_id 범위, 값은 바인딩.
 // 품목·담당자(wk_contract_item·wk_contract_manager)는 cp_id가 없으므로 반드시 cp_id로 확인된 contract_id로만 접근
@@ -33,7 +33,9 @@ const FIELDS = [
     ['is_hold', 'isHold'], ['is_cancelled', 'isCancelled'], ['is_paid_full', 'isPaidFull'], ['invoice_issued', 'invoiceIssued'],
     ['ops_server1', 'opsServer1'], ['ops_server2', 'opsServer2'], ['ops_spend', 'opsSpend'], ['ops_site', 'opsSite'],
 ];
-const fieldValues = value => FIELDS.map(([, key]) => (typeof value[key] === 'boolean' ? Number(value[key]) : value[key]));
+const fieldValues = (value, fields = FIELDS) => fields.map(([, key]) => (typeof value[key] === 'boolean' ? Number(value[key]) : value[key]));
+// 수정은 입금액을 바꾸지 않음 — 입금 등록(wk_contract_payment) 합계가 정함(05-5)
+const UPDATE_FIELDS = FIELDS.filter(([col]) => col !== 'paid_amount');
 
 const LIST_COLUMNS = `id, doc_no, category_id, (SELECT name FROM wk_doc_category WHERE id = wk_contract.category_id AND cp_id = wk_contract.cp_id) AS category_name, company_name, project_name, DATE_FORMAT(contract_date, ${DATE_F}) AS contract_date, DATE_FORMAT(delivery_date, ${DATE_F}) AS delivery_date, total, paid_amount, ${RECEIVABLE_SQL} AS receivable, is_hold, is_cancelled, is_paid_full, invoice_issued, ${KST('created_at')} AS created_at`;
 
@@ -99,7 +101,7 @@ Contract.companyTotals = async (cpId, q) => {
 
 Contract.findById = async (cpId, id) => {
     const [rows] = await pool.query(
-        `SELECT id, cp_id, doc_no, category_id, company_name, biz_no, ceo_name, company_email, project_name, DATE_FORMAT(doc_date, ${DATE_F}) AS doc_date, DATE_FORMAT(contract_date, ${DATE_F}) AS contract_date, DATE_FORMAT(delivery_date, ${DATE_F}) AS delivery_date, work_period, memo, link1, link2, total, deposit, balance, paid_amount, is_hold, is_cancelled, is_paid_full, invoice_issued, ops_server1, ops_server2, ops_spend, ops_site, created_by, ${KST('created_at')} AS created_at, DATE_FORMAT(updated_at, ${DATETIME_F}) AS updated_at, ${KST('updated_at')} AS updated_at_kst FROM wk_contract WHERE cp_id = ? AND id = ?`,
+        `SELECT id, cp_id, doc_no, category_id, company_name, biz_no, ceo_name, company_email, project_name, DATE_FORMAT(doc_date, ${DATE_F}) AS doc_date, DATE_FORMAT(contract_date, ${DATE_F}) AS contract_date, DATE_FORMAT(delivery_date, ${DATE_F}) AS delivery_date, work_period, memo, link1, link2, total, deposit, balance, paid_amount, is_hold, is_cancelled, is_paid_full, invoice_issued, ops_server1, ops_server2, ops_spend, ops_site, pay_product_id, created_by, ${KST('created_at')} AS created_at, DATE_FORMAT(updated_at, ${DATETIME_F}) AS updated_at, ${KST('updated_at')} AS updated_at_kst FROM wk_contract WHERE cp_id = ? AND id = ?`,
         [cpId, id],
     );
     const contract = rows[0];
@@ -162,6 +164,15 @@ Contract.create = async (cpId, value, createdBy) => {
             [cpId, docNo, createdBy, ...fieldValues(value)],
         );
         await insertChildren(conn, result.insertId, value);
+        // 새 견적에 입금액을 적었으면 첫 입금 한 줄(입금 목록과 합계가 맞게)
+        if (Number(value.paidAmount))
+            await conn.query("INSERT INTO wk_contract_payment (cp_id, contract_id, paid_on, amount, kind, memo, created_by) VALUES (?, ?, COALESCE(?, CURDATE()), ?, 'etc', '작성 때 입력', ?)", [
+                cpId,
+                result.insertId,
+                value.contractDate || value.docDate || null,
+                value.paidAmount,
+                createdBy,
+            ]);
         await conn.commit();
         return result.insertId;
     } catch (error) {
@@ -183,8 +194,8 @@ Contract.update = async (cpId, id, value) => {
             return 'invalid';
         }
         const [result] = await conn.query(
-            `UPDATE wk_contract SET doc_no = IF(? = '', doc_no, ?), ${FIELDS.map(f => `${f[0]} = ?`).join(', ')}, updated_at = NOW() WHERE cp_id = ? AND id = ? AND DATE_FORMAT(updated_at, ${DATETIME_F}) = ?`,
-            [value.docNo || '', value.docNo || '', ...fieldValues(value), cpId, id, value.updatedAt || ''],
+            `UPDATE wk_contract SET doc_no = IF(? = '', doc_no, ?), ${UPDATE_FIELDS.map(f => `${f[0]} = ?`).join(', ')}, updated_at = NOW() WHERE cp_id = ? AND id = ? AND DATE_FORMAT(updated_at, ${DATETIME_F}) = ?`,
+            [value.docNo || '', value.docNo || '', ...fieldValues(value, UPDATE_FIELDS), cpId, id, value.updatedAt || ''],
         );
         if (result.affectedRows === 0) {
             const [rows] = await conn.query('SELECT id FROM wk_contract WHERE cp_id = ? AND id = ?', [cpId, id]);
@@ -215,6 +226,7 @@ Contract.remove = async (cpId, id) => {
         }
         await conn.query('DELETE FROM wk_contract_item WHERE contract_id = ?', [id]);
         await conn.query('DELETE FROM wk_contract_manager WHERE contract_id = ?', [id]);
+        await conn.query('DELETE FROM wk_contract_payment WHERE contract_id = ?', [id]);
         await conn.commit();
         return true;
     } catch (error) {
@@ -239,3 +251,71 @@ Contract.companies = async (cpId, q) => {
 };
 
 module.exports = Contract;
+
+// ── 입금 등록(시안 05-5) — wk_contract_payment 한 줄씩, wk_contract.paid_amount는 그 합계 캐시 ──
+const PAYMENT_KINDS = ['deposit', 'middle', 'balance', 'etc'];
+Contract.PAYMENT_KINDS = PAYMENT_KINDS;
+
+Contract.payments = async (cpId, id) => {
+    const [rows] = await pool.query(
+        `SELECT p.id, DATE_FORMAT(p.paid_on, ${DATE_F}) AS paid_on, p.amount, p.kind, p.payer, p.account, p.memo, ${KST('p.created_at')} AS created_at, u.user_name AS created_by_name
+         FROM wk_contract_payment p LEFT JOIN lk_user u ON u.mb_no = p.created_by WHERE p.cp_id = ? AND p.contract_id = ? ORDER BY p.paid_on, p.id`,
+        [cpId, id],
+    );
+    return rows;
+};
+
+// 입금 추가·삭제 공통 — 견적 행 잠금 → 바꾸기 → 합계 다시 계산, 남은 금액 ≤ 0이면 완납·아니면 완납 해제. 견적이 없으면 null
+async function withPayments(cpId, id, change) {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const [[c]] = await conn.query('SELECT id, total FROM wk_contract WHERE cp_id = ? AND id = ? FOR UPDATE', [cpId, id]);
+        if (!c) {
+            await conn.rollback();
+            return null;
+        }
+        const ok = await change(conn);
+        if (!ok) {
+            await conn.rollback();
+            return null;
+        }
+        const [[s]] = await conn.query('SELECT COALESCE(SUM(amount), 0) AS paid FROM wk_contract_payment WHERE contract_id = ?', [id]);
+        const paid = Number(s.paid);
+        const due = Number(c.total) + vat(Number(c.total));
+        const paidFull = due > 0 && paid >= due ? 1 : 0;
+        await conn.query('UPDATE wk_contract SET paid_amount = ?, is_paid_full = ? WHERE id = ?', [paid, paidFull, id]);
+        await conn.commit();
+        return { paidAmount: paid, isPaidFull: !!paidFull };
+    } catch (error) {
+        await conn.rollback();
+        throw error;
+    } finally {
+        conn.release();
+    }
+}
+
+Contract.addPayment = (cpId, id, p, createdBy) =>
+    withPayments(cpId, id, async conn => {
+        await conn.query('INSERT INTO wk_contract_payment (cp_id, contract_id, paid_on, amount, kind, payer, account, memo, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            cpId,
+            id,
+            p.paidOn,
+            p.amount,
+            p.kind,
+            p.payer,
+            p.account,
+            p.memo,
+            createdBy,
+        ]);
+        return true;
+    });
+
+Contract.removePayment = (cpId, id, paymentId) =>
+    withPayments(cpId, id, async conn => {
+        const [r] = await conn.query('DELETE FROM wk_contract_payment WHERE cp_id = ? AND contract_id = ? AND id = ?', [cpId, id, paymentId]);
+        return r.affectedRows > 0;
+    });
+
+// 개인결제 연결(시안 05-7)
+Contract.setPayProduct = (cpId, id, productId) => pool.query('UPDATE wk_contract SET pay_product_id = ? WHERE cp_id = ? AND id = ?', [productId, cpId, id]);
