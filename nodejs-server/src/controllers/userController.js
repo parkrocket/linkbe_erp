@@ -111,7 +111,7 @@ exports.register = async (req, res) => {
 
     // 알림 실패는 가입 결과에 영향 없음 (sendSlackMessage가 오류를 기록만 함)
     await slack.sendSlackMessage('#hibye-관리', `${escapeSlack(input.name)}님이 가입 승인을 기다리고 있어요 → ${ADMIN_URL}`);
-    await notify({ cpId: input.cpId, audience: 'admin', category: 'system', title: `새 직원 가입 신청 · ${input.name}`, body: '가입 승인에서 승인하거나 거절해 주세요', href: '/admin/pending' });
+    await notify({ cpId: input.cpId, audience: 'pending', category: 'system', title: `새 직원 가입 신청 · ${input.name}`, body: '가입 승인에서 승인하거나 거절해 주세요', href: '/admin/pending' });
     return res.status(200).json({ registerSuccess: true });
 };
 

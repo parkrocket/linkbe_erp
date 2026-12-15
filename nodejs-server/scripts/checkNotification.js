@@ -11,32 +11,33 @@ pool.query = async (sql, params) => {
 const Notification = require('../src/models/notificationModel');
 const { notify } = require('../src/utils/notify');
 
-const who = (patch = {}) => ({ cpId: 3, mbNo: 7, admin: false, homepage: false, expense: false, workdoc: false, ...patch });
+const who = (menus = []) => ({ cpId: 3, mbNo: 7, menus }); // menus = 보기 이상인 메뉴 키
 const last = () => calls[calls.length - 1];
 
 (async () => {
     // ── 보이는 규칙 ──
+    // 메뉴 권한 없으면 개인 알림만
     let v = Notification.visible(who());
-    assert.ok(!/'admin'/.test(v.sql) && !/'homepage'/.test(v.sql) && !/'expense'/.test(v.sql) && !/'workdoc'/.test(v.sql), '권한 없으면 개인 알림만');
+    assert.ok(!/audience IN/.test(v.sql), '권한 없으면 개인 알림만');
     assert.ok(/audience = 'user' AND n\.target_mb_no = \?/.test(v.sql));
     assert.deepStrictEqual(v.params, [7]);
-    v = Notification.visible(who({ admin: true, homepage: true, expense: true, workdoc: true }));
-    assert.ok(/audience = 'admin' AND n\.cp_id = \?/.test(v.sql), '관리자 알림은 같은 회사만');
-    assert.ok(/audience = 'homepage' AND n\.cp_id IS NULL/.test(v.sql));
-    assert.deepStrictEqual(v.params, [3, 3, 3, 7]);
-    v = Notification.visible(who({ homepage: true }));
-    assert.ok(/'homepage'/.test(v.sql) && !/'admin'/.test(v.sql));
+    // 보기 권한이 있는 메뉴의 알림만 — 같은 회사 또는 회사 구분 없는(홈페이지) 알림
+    v = Notification.visible(who(['inquiries', 'leaves']));
+    assert.ok(/n\.audience IN \(\?\) AND \(n\.cp_id = \? OR n\.cp_id IS NULL\)/.test(v.sql));
+    assert.deepStrictEqual(v.params, [['inquiries', 'leaves'], 3, 7]);
 
     // ── 저장: INSERT IGNORE(dedupe), 길이 자르기, 앱 밖 주소 거절 ──
     calls.length = 0;
-    await Notification.add({ cpId: null, audience: 'homepage', category: 'inquiry', title: 'a'.repeat(201), body: 'b', href: '/admin/homepage/inquiries?open=1', dedupeKey: null });
+    await Notification.add({ cpId: null, audience: 'inquiries', category: 'inquiry', title: 'a'.repeat(201), body: 'b', href: '/admin/homepage/inquiries?open=1', dedupeKey: null });
     assert.ok(/^INSERT IGNORE INTO lk_notification/.test(last().sql));
     assert.strictEqual(last().params.find(p => typeof p === 'string' && p.startsWith('aaa')).length, 200);
     calls.length = 0;
-    await notify({ cpId: 3, audience: 'admin', category: 'system', title: 't', href: 'https://evil.example' });
+    await notify({ cpId: 3, audience: 'pending', category: 'system', title: 't', href: 'https://evil.example' });
     assert.strictEqual(calls.length, 0, '앱 밖 주소는 저장 안 함');
     await notify({ cpId: 3, audience: 'nobody', category: 'system', title: 't', href: '/a' });
     assert.strictEqual(calls.length, 0, '모르는 audience는 저장 안 함');
+    for (const old of ['admin', 'homepage', 'workdoc']) await notify({ cpId: 3, audience: old, category: 'system', title: 't', href: '/a' });
+    assert.strictEqual(calls.length, 0, '예전 audience 값은 저장 안 함');
 
     // notify는 DB 오류에도 throw하지 않음
     answer = async () => {
@@ -44,7 +45,7 @@ const last = () => calls[calls.length - 1];
     };
     const origError = console.error;
     console.error = () => {};
-    await notify({ cpId: 3, audience: 'admin', category: 'system', title: 't', href: '/admin/pending' });
+    await notify({ cpId: 3, audience: 'pending', category: 'system', title: 't', href: '/admin/pending' });
     console.error = origError;
     answer = async () => [[]];
 
@@ -70,7 +71,7 @@ const last = () => calls[calls.length - 1];
         res.status = c => ((res.code = c), res);
         res.json = b => ((res.body = b), res);
         res.set = (k, v) => ((res.headers[k] = v), res);
-        await fn({ params: {}, query: {}, body: {}, userCpId: 3, userMbNo: 7, userRole: 'member', userHomepage: false, expenseApprover: false, workDoc: false, ...req }, res);
+        await fn({ params: {}, query: {}, body: {}, userCpId: 3, userMbNo: 7, userRole: 'member', perms: {}, ...req }, res);
         return res;
     };
     for (const query of [{ category: 'x' }, { before: 'abc' }, { before: '0' }]) assert.deepStrictEqual((await call(ctrl.list, { query })).code, 400, JSON.stringify(query));
@@ -79,9 +80,9 @@ const last = () => calls[calls.length - 1];
     // 시각은 UNIX 초 → ISO(UTC) — 서버·DB 시간대 설정과 무관
     assert.deepStrictEqual(res.body, { items: [{ id: 9, category: 'pay', title: 't', body: '', href: '/x', createdAt: '2025-12-14T08:13:20.000Z', read: true }], hasMore: false });
     assert.strictEqual(res.headers['Cache-Control'], 'no-store');
-    // 관리자면 권한 4개 모두 켜짐 → visible params에 회사 3번 3개
-    await call(ctrl.list, { userRole: 'admin', expenseApprover: true, workDoc: true }); // requireAuth는 관리자에게 두 권한을 켬
-    assert.deepStrictEqual(last().params, [7, 3, 3, 3, 7]);
+    // 보기 이상인 메뉴만 알림 대상(수정·보기 모두)
+    await call(ctrl.list, { perms: { inquiries: 'view', shop: 'edit' } });
+    assert.deepStrictEqual(last().params, [7, ['inquiries', 'shop'], 3, 7]);
 
     answer = async sql => (/^INSERT/.test(sql) ? [{ affectedRows: 0 }] : [[]]);
     res = await call(ctrl.read, { params: { id: '5' } });
@@ -105,14 +106,14 @@ const last = () => calls[calls.length - 1];
     const inserts = calls.filter(c => /INSERT IGNORE INTO lk_notification /.test(c.sql));
     assert.strictEqual(inserts.length, 2);
     assert.ok(inserts.every(c => c.params.includes('site-contract:4:2027-01-13:D-30')), 'dedupe 키');
-    assert.ok(inserts[0].params.includes('workdoc') && inserts[0].params.includes(3));
+    assert.ok(inserts[0].params.includes('siteContracts') && inserts[0].params.includes(3));
 
     // 근태 알림: 이름·회사를 찾아 관리자 알림, 날짜 MM/DD
     const { notifyLeave } = require('../src/utils/notify');
     calls.length = 0;
     answer = async sql => (/FROM lk_user/.test(sql) ? [[{ user_name: '박OO', cp_id: 3 }]] : [{ affectedRows: 1 }]);
     await notifyLeave('a@x.kr', 'half', ['2026-12-24', '2026-12-26']);
-    assert.ok(last().params.includes('반차 신청 · 박OO') && last().params.includes('12/24, 12/26') && last().params.includes('admin'));
+    assert.ok(last().params.includes('반차 신청 · 박OO') && last().params.includes('12/24, 12/26') && last().params.includes('leaves'));
 
     console.log('checkNotification: 모든 점검 통과');
 })().catch(e => {

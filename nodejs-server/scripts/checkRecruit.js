@@ -148,7 +148,7 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
     assert.deepStrictEqual([res.body, saved], [{ ok: true }, ['private', 'private']]);
     assert.ok(slackSent[0][1].includes('프론트엔드') && !slackSent[0][1].includes('010-1234-5678') && !slackSent[0][1].includes('a@b.kr'));
     const noti = calls.find(c => /INSERT IGNORE INTO lk_notification/.test(c.sql));
-    assert.ok(noti && noti.params.includes('recruit') && noti.params.includes('homepage'));
+    assert.ok(noti && noti.params.filter(p => p === 'recruit').length === 2); // 받는 쪽(채용 메뉴)·분류 모두 recruit
 
     // DB 저장 실패 → 써 둔 파일 지움
     removed.length = 0;

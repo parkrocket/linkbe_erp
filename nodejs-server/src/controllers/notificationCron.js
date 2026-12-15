@@ -18,7 +18,7 @@ async function contractAlerts(today = kstToday()) {
     for (const r of rows) {
         await notify({
             cpId: r.cp_id,
-            audience: 'workdoc',
+            audience: 'siteContracts',
             category: 'contract',
             title: `계약 만료 D-${r.d} · ${r.company_name}`,
             body: `종료일 ${r.end_date}`,

@@ -184,7 +184,7 @@ async function handleReturn(req, res, no, result) {
     );
     await webNotify({
         cpId: null,
-        audience: 'homepage',
+        audience: 'shop',
         category: 'pay',
         title: `결제 완료 · ${order.buyer_name}`,
         body: `${order.product_title} · ${amount.toLocaleString('ko-KR')}원 · ${METHOD_LABEL[order.pay_method] || order.pay_method}`,

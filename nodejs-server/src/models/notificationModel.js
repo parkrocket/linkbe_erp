@@ -5,15 +5,12 @@ const Notification = {};
 const DAYS = 30; // 목록·건수는 최근 30일
 const cut = (s, n) => String(s ?? '').slice(0, n);
 
-// 보이는 규칙 — who = { cpId, mbNo, admin, homepage, expense, workdoc } (requireAuth가 매 요청 DB에서 읽은 권한)
-// 권한 없는 audience는 조건에 아예 넣지 않음
+// 보이는 규칙 — who = { cpId, mbNo, menus } (menus = 보기 이상인 메뉴 키, requireAuth가 매 요청 계산)
+// audience는 메뉴 키 또는 'user'(본인). 홈페이지 알림은 회사 구분 없이(cp_id NULL) 저장됨
 Notification.visible = who => {
     const parts = [];
     const params = [];
-    if (who.admin) parts.push("(n.audience = 'admin' AND n.cp_id = ?)") && params.push(who.cpId);
-    if (who.homepage) parts.push("(n.audience = 'homepage' AND n.cp_id IS NULL)");
-    if (who.expense) parts.push("(n.audience = 'expense' AND n.cp_id = ?)") && params.push(who.cpId);
-    if (who.workdoc) parts.push("(n.audience = 'workdoc' AND n.cp_id = ?)") && params.push(who.cpId);
+    if (who.menus?.length) parts.push('(n.audience IN (?) AND (n.cp_id = ? OR n.cp_id IS NULL))') && params.push(who.menus, who.cpId);
     parts.push("(n.audience = 'user' AND n.target_mb_no = ?)");
     params.push(who.mbNo);
     return { sql: `(${parts.join(' OR ')}) AND n.created_at >= NOW() - INTERVAL ${DAYS} DAY`, params };

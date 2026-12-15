@@ -139,7 +139,7 @@ exports.createInquiry = handle(async (req, res) => {
     // 알림은 저장 후 — 연락처·내용은 넣지 않음(개인정보), 실패해도 접수는 성공
     await notify({
         cpId: null,
-        audience: 'homepage',
+        audience: 'inquiries',
         category: 'inquiry',
         title: `새 ${KIND_LABEL[kind]} · ${input.value.company}`,
         body: `${input.value.name}님`,

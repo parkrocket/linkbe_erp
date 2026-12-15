@@ -79,5 +79,5 @@ exports.apply = handle(async (req, res) => {
     // 알림은 응답 뒤 — 연락처·이메일은 넣지 않음(개인정보), 실패해도 지원은 저장됨
     const href = `/admin/recruit/applicants?job=${job.id}`;
     await slack.sendSlackMessage('#hibye-관리', `[채용 지원] ${escapeSlack(job.title)} — ${escapeSlack(input.value.name)}님 → https://hibye.kr${href}`).catch(() => {});
-    await notify({ cpId: null, audience: 'homepage', category: 'recruit', title: `새 지원 · ${input.value.name}`, body: job.title, href });
+    await notify({ cpId: null, audience: 'recruit', category: 'recruit', title: `새 지원 · ${input.value.name}`, body: job.title, href });
 });

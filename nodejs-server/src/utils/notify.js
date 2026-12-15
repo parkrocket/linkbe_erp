@@ -1,8 +1,10 @@
 // 웹 알림 저장 — Slack 알림 옆에서 부름. 실패해도 throw하지 않음(원래 작업 결과에 영향 없음, 기록만)
 const Notification = require('../models/notificationModel');
 const pool = require('../config/dbPromise');
+const { MENUS } = require('./permissions');
 
-const AUDIENCES = ['admin', 'homepage', 'expense', 'workdoc', 'user'];
+// 받는 쪽 = 메뉴 키(그 메뉴 보기 권한자) 또는 'user'(targetMbNo 본인)
+const AUDIENCES = [...MENUS.map(m => m.key), 'user'];
 const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system', 'recruit'];
 
 // n = { cpId, audience, targetMbNo?, category, title, body?, href, dedupeKey? }
@@ -18,14 +20,14 @@ async function notify(n) {
     }
 }
 
-// 근태 신청 알림(관리자) — 웹·Slack 신청 공통. 날짜는 'MM/DD' 쉼표로
+// 근태 신청 알림(근태 현황 메뉴) — 웹·Slack 신청 공통. 날짜는 'MM/DD' 쉼표로
 const LEAVE_LABEL = { day: '연차', half: '반차', quarter: '반반차', vacation: '휴가', home: '재택' };
 async function notifyLeave(userId, type, dates) {
     try {
         const [[u]] = await pool.query('SELECT user_name, cp_id FROM lk_user WHERE user_id = ?', [userId]);
         if (!u) return;
         const days = dates.map(d => String(d).slice(5, 10).replace('-', '/')).join(', ');
-        await notify({ cpId: u.cp_id, audience: 'admin', category: 'leave', title: `${LEAVE_LABEL[type] ?? type} 신청 · ${u.user_name}`, body: days, href: '/admin/leaves' });
+        await notify({ cpId: u.cp_id, audience: 'leaves', category: 'leave', title: `${LEAVE_LABEL[type] ?? type} 신청 · ${u.user_name}`, body: days, href: '/admin/leaves' });
     } catch (e) {
         console.error('notify leave failed:', e.message);
     }

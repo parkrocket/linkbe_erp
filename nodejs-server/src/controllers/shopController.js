@@ -204,7 +204,7 @@ exports.createOrder = handle(async (req, res) => {
         await notify(`[무통장 주문] ${escapeSlack(product.title)} ${row.amount.toLocaleString('en-US')}원 — ${escapeSlack(member.name)}님 (입금자: ${escapeSlack(depositName)})`);
         await webNotify({
             cpId: null,
-            audience: 'homepage',
+            audience: 'shop',
             category: 'pay',
             title: `입금 확인 필요 · ${member.name}`,
             body: `${product.title} · ${row.amount.toLocaleString('ko-KR')}원 · 무통장입금`,

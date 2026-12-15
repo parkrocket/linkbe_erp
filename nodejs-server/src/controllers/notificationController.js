@@ -5,11 +5,8 @@ const CATEGORIES = ['inquiry', 'leave', 'pay', 'contract', 'system', 'recruit'];
 const fail = (res, code, error) => res.status(code).json({ error });
 const positiveId = v => (typeof v === 'string' && /^[1-9]\d{0,9}$/.test(v) ? Number(v) : null);
 
-// requireAuth가 매 요청 DB에서 읽은 권한으로 '나'를 만듦
-const whoOf = req => {
-    const admin = req.userRole === 'admin';
-    return { cpId: req.userCpId, mbNo: req.userMbNo, admin, homepage: admin || req.userHomepage === true, expense: req.expenseApprover === true, workdoc: req.workDoc === true };
-};
+// requireAuth가 매 요청 계산한 메뉴 권한으로 '나'를 만듦 — 보기 이상인 메뉴의 알림을 봄
+const whoOf = req => ({ cpId: req.userCpId, mbNo: req.userMbNo, menus: Object.keys(req.perms ?? {}) });
 
 const handle = fn => async (req, res) => {
     res.set('Cache-Control', 'no-store');
