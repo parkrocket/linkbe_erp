@@ -33,5 +33,6 @@ const applyFiles = (req, res, next) =>
 router.get('/jobs', recruit.listJobs);
 router.get('/jobs/:id', recruit.getJob);
 router.post('/jobs/:id/apply', applyFiles, recruit.apply);
+router.post('/talent-pool', applyFiles, recruit.talentPool);
 
 module.exports = router;

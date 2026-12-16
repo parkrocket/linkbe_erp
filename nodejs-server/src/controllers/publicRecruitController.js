@@ -50,6 +50,16 @@ exports.apply = handle(async (req, res) => {
     const id = idOf(req.params.id);
     const job = id && (await Recruit.publicJob(id, kstToday()));
     if (!job) return notFound(res);
+    await receive(req, res, job);
+});
+
+// 인재풀 등록(새 linkbe.kr 채용 '맞는 공고가 없어도 괜찮아요') — 공고 없는 지원. 자기소개·포트폴리오 받음, 관심 분야·인재풀 동의 필수
+exports.talentPool = handle(async (req, res) => {
+    await receive(req, res, { id: null, title: '인재풀', want_intro: 1, want_portfolio: 1, pool: true });
+});
+
+// 지원·인재풀 공통 접수
+async function receive(req, res, job) {
     const body = req.body || {};
     const clientIp = req.ip || '';
 
@@ -77,7 +87,8 @@ exports.apply = handle(async (req, res) => {
     res.json({ ok: true });
 
     // 알림은 응답 뒤 — 연락처·이메일은 넣지 않음(개인정보), 실패해도 지원은 저장됨
-    const href = `/admin/recruit/applicants?job=${job.id}`;
-    await slack.sendSlackMessage('#hibye-관리', `[채용 지원] ${escapeSlack(job.title)} — ${escapeSlack(input.value.name)}님 → https://hibye.kr${href}`).catch(() => {});
-    await notify({ cpId: null, audience: 'recruit', category: 'recruit', title: `새 지원 · ${input.value.name}`, body: job.title, href });
-});
+    const href = `/admin/recruit/applicants?job=${job.id ?? 'pool'}`;
+    const what = job.pool ? `인재풀 등록(${input.value.interest})` : job.title;
+    await slack.sendSlackMessage('#hibye-관리', `[채용 지원] ${escapeSlack(what)} — ${escapeSlack(input.value.name)}님 → https://hibye.kr${href}`).catch(() => {});
+    await notify({ cpId: null, audience: 'recruit', category: 'recruit', title: `${job.pool ? '인재풀 등록' : '새 지원'} · ${input.value.name}`, body: what, href });
+}

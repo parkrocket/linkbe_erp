@@ -40,7 +40,9 @@ export type Job = {
 };
 export type ApplicantCard = { id: number; name: string; careerNote: string; stage: Stage; fileCount: number; createdAt: string };
 export type ApplicantDetail = ApplicantCard & {
-    jobId: number;
+    jobId: number | null; // null = 인재풀(공고 없이 등록)
+    interest: string;
+    poolAgree: boolean;
     email: string;
     phone: string;
     intro: string;

@@ -3,6 +3,8 @@ const JOB_GROUPS = ['개발', '디자인', '기획', '마케팅', '경영지원'
 const EMPLOYMENT_TYPES = ['정규직', '계약직', '인턴', '프리랜서'];
 const STAGES = ['review', 'interview', 'task', 'pass', 'fail'];
 const STATUSES = ['draft', 'open', 'closed'];
+// 인재풀 관심 분야(새 linkbe.kr 인재풀 등록 화면과 같은 목록)
+const INTERESTS = ['디자인', '개발', '기획', '마케팅', '퍼블리싱', '기타'];
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RULE = /^[0-9-]{9,20}$/;
 const DATE_RULE = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,6 +18,7 @@ exports.JOB_GROUPS = JOB_GROUPS;
 exports.EMPLOYMENT_TYPES = EMPLOYMENT_TYPES;
 exports.STAGES = STAGES;
 exports.STATUSES = STATUSES;
+exports.INTERESTS = INTERESTS;
 
 // 공고 — 임시 저장도 같은 검사(제목·직군·고용 형태는 필수)
 exports.validateJob = (body = {}) => {
@@ -73,5 +76,13 @@ exports.validateApplication = (body = {}, job) => {
     const portfolioUrl = job.want_portfolio ? text(body.portfolioUrl) : '';
     if (portfolioUrl && (portfolioUrl.length > 300 || !/^https?:\/\/[^\s]+$/i.test(portfolioUrl))) return { error: 'Invalid portfolioUrl' };
     if (body.agree !== '1' && body.agree !== true) return { error: 'Agreement required' };
-    return { value: { name, email, phone, careerNote, intro: intro || null, portfolioUrl: portfolioUrl || null } };
+    // 인재풀 동의(선택) — 불합격해도 1년 보관 후 맞는 자리에 연락. 인재풀 등록(공고 없음, job.pool)은 동의·관심 분야 필수
+    const poolAgree = flag(body.poolAgree);
+    let interest = null;
+    if (job.pool) {
+        interest = text(body.interest);
+        if (!INTERESTS.includes(interest)) return { error: 'Invalid interest' };
+        if (!poolAgree) return { error: 'Pool agreement required' };
+    }
+    return { value: { name, email, phone, careerNote, intro: intro || null, portfolioUrl: portfolioUrl || null, interest, poolAgree } };
 };

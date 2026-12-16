@@ -92,8 +92,10 @@ exports.deleteJob = handle(async (req, res) => {
 
 // ── 지원자 ──
 exports.listApplicants = handle(async (req, res) => {
-    const id = idOf(req.params.id);
-    if (!id) return fail(res, 404, 'Not found');
+    // 'pool' = 인재풀(공고 없이 등록한 지원자)
+    const pool = req.params.id === 'pool';
+    const id = pool ? null : idOf(req.params.id);
+    if (!id && !pool) return fail(res, 404, 'Not found');
     const rows = await Recruit.listApplicants(id);
     res.json({
         applicants: rows.map(a => ({
@@ -115,6 +117,8 @@ exports.getApplicant = handle(async (req, res) => {
         applicant: {
             id: a.id,
             jobId: a.job_id,
+            interest: a.interest || '',
+            poolAgree: a.pool_agree === 1,
             name: a.name,
             email: a.email,
             phone: a.phone,
@@ -140,7 +144,7 @@ exports.moveStage = handle(async (req, res) => {
     if (!mailText) return res.json({ ok: true, mailed: null });
     // 단계는 이미 옮김 — 메일 실패는 mailed:false로 알려 주고(다시 보내기는 직접 연락), 보냈으면 관리 메모에 한 줄
     const a = await Recruit.getApplicant(id);
-    const job = a && (await Recruit.getJob(a.job_id));
+    const job = a?.job_id ? await Recruit.getJob(a.job_id) : null; // 인재풀은 공고 없음
     if (!a?.email) return res.json({ ok: true, mailed: false });
     try {
         await mailer.sendMail({ to: a.email, subject: `[링크비] ${job?.title ? `${job.title} ` : ''}${MAIL_SUBJECT[to]}`, text: mailText });

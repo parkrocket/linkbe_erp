@@ -110,8 +110,8 @@ Recruit.createApplicationWithFiles = async (a, files) => {
     try {
         await conn.beginTransaction();
         const [r] = await conn.query(
-            'INSERT INTO hp_applicant (job_id, name, email, phone, career_note, intro, portfolio_url, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [a.jobId, a.name, a.email, a.phone, a.careerNote, a.intro, a.portfolioUrl, a.ip],
+            'INSERT INTO hp_applicant (job_id, interest, name, email, phone, career_note, intro, portfolio_url, pool_agree, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [a.jobId, a.interest ?? null, a.name, a.email, a.phone, a.careerNote, a.intro, a.portfolioUrl, a.poolAgree ? 1 : 0, a.ip],
         );
         for (const f of files) await Homepage.insertFile({ ownerType: 'applicant', ownerId: r.insertId, visibility: 'private', ...f }, conn);
         await conn.commit();
@@ -130,20 +130,20 @@ Recruit.countRecentByIp = async (ip, minutes) => {
     return Number(n);
 };
 
-// 공고별 지원자(카드용 — 연락처 없음)
+// 공고별 지원자(카드용 — 연락처 없음). jobId null = 인재풀(공고 없이 등록)
 Recruit.listApplicants = async jobId => {
     const [rows] = await pool.query(
         `SELECT a.id, a.name, a.career_note, a.stage, UNIX_TIMESTAMP(a.created_at) AS created_sec,
             (SELECT COUNT(*) FROM hp_file f WHERE f.owner_type = 'applicant' AND f.owner_id = a.id) AS file_count
-         FROM hp_applicant a WHERE a.job_id = ? ORDER BY a.id DESC`,
-        [jobId],
+         FROM hp_applicant a WHERE ${jobId === null ? 'a.job_id IS NULL' : 'a.job_id = ?'} ORDER BY a.id DESC`,
+        jobId === null ? [] : [jobId],
     );
     return rows;
 };
 
 Recruit.getApplicant = async id => {
     const [rows] = await pool.query(
-        `SELECT id, job_id, name, email, phone, career_note, intro, portfolio_url, stage, admin_memo, UNIX_TIMESTAMP(created_at) AS created_sec FROM hp_applicant WHERE id = ?`,
+        `SELECT id, job_id, interest, name, email, phone, career_note, intro, portfolio_url, pool_agree, stage, admin_memo, UNIX_TIMESTAMP(created_at) AS created_sec FROM hp_applicant WHERE id = ?`,
         [id],
     );
     if (!rows[0]) return null;

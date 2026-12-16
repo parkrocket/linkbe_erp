@@ -42,7 +42,7 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
 
     // ── 지원서 검증 ──
     const APP = { name: '김OO', email: 'a@b.kr', phone: '010-1234-5678', careerNote: '4년', intro: '안녕', portfolioUrl: 'https://p.kr', agree: '1' };
-    assert.deepStrictEqual(validateApplication(APP, { want_intro: 1, want_portfolio: 1 }).value, { name: '김OO', email: 'a@b.kr', phone: '010-1234-5678', careerNote: '4년', intro: '안녕', portfolioUrl: 'https://p.kr' });
+    assert.deepStrictEqual(validateApplication(APP, { want_intro: 1, want_portfolio: 1 }).value, { name: '김OO', email: 'a@b.kr', phone: '010-1234-5678', careerNote: '4년', intro: '안녕', portfolioUrl: 'https://p.kr', interest: null, poolAgree: false });
     // 공고가 원하지 않으면 자기소개·포트폴리오 주소는 저장 안 함
     assert.deepStrictEqual(validateApplication(APP, { want_intro: 0, want_portfolio: 0 }).value.intro, null);
     for (const [patch, error] of [
@@ -159,8 +159,31 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
     console.error = origErr;
     assert.deepStrictEqual([res.code, removed.length], [500, 1]);
 
+    // 인재풀 등록: 관심 분야·인재풀 동의 필수, 공고 없이(job_id NULL) 저장, 알림 주소는 ?job=pool
+    answer = async sql => (/COUNT\(\*\)/.test(sql) ? [[{ n: 0 }]] : [{ insertId: 41 }]);
+    assert.deepStrictEqual((await call(pub.talentPool, { body, files: { resume: [PDF] } })).body, { error: 'Invalid interest' });
+    assert.deepStrictEqual((await call(pub.talentPool, { body: { ...body, interest: '개발' }, files: { resume: [PDF] } })).body, { error: 'Pool agreement required' });
+    calls.length = 0;
+    slackSent.length = 0;
+    res = await call(pub.talentPool, { body: { ...body, interest: '개발', poolAgree: '1' }, files: { resume: [PDF] } });
+    assert.deepStrictEqual(res.body, { ok: true });
+    const poolInsert = calls.find(c => /INSERT INTO hp_applicant/.test(c.sql));
+    assert.deepStrictEqual([poolInsert.params[0], poolInsert.params[1], poolInsert.params[8]], [null, '개발', 1]);
+    assert.ok(slackSent[0][1].includes('인재풀 등록(개발)') && slackSent[0][1].includes('job=pool'));
+    // 일반 지원의 인재풀 동의는 선택(없으면 0)
+    answer = async sql => (/FROM hp_job/.test(sql) ? [[JOBROW]] : /COUNT\(\*\)/.test(sql) ? [[{ n: 0 }]] : [{ insertId: 42 }]);
+    calls.length = 0;
+    await call(pub.apply, { params: { id: '7' }, body, files: { resume: [PDF] } });
+    assert.deepStrictEqual(calls.find(c => /INSERT INTO hp_applicant/.test(c.sql)).params.slice(0, 2), [7, null]);
+
     // ── 관리 API ──
     const adm = require('../src/controllers/adminRecruitController');
+    // 인재풀 지원자 목록: job_id IS NULL, 매개변수 없음
+    calls.length = 0;
+    answer = async () => [[]];
+    assert.strictEqual((await call(adm.listApplicants, { params: { id: 'pool' } })).code, 200);
+    assert.ok(/a\.job_id IS NULL/.test(calls[0].sql) && calls[0].params.length === 0);
+    assert.strictEqual((await call(adm.listApplicants, { params: { id: 'x' } })).code, 404);
     // 목록: 상태별 건수, 칸 이름
     answer = async () => [[{ ...JOBROW, applicant_count: 6, review_count: 2 }, { ...JOBROW, id: 8, status: 'draft', applicant_count: 0, review_count: 0 }]];
     res = await call(adm.listJobs, {});

@@ -64,6 +64,8 @@ function Detail({ a, onChanged, onDeleted }: { a: ApplicantDetail; onChanged: ()
         ['이메일', a.email],
         ['연락처', a.phone],
         ['경력', a.careerNote || '-'],
+        ...(a.interest ? ([['관심 분야', a.interest]] as [string, string][]) : []),
+        ['인재풀 동의', a.poolAgree ? '동의(1년 보관)' : '안 함'],
         ['지원', new Date(a.createdAt).toLocaleString('ko-KR')],
     ];
     return (

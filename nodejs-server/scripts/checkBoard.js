@@ -155,6 +155,9 @@ const notice = { title: '오픈 안내', bodyHtml: '<p>x</p>' };
     const quick = { name: '홍', phone: '010-1234-5678', company: '링크비', body: '[프로젝트 유형] 리뉴얼', agree: true };
     assert.deepStrictEqual([validateInquiry(quick, 'quick').value.email, validateInquiry(quick, 'quick').value.category], ['', null]);
     assert.strictEqual(validateInquiry({ ...quick, email: 'x' }, 'quick').error, 'Invalid email');
+    // 개선안 리포트(report): 메일로 보내므로 이메일 필수
+    assert.strictEqual(validateInquiry(quick, 'report').error, 'Invalid email');
+    assert.strictEqual(validateInquiry({ ...quick, email: 'a@b.kr' }, 'report').value.kind, 'report');
 
     console.log('checkBoard: 모든 점검 통과');
     process.exit(0);

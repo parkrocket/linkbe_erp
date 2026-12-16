@@ -25,7 +25,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
     const { job } = await searchParams;
     return (
         <CanEdit value={access.canEdit}>
-            <ApplicantBoard jobId={job && /^[1-9]\d{0,9}$/.test(job) ? Number(job) : null} />
+            <ApplicantBoard jobId={job === 'pool' ? 'pool' : job && /^[1-9]\d{0,9}$/.test(job) ? Number(job) : null} />
         </CanEdit>
     );
 }

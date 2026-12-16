@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Badge } from '@/components/ui/Badge';
 import { buttonClass } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -20,12 +19,14 @@ import { useCanEdit } from '@/components/ui/CanEdit';
 import { ApplicantPanel } from './ApplicantPanel';
 
 // 지원자 관리(피그마 '관리자PC_45') — 공고 고르기, 단계 칸 5개(끌어 옮기기 + 카드의 '단계' 선택), 카드를 누르면 오른쪽 상세
-export function ApplicantBoard({ jobId }: { jobId: number | null }) {
+// jobId 'pool' = 인재풀(linkbe.kr 인재풀 등록 — 공고 없음)
+export function ApplicantBoard({ jobId }: { jobId: number | 'pool' | null }) {
     const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
     const jobs = useApiData<{ jobs: Job[] }>('/api/admin/recruit/jobs', undefined, 'GET');
     const list = jobs.state.status === 'ok' ? jobs.state.data.jobs.filter(j => j.status !== 'draft') : null;
     // 주소에 공고가 없으면 첫 공고(모집 중 우선 — 목록이 순서대로라 모집 중이 위에 있지 않을 수 있어 직접 고름)
-    const current = list ? (list.find(j => j.id === jobId) ?? list.find(j => j.status === 'open') ?? list[0] ?? null) : null;
+    const pool = jobId === 'pool';
+    const current = list && !pool ? (list.find(j => j.id === jobId) ?? list.find(j => j.status === 'open') ?? list[0] ?? null) : null;
     const router = useRouter();
 
     return (
@@ -48,30 +49,36 @@ export function ApplicantBoard({ jobId }: { jobId: number | null }) {
             </div>
             {jobs.state.status === 'loading' && <Skeleton className="h-64 w-full" />}
             {jobs.state.status === 'error' && <ErrorState onRetry={jobs.reload} />}
-            {list && !current && <EmptyState message="게시한 공고가 없어요. 채용공고를 먼저 등록해 주세요." />}
-            {current && list && (
+            {list && (
                 <>
                     <div className="flex flex-wrap items-center gap-2">
-                        <select aria-label="공고" className={`${FIELD} max-w-full font-semibold`} value={current.id} onChange={e => router.replace(`/admin/recruit/applicants?job=${e.target.value}`)}>
+                        <select aria-label="공고" className={`${FIELD} max-w-full font-semibold`} value={current?.id ?? 'pool'} onChange={e => router.replace(`/admin/recruit/applicants?job=${e.target.value}`)}>
                             {list.map(j => (
                                 <option key={j.id} value={j.id}>
                                     공고: {j.title} ({JOB_STATUS_LABEL[j.status]})
                                 </option>
                             ))}
+                            <option value="pool">인재풀 (공고 없이 등록)</option>
                         </select>
-                        <Badge tone={JOB_STATUS_TONE[current.status]}>
-                            {JOB_STATUS_LABEL[current.status]} · {periodLabel(current)}
-                        </Badge>
+                        {current && (
+                            <Badge tone={JOB_STATUS_TONE[current.status]}>
+                                {JOB_STATUS_LABEL[current.status]} · {periodLabel(current)}
+                            </Badge>
+                        )}
                     </div>
                     {/* 공고를 바꾸면 칸 상태를 새로 */}
-                    <Board key={current.id} jobId={current.id} jobTitle={current.title} onChanged={() => (jobs.refresh(), router.refresh())} />
+                    {current ? (
+                        <Board key={current.id} jobId={current.id} jobTitle={current.title} onChanged={() => (jobs.refresh(), router.refresh())} />
+                    ) : (
+                        <Board key="pool" jobId="pool" jobTitle="인재풀" onChanged={() => (jobs.refresh(), router.refresh())} />
+                    )}
                 </>
             )}
         </div>
     );
 }
 
-function Board({ jobId, jobTitle, onChanged }: { jobId: number; jobTitle: string; onChanged: () => void }) {
+function Board({ jobId, jobTitle, onChanged }: { jobId: number | 'pool'; jobTitle: string; onChanged: () => void }) {
     const { state, reload, refresh } = useApiData<{ applicants: ApplicantCard[] }>(`/api/admin/recruit/jobs/${jobId}/applicants`, undefined, 'GET');
     // 옮기는 중인 카드는 서버 응답 전에 먼저 옮겨 보여 줌(실패하면 되돌림)
     const [moved, setMoved] = useState<Record<number, Stage>>({});
