@@ -17,6 +17,8 @@ router.get('/posts/:board/:id/files/:fileId', ctrl.getPostFile);
 router.get('/faqs', ctrl.listFaqs);
 router.get('/popups', ctrl.listPopups);
 router.get('/pages/:slug', ctrl.getPage);
+router.get('/pages/:slug/versions', ctrl.listPageVersions);
+router.get('/pages/:slug/versions/:id', ctrl.getPageVersion);
 router.get('/files/:id', ctrl.getFile);
 router.get('/site', require('../controllers/siteSettingController').publicSite); // 회사 정보·검색 문구(사이트 설정)
 router.post('/inquiries/:kind', attachments, ctrl.createInquiry);

@@ -22,6 +22,8 @@ Homepage.listFaqs = async ({ visibleOnly }) => (visibleOnly ? [{ id: 1, question
 let popupArgs;
 Homepage.listPopups = async args => ((popupArgs = args), [{ id: 5, title: '팝업', image_file_id: 7, link_url: null, pos_left: 10, pos_top: 20, width: 400, ends_at: '2026-12-31' }]);
 Homepage.getPage = async slug => (slug === 'privacy' ? { slug, title: '개인정보처리방침', body_html: '<p>x</p><a href="javascript:alert(1)">y</a>', updated_at: '2026-11-01' } : undefined);
+Homepage.listPageVersions = async slug => (slug === 'privacy' ? [{ id: 3, version: 2, title: 'old', effective_date: '2025-03-01', saved_at: '2026-01-01', saved_by_name: '홍길동' }] : []);
+Homepage.getPageVersion = async (slug, id) => (slug === 'privacy' && id === 3 ? { id: 3, version: 2, title: 'old', body_html: '<p>v</p><img src=x onerror=alert(1)>', effective_date: '2025-03-01' } : undefined);
 Homepage.findFile = async id => files[id];
 Homepage.listFiles = async (type, id) => (type === 'post' && id === 1 ? [{ id: 9, original_name: '소개서.pdf', size: 100 }] : []);
 
@@ -105,6 +107,17 @@ const call = async (fn, req) => {
     res = await call(ctrl.getPage, { params: { slug: 'privacy' } });
     assert.strictEqual(res.body.page.title, '개인정보처리방침');
     assert.ok(!/javascript:/i.test(res.body.page.bodyHtml) && /<p>x<\/p>/.test(res.body.page.bodyHtml), '안내 페이지 본문 정제');
+    // 이전 버전 — 저장한 사람 이름은 안 내보냄, 본문 정제, 없는 페이지·이상한 id는 404
+    res = await call(ctrl.listPageVersions, { params: { slug: 'privacy' } });
+    assert.deepStrictEqual(res.body.versions, [{ id: 3, version: 2, effectiveDate: '2025-03-01', savedAt: '2026-01-01' }]);
+    res = await call(ctrl.getPageVersion, { params: { slug: 'privacy', id: '3' } });
+    assert.ok(/<p>v<\/p>/.test(res.body.page.bodyHtml) && !/onerror/i.test(res.body.page.bodyHtml), '이전 버전 본문 정제');
+    for (const [slug, id] of [['privacy', '4'], ['privacy', 'x'], ['nope', '3']]) {
+        res = await call(ctrl.getPageVersion, { params: { slug, id } });
+        assert.strictEqual(res.code, 404, slug + id);
+    }
+    res = await call(ctrl.listPageVersions, { params: { slug: 'nope' } });
+    assert.strictEqual(res.code, 404);
     for (const slug of ['nope', '../etc', 'A B']) {
         res = await call(ctrl.getPage, { params: { slug } });
         assert.strictEqual(res.code, 404, slug);

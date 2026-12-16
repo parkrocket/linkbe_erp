@@ -131,6 +131,22 @@ exports.getPage = handle(async (req, res) => {
     });
 });
 
+// 이전 버전(시안 개인정보처리방침_이전버전) — 지금 공개된 페이지의 것만, 저장한 사람은 안 내보냄
+exports.listPageVersions = handle(async (req, res) => {
+    const { slug } = req.params;
+    if (!/^[a-z0-9-]{1,50}$/.test(slug) || !(await Homepage.getPage(slug))) return notFound(res);
+    const rows = await Homepage.listPageVersions(slug);
+    res.json({ versions: rows.map(v => ({ id: v.id, version: v.version, effectiveDate: v.effective_date ?? null, savedAt: v.saved_at })) });
+});
+
+exports.getPageVersion = handle(async (req, res) => {
+    const { slug, id } = req.params;
+    if (!/^[a-z0-9-]{1,50}$/.test(slug) || !/^[1-9]\d{0,9}$/.test(id) || !(await Homepage.getPage(slug))) return notFound(res);
+    const v = await Homepage.getPageVersion(slug, Number(id));
+    if (!v) return notFound(res);
+    res.json({ page: { slug, title: v.title, bodyHtml: sanitizeHtml(v.body_html ?? ''), effectiveDate: v.effective_date ?? null, version: v.version } });
+});
+
 // 공개 이미지 — public 파일만, 저장 폴더 밖 접근 불가(root + UUID 이름)
 exports.getFile = handle(async (req, res) => {
     const id = positiveInt(req.params.id, null);
