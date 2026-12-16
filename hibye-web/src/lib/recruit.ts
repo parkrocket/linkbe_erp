@@ -96,3 +96,17 @@ export const recruitErrorText = (error: string | undefined) =>
         'Has applicants': '지원자가 있는 공고는 삭제할 수 없어요. 마감해 주세요.',
         'Stage changed': '그사이 다른 사람이 단계를 바꿨어요. 화면을 새로 불러왔어요.',
     })[error ?? ''] ?? '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+
+// 단계를 옮길 때 지원자에게 보낼 안내 메일 기본 문구(12-16) — 화면에서 고친 뒤 보냄. 서류 검토로 되돌릴 때는 메일 없음
+export const MAIL_STAGES: Stage[] = ['interview', 'task', 'pass', 'fail'];
+export function stageMailText(stage: Stage, name: string, jobTitle: string): string {
+    const head = `${name}님, 안녕하세요. 링크비입니다.\n'${jobTitle}'에 지원해 주셔서 감사합니다.\n\n`;
+    const tail = '\n\n궁금한 점은 이 메일에 답장해 주세요.\n링크비 드림';
+    const body: Partial<Record<Stage, string>> = {
+        interview: '서류 검토 결과, 면접을 함께 진행하고 싶어요.\n면접 일정과 장소는 따로 연락드릴게요.',
+        task: '다음 전형으로 과제를 안내드리려고 해요.\n과제 내용과 제출 방법은 따로 보내드릴게요.',
+        pass: '최종 합격을 축하드려요!\n입사 일정과 준비할 것은 따로 연락드릴게요.',
+        fail: '신중하게 검토했지만, 아쉽게도 이번에는 함께하지 못하게 됐어요.\n보내 주신 관심에 다시 한번 감사드리며, 앞으로의 길을 응원할게요.',
+    };
+    return head + (body[stage] ?? '') + tail;
+}

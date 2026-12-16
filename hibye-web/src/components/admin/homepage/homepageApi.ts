@@ -1,5 +1,5 @@
 import { apiFetch, ApiError } from '@/lib/api';
-import type { Board, InquiryStatus, PopupForm, PostForm } from '@/lib/homepage';
+import type { Board, PopupForm, PostForm } from '@/lib/homepage';
 import type { ProductForm } from '@/lib/shop';
 
 // 홈페이지 관리 API (/api/admin/homepage/*) — 권한: 관리자 또는 홈페이지 권한자
@@ -58,10 +58,6 @@ export const savePage = (
     body: { title: string; bodyHtml: string; effectiveDate: string; create?: boolean },
 ) => apiFetch(`${BASE}/pages/${slug}`, { method: 'POST', body });
 
-export const updateInquiry = (
-    id: number,
-    body: { status: InquiryStatus; adminMemo: string },
-) => apiFetch(`${BASE}/inquiries/${id}`, { method: 'POST', body });
 export const inquiryFileUrl = (id: number, fileId: number) =>
     `/node${BASE}/inquiries/${id}/files/${fileId}`;
 

@@ -3,6 +3,7 @@ const path = require('path');
 const Recruit = require('../models/recruitModel');
 const Homepage = require('../models/homepageModel'); // 호출 시점 참조(점검에서 가짜 교체)
 const { validateJob, STAGES, STATUSES } = require('../utils/recruitValidation');
+const mailer = require('../utils/mailer'); // 호출 시점 참조(점검 스크립트에서 가짜 교체)
 const uploads = require('../utils/uploads'); // 호출 시점 참조
 
 const fail = (res, code, error) => res.status(code).json({ error });
@@ -132,9 +133,27 @@ exports.moveStage = handle(async (req, res) => {
     const id = idOf(req.params.id);
     const { from, to } = req.body || {};
     if (!id || !STAGES.includes(from) || !STAGES.includes(to) || from === to) return fail(res, 400, 'Invalid stage');
+    // 안내 메일(선택, 12-16) — 면접·과제·합격·불합격으로 옮길 때 화면이 채운 문구(고칠 수 있음)를 지원자에게
+    const mailText = typeof req.body.mailText === 'string' ? req.body.mailText.trim() : '';
+    if (mailText && (mailText.length > MAX_MAIL_TEXT || !MAIL_SUBJECT[to])) return fail(res, 400, 'Invalid mail');
     if (!(await Recruit.moveStage(id, from, to))) return fail(res, 409, 'Stage changed');
-    res.json({ ok: true });
+    if (!mailText) return res.json({ ok: true, mailed: null });
+    // 단계는 이미 옮김 — 메일 실패는 mailed:false로 알려 주고(다시 보내기는 직접 연락), 보냈으면 관리 메모에 한 줄
+    const a = await Recruit.getApplicant(id);
+    const job = a && (await Recruit.getJob(a.job_id));
+    if (!a?.email) return res.json({ ok: true, mailed: false });
+    try {
+        await mailer.sendMail({ to: a.email, subject: `[링크비] ${job?.title ? `${job.title} ` : ''}${MAIL_SUBJECT[to]}`, text: mailText });
+    } catch (error) {
+        console.error('recruit mail failed:', error.code || error.name);
+        return res.json({ ok: true, mailed: false });
+    }
+    const line = `[${new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 10).replace('-', '/')}] ${MAIL_SUBJECT[to]} 메일 보냄`;
+    await Recruit.saveMemo(id, a.admin_memo ? `${a.admin_memo}\n${line}` : line).catch(() => {});
+    res.json({ ok: true, mailed: true });
 });
+const MAX_MAIL_TEXT = 3000;
+const MAIL_SUBJECT = { interview: '면접 안내', task: '과제 안내', pass: '합격 안내', fail: '전형 결과 안내' };
 
 exports.saveMemo = handle(async (req, res) => {
     const id = idOf(req.params.id);

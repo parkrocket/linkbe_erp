@@ -120,6 +120,36 @@ const notice = { title: '오픈 안내', bodyHtml: '<p>x</p>' };
     await Homepage.listInquiries({ assignee: 'none', days: 30 }).catch(() => {}); // 가짜 DB라 건수 조회는 실패 — 첫 쿼리만 봄
     assert.ok(/i.assignee IS NULL AND i.created_at >= NOW\(\) - INTERVAL \? DAY/.test(calls[0].sql) && calls[0].params[0] === 30);
 
+    // 문의 답변(시안 15-1): 메일 먼저 → 보낸 뒤에만 기록, 실패 502·기록 없음, 신규는 처리 중으로, '완료로' 체크면 완료, 메모는 메일 없음
+    const mailer = require('../src/utils/mailer');
+    const sent = [];
+    let mailFails = false;
+    mailer.sendMail = async m => {
+        if (mailFails) throw Object.assign(new Error('x'), { code: 'EAUTH' });
+        sent.push(m);
+    };
+    const msgs = [];
+    const statuses = [];
+    Homepage.addMessage = async (id, m, by) => msgs.push([id, m.kind, m.mailedTo, by]);
+    Homepage.updateInquiry = async (id, { status }) => statuses.push(status);
+    Homepage.findInquiry = async id => (id === 5 ? { id: 5, name: '홍길동', email: 'h@x.kr', status: 'new', body: '배너 교체', created_at: '2026-12-01T01:00:00Z' } : id === 6 ? { id: 6, name: '이', email: '', status: 'new', body: 'b', created_at: '2026-12-01' } : undefined);
+    res = await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'reply', body: ' 교체했어요 ' } });
+    assert.deepStrictEqual(res.body, { ok: true, status: 'in_progress' });
+    assert.strictEqual(sent[0].to, 'h@x.kr');
+    assert.ok(sent[0].text.includes('교체했어요') && sent[0].text.includes('배너 교체'), '답변 + 원래 문의');
+    assert.deepStrictEqual(msgs[0], [5, 'reply', 'h@x.kr', 3]);
+    res = await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'reply', body: '완료', markDone: true } });
+    assert.strictEqual(res.body.status, 'done');
+    mailFails = true;
+    res = await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'reply', body: '다시' } });
+    assert.deepStrictEqual([res.code, res.body.error, msgs.length], [502, 'Mail failed', 2], '못 보내면 기록 안 함');
+    res = await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'memo', body: '내부' } });
+    assert.deepStrictEqual([res.code, msgs[2][1], msgs[2][2]], [200, 'memo', null], '메모는 메일 없이');
+    assert.strictEqual((await call(ctrl.addInquiryMessage, { params: { id: '6' }, body: { kind: 'reply', body: 'x' } })).body.error, 'No email');
+    assert.strictEqual((await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'reply', body: '   ' } })).code, 400);
+    assert.strictEqual((await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'sms', body: 'x' } })).code, 400);
+    assert.deepStrictEqual(statuses, ['in_progress', 'done']);
+
     console.log('checkBoard: 모든 점검 통과');
     process.exit(0);
 })().catch(e => {

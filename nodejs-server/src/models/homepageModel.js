@@ -276,6 +276,7 @@ Homepage.purgeInquiriesOlderThan = async years => {
             const [fileRows] = await conn.query("SELECT stored_name FROM hp_file WHERE owner_type = 'inquiry' AND owner_id IN (?)", [ids]);
             files = fileRows.map(f => f.stored_name);
             await conn.query("DELETE FROM hp_file WHERE owner_type = 'inquiry' AND owner_id IN (?)", [ids]);
+            await conn.query('DELETE FROM hp_inquiry_message WHERE inquiry_id IN (?)', [ids]); // 답변·메모도 같이(3년 보관)
             await conn.query('DELETE FROM hp_inquiry WHERE id IN (?)', [ids]);
         }
         await conn.commit();
@@ -330,6 +331,20 @@ Homepage.updateInquiry = (id, { status, adminMemo }) =>
     adminMemo === undefined
         ? pool.query('UPDATE hp_inquiry SET status = ? WHERE id = ?', [status, id])
         : pool.query('UPDATE hp_inquiry SET status = ?, admin_memo = ? WHERE id = ?', [status, adminMemo, id]);
+
+// 답변·내부 메모(시안 15-1) — 오래된 순, 쓴 사람 이름
+Homepage.listMessages = async inquiryId => {
+    const [rows] = await pool.query(
+        'SELECT m.id, m.kind, m.body, m.mailed_to, m.created_at, u.user_name AS author_name FROM hp_inquiry_message m LEFT JOIN lk_user u ON u.mb_no = m.created_by WHERE m.inquiry_id = ? ORDER BY m.id',
+        [inquiryId],
+    );
+    return rows;
+};
+
+Homepage.addMessage = async (inquiryId, { kind, body, mailedTo = null }, mbNo) => {
+    const [r] = await pool.query('INSERT INTO hp_inquiry_message (inquiry_id, kind, body, mailed_to, created_by) VALUES (?, ?, ?, ?, ?)', [inquiryId, kind, body, mailedTo, mbNo]);
+    return r.insertId;
+};
 
 // 담당자 지정(시안 15) — null이면 미배정
 Homepage.setAssignee = (id, mbNo) => pool.query('UPDATE hp_inquiry SET assignee = ? WHERE id = ?', [mbNo, id]);

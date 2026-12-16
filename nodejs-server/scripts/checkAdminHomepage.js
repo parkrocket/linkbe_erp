@@ -19,6 +19,7 @@ Homepage.moveFaq = async (id, d) => (calls.push(['moveFaq', id, d]), id === 1);
 Homepage.findPost = async (board, id) => (id === 3 ? { id: 3, board, title: '숨김', body_html: '<p>x</p>', is_visible: 0 } : undefined);
 Homepage.listPosts = async (board, opts) => (calls.push(['listPosts', board, opts]), { rows: [], total: 0 });
 Homepage.countPostsByCategory = async () => ({ notice: 2 });
+Homepage.listMessages = async () => [];
 Homepage.findInquiry = async id => (id === 5 ? { id: 5, kind: 'qna', name: '홍길동', status: 'new' } : undefined);
 Homepage.listFiles = async (type, id) => (type === 'inquiry' && id === 5 ? [{ id: 8, original_name: '견적.pdf', mime: 'application/pdf', size: 10 }] : []);
 const files = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dDay, emptyJobForm, periodLabel, toJobPayload } from './recruit';
+import { dDay, emptyJobForm, periodLabel, stageMailText, toJobPayload } from './recruit';
 
 describe('periodLabel·dDay', () => {
     it('상시는 상시 채용, 마감일은 ~ YYYY.MM.DD', () => {
@@ -19,5 +19,15 @@ describe('toJobPayload', () => {
         expect(p.deadline).toBe('');
         expect(p.stages).toEqual(['서류']);
         expect(p.publish).toBe(true);
+    });
+});
+
+describe('단계 안내 메일 문구', () => {
+    it('이름·공고 제목이 들어가고 단계마다 다름', () => {
+        const t = stageMailText('fail', '홍길동', '디자이너');
+        expect(t).toContain('홍길동님');
+        expect(t).toContain("'디자이너'");
+        expect(t).toContain('함께하지 못하게');
+        expect(stageMailText('pass', 'a', 'b')).toContain('합격');
     });
 });

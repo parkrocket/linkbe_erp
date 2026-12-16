@@ -5,6 +5,7 @@ const { sanitizeHtml } = require('../utils/sanitizeHtml');
 const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, extOf, IMAGE_EXTS, ATTACHMENT_EXTS } = require('../utils/uploads');
 const { isDateIn } = require('../utils/profileValidation');
 const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
+const mailer = require('../utils/mailer'); // 호출 시점 참조(점검 스크립트에서 가짜 교체)
 
 // 홈페이지 관리자 API — requireAuth 뒤, 메뉴 권한은 routes/adminHomepage.js(게시판·팝업·문의)
 // 저장하는 HTML은 항상 정제, 대표·팝업 이미지는 공개 파일만, 문의 첨부는 그 문의의 파일만 내려받기
@@ -310,7 +311,51 @@ exports.getInquiry = handle(async (req, res) => {
     const inquiry = id && (await Homepage.findInquiry(id));
     if (!inquiry) return fail(res, 404, 'Not found');
     const files = await Homepage.listFiles('inquiry', id);
-    res.json({ inquiry, files: files.map(f => ({ id: f.id, name: f.original_name, mime: f.mime, size: f.size })) });
+    const messages = await Homepage.listMessages(id);
+    res.json({ inquiry, messages, files: files.map(f => ({ id: f.id, name: f.original_name, mime: f.mime, size: f.size })) });
+});
+
+// 답변·내부 메모(시안 15-1) — 답변은 고객 이메일로 먼저 보내고, 보낸 뒤에만 기록(못 보내면 502 — 기록 없음)
+// 답변을 보내면 신규 → 처리 중, '답변 완료로 바꾸기'면 완료
+const MAX_MESSAGE = 5000;
+const KST_WHEN = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' });
+exports.addInquiryMessage = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const inquiry = id && (await Homepage.findInquiry(id));
+    if (!inquiry) return fail(res, 404, 'Not found');
+    const kind = req.body.kind === 'reply' ? 'reply' : req.body.kind === 'memo' ? 'memo' : null;
+    const body = text(req.body.body, MAX_MESSAGE);
+    if (!kind || !body) return fail(res, 400, 'Invalid field');
+    let mailedTo = null;
+    if (kind === 'reply') {
+        if (!inquiry.email) return fail(res, 400, 'No email');
+        try {
+            await mailer.sendMail({
+                to: inquiry.email,
+                subject: '[링크비] 문의하신 내용에 답변드려요',
+                text: [
+                    `${inquiry.name}님, 안녕하세요. 링크비입니다.`,
+                    '',
+                    body,
+                    '',
+                    '──────────',
+                    `${KST_WHEN.format(new Date(inquiry.created_at))}에 남기신 문의`,
+                    String(inquiry.body ?? '').slice(0, 2000),
+                    '──────────',
+                    '이 메일에 바로 답장하시면 담당자에게 전달돼요.',
+                    '링크비 · https://linkbe.kr',
+                ].join('\n'),
+            });
+        } catch (error) {
+            console.error('inquiry reply mail failed:', error.code || error.name);
+            return fail(res, 502, 'Mail failed');
+        }
+        mailedTo = inquiry.email;
+    }
+    await Homepage.addMessage(id, { kind, body, mailedTo }, await actorNo(req));
+    const status = kind === 'reply' && req.body.markDone === true ? 'done' : kind === 'reply' && inquiry.status === 'new' ? 'in_progress' : null;
+    if (status) await Homepage.updateInquiry(id, { status });
+    res.json({ ok: true, status: status ?? inquiry.status });
 });
 
 exports.updateInquiry = handle(async (req, res) => {

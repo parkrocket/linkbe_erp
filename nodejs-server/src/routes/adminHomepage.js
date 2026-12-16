@@ -45,6 +45,7 @@ router.get('/inquiries/assignees', ctrl.listAssignees);
 router.get('/inquiries/:id', ctrl.getInquiry);
 router.post('/inquiries/:id', ctrl.updateInquiry);
 router.post('/inquiries/:id/assign', ctrl.assignInquiry);
+router.post('/inquiries/:id/messages', ctrl.addInquiryMessage);
 router.get('/inquiries/:id/files/:fileId', ctrl.downloadInquiryFile);
 
 router.post('/files', image, ctrl.uploadImage);

@@ -12,13 +12,12 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD, PillTabs, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CONTACT_METHOD_LABEL, INQUIRY_CATEGORY_LABEL, INQUIRY_KIND_LABEL, INQUIRY_STATUS_LABEL, type InquiryFile, type InquiryRow, type InquiryStatus } from '@/lib/homepage';
-import { NoticeLine } from './HomepageTab';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { useCanEdit } from '@/components/ui/CanEdit';
 import { toast } from '@/components/ui/Feedback';
-import { apiFetch } from '@/lib/api';
-import { homepageErrorMessage, inquiryFileUrl, updateInquiry } from './homepageApi';
+import { apiFetch, ApiError } from '@/lib/api';
+import { homepageErrorMessage, inquiryFileUrl } from './homepageApi';
 
 const STATUS_TONE: Record<InquiryStatus, BadgeTone> = {
     new: 'info',
@@ -165,28 +164,55 @@ export function InquiriesPanel() {
     );
 }
 
-// 문의 상세(피그마 '관리자PC_15-1') — 오른쪽 패널
+// 문의 상세(피그마 '관리자PC_15-1') — 오른쪽 패널: 상태·담당자, 연락처, 대화(고객 문의·답변 메일·내부 메모), 아래 답변/메모 쓰기
+type Message = { id: number; kind: 'reply' | 'memo'; body: string; mailed_to: string | null; created_at: string; author_name: string | null };
+
 function InquiryDialog({ id, users, onClose, onSaved }: { id: number; users: Assignee[]; onClose: () => void; onSaved: () => void }) {
-    const { state, reload } = useApiData<{
+    const { state, reload, refresh } = useApiData<{
         inquiry?: InquiryRow;
         files?: InquiryFile[];
+        messages?: Message[];
     }>(`/api/admin/homepage/inquiries/${id}`, undefined, 'GET');
     const inquiry = state.status === 'ok' ? state.data.inquiry : undefined;
     return (
         <Modal open side title={`문의 상세 #${id}`} onClose={onClose}>
             {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
             {state.status === 'error' && <ErrorState onRetry={reload} />}
-            {inquiry && <InquiryDetail key={inquiry.id} users={users} inquiry={inquiry} files={state.status === 'ok' ? (state.data.files ?? []) : []} onSaved={onSaved} />}
+            {inquiry && (
+                <InquiryDetail
+                    key={inquiry.id}
+                    users={users}
+                    inquiry={inquiry}
+                    files={state.status === 'ok' ? (state.data.files ?? []) : []}
+                    messages={state.status === 'ok' ? (state.data.messages ?? []) : []}
+                    onSaved={() => {
+                        refresh();
+                        onSaved();
+                    }}
+                />
+            )}
         </Modal>
     );
 }
 
-function InquiryDetail({ inquiry, users, files, onSaved }: { inquiry: InquiryRow; users: Assignee[]; files: InquiryFile[]; onSaved: () => void }) {
-    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
+function InquiryDetail({ inquiry, users, files, messages, onSaved }: { inquiry: InquiryRow; users: Assignee[]; files: InquiryFile[]; messages: Message[]; onSaved: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 상태·담당자·답변 막음
     const [status, setStatus] = useState<InquiryStatus>(inquiry.status);
-    const [memo, setMemo] = useState(inquiry.admin_memo ?? '');
     const [assignee, setAssignee] = useState(inquiry.assignee ? String(inquiry.assignee) : '');
-    // 담당자는 고르면 바로 저장(지정된 직원에게 웹 알림)
+
+    // 상태·담당자는 고르면 바로 저장(담당자 지정은 그 직원에게 웹 알림)
+    const changeStatus = async (value: InquiryStatus) => {
+        const before = status;
+        setStatus(value);
+        try {
+            await apiFetch(`/api/admin/homepage/inquiries/${inquiry.id}`, { method: 'POST', body: { status: value } });
+            toast('상태를 바꿨어요');
+            onSaved();
+        } catch (e) {
+            setStatus(before);
+            toast(homepageErrorMessage(e));
+        }
+    };
     const assign = async (value: string) => {
         const before = assignee;
         setAssignee(value);
@@ -197,26 +223,6 @@ function InquiryDetail({ inquiry, users, files, onSaved }: { inquiry: InquiryRow
         } catch (e) {
             setAssignee(before);
             toast(homepageErrorMessage(e));
-        }
-    };
-    const [saving, setSaving] = useState(false);
-    const [notice, setNotice] = useState<{
-        tone: 'ok' | 'error';
-        text: string;
-    } | null>(null);
-
-    const save = async () => {
-        setSaving(true);
-        setNotice(null);
-        try {
-            await updateInquiry(inquiry.id, { status, adminMemo: memo });
-            toast('저장했어요');
-            setNotice({ tone: 'ok', text: '저장했어요.' });
-            onSaved();
-        } catch (e) {
-            setNotice({ tone: 'error', text: homepageErrorMessage(e) });
-        } finally {
-            setSaving(false);
         }
     };
 
@@ -235,7 +241,7 @@ function InquiryDetail({ inquiry, users, files, onSaved }: { inquiry: InquiryRow
         <div className="flex flex-col gap-4 text-sm">
             <div>
                 <div className="flex flex-wrap gap-1.5">
-                    <Badge tone={STATUS_TONE[inquiry.status]}>{INQUIRY_STATUS_LABEL[inquiry.status]}</Badge>
+                    <Badge tone={STATUS_TONE[status]}>{INQUIRY_STATUS_LABEL[status]}</Badge>
                     <Badge tone="neutral">{INQUIRY_KIND_LABEL[inquiry.kind]}</Badge>
                 </div>
                 <p className="mt-2 text-xl font-bold break-words">
@@ -244,27 +250,27 @@ function InquiryDetail({ inquiry, users, files, onSaved }: { inquiry: InquiryRow
                 <p className="mt-1 text-xs text-faint">{new Date(inquiry.created_at).toLocaleString('ko-KR')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 font-medium">
-                <span className="sr-only">처리 상태</span>
-                <select className={FIELD} value={status} onChange={e => setStatus(e.target.value as InquiryStatus)}>
-                    {Object.entries(INQUIRY_STATUS_LABEL).map(([v, l]) => (
-                        <option key={v} value={v}>
-                            상태: {l}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label className="flex items-center gap-2 font-medium">
-                <span className="sr-only">담당자</span>
-                <select className={FIELD} value={assignee} disabled={!canEdit} onChange={e => assign(e.target.value)}>
-                    <option value="">담당자: 미배정</option>
-                    {users.map(u => (
-                        <option key={u.mb_no} value={u.mb_no}>
-                            담당자: {u.user_name}
-                        </option>
-                    ))}
-                </select>
-            </label>
+                <label className="flex items-center gap-2 font-medium">
+                    <span className="sr-only">처리 상태</span>
+                    <select className={FIELD} value={status} disabled={!canEdit} onChange={e => changeStatus(e.target.value as InquiryStatus)}>
+                        {Object.entries(INQUIRY_STATUS_LABEL).map(([v, l]) => (
+                            <option key={v} value={v}>
+                                상태: {l}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="flex items-center gap-2 font-medium">
+                    <span className="sr-only">담당자</span>
+                    <select className={FIELD} value={assignee} disabled={!canEdit} onChange={e => assign(e.target.value)}>
+                        <option value="">담당자: 미배정</option>
+                        {users.map(u => (
+                            <option key={u.mb_no} value={u.mb_no}>
+                                담당자: {u.user_name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
             </div>
             <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2.5 rounded-2xl bg-surface p-4">
                 {rows.map(([k, v]) => (
@@ -274,33 +280,137 @@ function InquiryDetail({ inquiry, users, files, onSaved }: { inquiry: InquiryRow
                     </div>
                 ))}
             </dl>
-            <div>
-                <p className="mb-1.5 text-muted">문의 내용</p>
-                {/* 고객이 쓴 글 — HTML로 해석하지 않고 글자 그대로 */}
-                <p className="whitespace-pre-wrap break-words">{inquiry.body}</p>
+
+            <section aria-label="대화" className="flex flex-col gap-2">
+                <p className="text-muted">대화</p>
+                <Bubble tone="customer" who={`고객 · ${inquiry.name}`} when={inquiry.created_at}>
+                    {/* 고객이 쓴 글 — HTML로 해석하지 않고 글자 그대로 */}
+                    <p className="whitespace-pre-wrap break-words">{inquiry.body}</p>
+                    {files.length > 0 && (
+                        <ul className="mt-2 flex flex-wrap gap-1.5">
+                            {files.map(f => (
+                                <li key={f.id}>
+                                    <a href={inquiryFileUrl(inquiry.id, f.id)} className="inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 text-xs hover:text-primary">
+                                        <Paperclip aria-hidden className="size-3.5" />
+                                        {f.name} · {Math.ceil(f.size / 1024)}KB
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Bubble>
+                {inquiry.admin_memo && (
+                    <Bubble tone="memo" who="예전 관리 메모" note="고객에게 안 보임">
+                        <p className="whitespace-pre-wrap break-words">{inquiry.admin_memo}</p>
+                    </Bubble>
+                )}
+                {messages.map(m => (
+                    <Bubble
+                        key={m.id}
+                        tone={m.kind === 'reply' ? 'reply' : 'memo'}
+                        who={m.kind === 'reply' ? `${m.author_name ?? '관리자'} (답변)` : `내부 메모 · ${m.author_name ?? '관리자'}`}
+                        when={m.created_at}
+                        note={m.kind === 'reply' ? '메일 보냄' : '고객에게 안 보임'}
+                    >
+                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    </Bubble>
+                ))}
+            </section>
+            {canEdit && <Composer inquiry={inquiry} onSent={s => (setStatus(s), onSaved())} />}
+        </div>
+    );
+}
+
+const BUBBLE_TONE = { customer: 'bg-surface', reply: 'bg-primary-soft', memo: 'bg-pending-bg' } as const;
+const BUBBLE_WHEN = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+
+function Bubble({ tone, who, when, note, children }: { tone: keyof typeof BUBBLE_TONE; who: string; when?: string; note?: string; children: React.ReactNode }) {
+    return (
+        <div className={`rounded-xl px-4 py-3 ${BUBBLE_TONE[tone]}`}>
+            <p className="mb-1 text-xs">
+                <span className="font-semibold text-ink">{who}</span>
+                <span className="ml-1.5 text-faint">{[when && BUBBLE_WHEN.format(new Date(when)), note].filter(Boolean).join(' · ')}</span>
+            </p>
+            {children}
+        </div>
+    );
+}
+
+// 아래 입력 — 고객에게 답변(메일로 보냄) / 내부 메모
+function Composer({ inquiry, onSent }: { inquiry: InquiryRow; onSent: (status: InquiryStatus) => void }) {
+    const [kind, setKind] = useState<'reply' | 'memo'>(inquiry.email ? 'reply' : 'memo');
+    const [body, setBody] = useState('');
+    const [markDone, setMarkDone] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    const send = async () => {
+        setBusy(true);
+        setError('');
+        try {
+            const r = await apiFetch<{ status: InquiryStatus }>(`/api/admin/homepage/inquiries/${inquiry.id}/messages`, { method: 'POST', body: { kind, body, markDone: kind === 'reply' && markDone } });
+            toast(kind === 'reply' ? '답변을 메일로 보냈어요' : '메모를 남겼어요');
+            setBody('');
+            onSent(r.status);
+        } catch (e) {
+            setError(
+                e instanceof ApiError && e.reason === 'Mail failed'
+                    ? '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요. (사이트 설정 › 연동에서 메일 연결을 확인할 수 있어요)'
+                    : e instanceof ApiError && e.reason === 'No email'
+                      ? '고객 이메일이 없어 답변 메일을 보낼 수 없어요. 전화로 연락한 뒤 내부 메모로 남겨 주세요.'
+                      : homepageErrorMessage(e),
+            );
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-2 rounded-2xl border border-line p-3">
+            <div className="flex gap-1.5" role="group" aria-label="쓰기 종류">
+                {(
+                    [
+                        ['reply', '고객에게 답변'],
+                        ['memo', '내부 메모'],
+                    ] as const
+                ).map(([v, l]) => (
+                    <button
+                        key={v}
+                        type="button"
+                        aria-pressed={kind === v}
+                        disabled={v === 'reply' && !inquiry.email}
+                        onClick={() => setKind(v)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-40 ${kind === v ? 'bg-ink text-white' : 'bg-surface text-ink'}`}
+                    >
+                        {l}
+                    </button>
+                ))}
             </div>
-            {files.length > 0 && (
-                <ul className="flex flex-col gap-1">
-                    {files.map(f => (
-                        <li key={f.id}>
-                            <a href={inquiryFileUrl(inquiry.id, f.id)} className="inline-flex items-center gap-1.5 text-primary underline-offset-2 hover:underline">
-                                <Paperclip aria-hidden className="size-4" />
-                                {f.name} <span className="text-xs text-muted">({Math.ceil(f.size / 1024)}KB)</span>
-                            </a>
-                        </li>
-                    ))}
-                </ul>
+            <textarea
+                aria-label={kind === 'reply' ? '고객에게 보낼 답변' : '내부 메모'}
+                rows={4}
+                maxLength={5000}
+                value={body}
+                onChange={e => setBody(e.target.value)}
+                placeholder={kind === 'reply' ? `${inquiry.email}로 보낼 답변을 입력하세요. 원래 문의 내용이 메일 아래에 함께 들어가요.` : '고객에게 보이지 않는 메모예요.'}
+                className={`${FIELD} resize-y`}
+            />
+            {error && (
+                <p role="alert" className="text-xs text-rejected-fg">
+                    {error}
+                </p>
             )}
-            <label className="flex flex-col gap-1.5 font-medium">
-                관리 메모 (고객에게 보이지 않음)
-                <textarea rows={3} maxLength={2000} value={memo} onChange={e => setMemo(e.target.value)} className={`${FIELD} font-normal`} />
-            </label>
-            <NoticeLine notice={notice} />
-            {canEdit && (
-            <Button disabled={saving} onClick={save}>
-                {saving ? '저장 중…' : '저장'}
-            </Button>
-            )}
+            <div className="flex items-center gap-3">
+                {kind === 'reply' && (
+                    <label className="flex items-center gap-1.5 text-xs">
+                        <input type="checkbox" checked={markDone} onChange={e => setMarkDone(e.target.checked)} className="size-4 accent-primary" />
+                        답변 완료로 바꾸기
+                    </label>
+                )}
+                <Button className="ml-auto" disabled={busy || !body.trim()} onClick={send}>
+                    {busy ? '보내는 중…' : kind === 'reply' ? '답변 보내기' : '메모 남기기'}
+                </Button>
+            </div>
         </div>
     );
 }

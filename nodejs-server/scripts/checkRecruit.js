@@ -189,6 +189,24 @@ const JOB = { title: ' 프론트엔드 개발자 ', jobGroup: '개발', employme
     assert.strictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'x' } })).code, 400);
     answer = async () => [{ affectedRows: 0 }];
     assert.deepStrictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'interview' } })).body, { error: 'Stage changed' });
+    // 안내 메일(12-16): 단계를 옮긴 뒤 보냄, 실패해도 단계는 그대로(mailed:false), 보내면 관리 메모에 한 줄. 서류 검토로는 메일 없음
+    const mailer = require('../src/utils/mailer');
+    const mails = [];
+    let failMail = false;
+    mailer.sendMail = async m => {
+        if (failMail) throw new Error('x');
+        mails.push(m);
+    };
+    answer = async sql =>
+        /FROM hp_applicant WHERE id/.test(sql) ? [[{ id: 3, job_id: 5, name: '가', email: 'a@x.kr', admin_memo: '메모', stage: 'interview' }]] : /FROM hp_job WHERE id/.test(sql) ? [[{ id: 5, title: '디자이너' }]] : /FROM hp_file/.test(sql) ? [[]] : [{ affectedRows: 1 }];
+    calls.length = 0;
+    res = await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'fail', mailText: '아쉽지만…' } });
+    assert.deepStrictEqual([res.body, mails[0].to, mails[0].subject], [{ ok: true, mailed: true }, 'a@x.kr', '[링크비] 디자이너 전형 결과 안내']);
+    assert.ok(calls.some(c => /UPDATE hp_applicant SET admin_memo/.test(c.sql) && /^메모\n\[\d\d\/\d\d\] 전형 결과 안내 메일 보냄$/.test(c.params[0])), '메모 한 줄');
+    failMail = true;
+    assert.deepStrictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'pass', mailText: '축하' } })).body, { ok: true, mailed: false });
+    assert.deepStrictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'interview', to: 'review', mailText: 'x' } })).body, { error: 'Invalid mail' });
+    assert.deepStrictEqual((await call(adm.moveStage, { params: { id: '3' }, body: { from: 'review', to: 'pass' } })).body, { ok: true, mailed: null });
 
     // 서류 내려받기: 다른 지원자의 파일 id → 404
     const Homepage = require('../src/models/homepageModel');
