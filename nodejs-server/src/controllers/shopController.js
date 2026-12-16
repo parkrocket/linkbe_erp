@@ -64,7 +64,14 @@ const kstStamp = () => {
 exports.notify = notify;
 exports.kstStamp = kstStamp;
 
-const toProduct = row => ({ id: row.id, title: row.title, price: Number(row.price), imageUrl: publicFileUrl(row.image_file_id) });
+// 공개 응답 — 업체명(company_name, 관리용)은 넣지 않음. 결제 수단은 상품 설정 ∩ 지금 쓸 수 있는 수단
+const productMethods = row => (row.pay_methods ? row.pay_methods.split(',').filter(m => availableMethods().includes(m)) : availableMethods());
+const toProduct = row => ({ id: row.id, code: row.short_code ?? null, title: row.title, price: Number(row.price), deadline: row.deadline ?? null, imageUrl: publicFileUrl(row.image_file_id) });
+const kstToday = () => {
+    const p = kstParts();
+    return `${p.year}-${p.month}-${p.day}`;
+};
+const expired = row => Boolean(row.deadline) && row.deadline < kstToday();
 const toOrder = row => ({
     orderNo: row.order_no,
     productTitle: row.product_title,
@@ -77,15 +84,19 @@ const toOrder = row => ({
 
 const parseId = v => (/^\d{1,10}$/.test(String(v)) ? Number(v) : null);
 
+// q: 표시 이름·업체명으로 찾기(2~50자). 응답은 공개 칸만
 exports.listProducts = handle(async (req, res) => {
-    res.json({ products: (await Product.listVisible()).map(toProduct) });
+    const q = typeof req.query?.q === 'string' ? req.query.q.trim().slice(0, 50) : '';
+    res.json({ products: (await Product.listVisible(q.length >= 2 ? q : '')).map(toProduct) });
 });
 
+// 숫자 id = 목록에 보이는 상품만, 6자리 코드 = 바로가기(숨긴 상품도)
 exports.getProduct = handle(async (req, res) => {
-    const id = parseId(req.params.id);
-    const row = id && (await Product.findVisible(id));
+    const key = String(req.params.id);
+    const id = parseId(key);
+    const row = id ? await Product.findVisible(id) : /^[A-Z0-9]{6}$/.test(key) ? await Product.findByCode(key) : null;
     if (!row) return res.status(404).json({ error: 'Not found' });
-    res.json({ product: { ...toProduct(row), bodyHtml: sanitizeHtml(row.body_html) } });
+    res.json({ product: { ...toProduct(row), bodyHtml: sanitizeHtml(row.body_html), payMethods: productMethods(row), expired: expired(row) } });
 });
 
 exports.payOptions = handle(async (req, res) => {
@@ -170,8 +181,11 @@ exports.createOrder = handle(async (req, res) => {
     }
 
     const pid = parseId(body.productId);
-    const product = pid && (await Product.findVisible(pid));
+    // 숨긴 상품도(바로가기로 들어온 결제) — 대신 결제 기한·상품의 결제 수단을 지킴
+    const product = pid && (await Product.findById(pid));
     if (!product) return res.status(404).json({ error: 'Not found' });
+    if (expired(product)) return res.status(400).json({ error: 'Expired' });
+    if (!productMethods(product).includes(payMethod)) return res.status(400).json({ error: 'Invalid method' });
     if (!(Number(product.price) >= 1)) return res.status(400).json({ error: 'Invalid product' }); // 0·음수·숫자 아님
 
     const row = {

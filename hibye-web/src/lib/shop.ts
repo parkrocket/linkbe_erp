@@ -40,7 +40,11 @@ export type OrderRow = {
 export type ProductRow = {
     id: number;
     title: string;
+    companyName?: string; // 관리용 업체명(공개 안 함, linkbe.kr 검색용) — 12-16
     price: number;
+    deadline?: string | null; // 결제 기한 YYYY-MM-DD
+    payMethods?: string[]; // 비면 전부
+    code?: string | null; // 바로가기 linkbe.kr/pay/<code>
     imageFileId: number | null;
     isVisible: boolean;
     sortOrder: number;
@@ -54,12 +58,19 @@ export const formatWon = (n: number) => `${Number(n).toLocaleString('ko-KR')}원
 // 가격 입력 — 숫자만 남김
 export const digitsOnly = (v: string) => v.replace(/\D/g, '');
 
-export type ProductForm = { title: string; price: string; bodyHtml: string; imageFileId: number | null; isVisible: boolean; sortOrder: string };
+export type ProductForm = { title: string; companyName: string; price: string; deadline: string; payMethods: string[]; bodyHtml: string; imageFileId: number | null; isVisible: boolean; sortOrder: string };
+
+// 개인결제 결제 수단(서버 PAY_METHODS와 같은 순서)
+export const PRODUCT_METHODS: [string, string][] = [
+    ['card', '카드'],
+    ['bank', '계좌이체'],
+    ['deposit', '무통장입금'],
+];
 
 export function validateProductForm(f: ProductForm): Partial<Record<'title' | 'price' | 'sortOrder', string>> {
     const errors: Partial<Record<'title' | 'price' | 'sortOrder', string>> = {};
-    if (!f.title.trim()) errors.title = '상품명을 입력해 주세요.';
-    else if (f.title.trim().length > 200) errors.title = '상품명은 200자까지예요.';
+    if (!f.title.trim()) errors.title = '표시 이름을 입력해 주세요.';
+    else if (f.title.trim().length > 200) errors.title = '표시 이름은 200자까지예요.';
     const price = Number(f.price);
     if (!/^\d+$/.test(f.price) || price < 1 || price > 100000000) errors.price = '1원 이상 1억원 이하로 입력해 주세요.';
     if (f.sortOrder.trim() && !/^\d+$/.test(f.sortOrder.trim())) errors.sortOrder = '0 이상의 정수로 입력해 주세요.';

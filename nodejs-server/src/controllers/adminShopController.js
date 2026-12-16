@@ -6,6 +6,7 @@ const Product = require('../models/productModel');
 const Order = require('../models/orderModel');
 const { intIn, flag, html, text, publicFileOrNull, actorNo } = require('./adminHomepageController').helpers;
 const { notify, kstStamp } = require('./shopController');
+const mailer = require('../utils/mailer'); // 호출 시점 참조 (점검에서 가짜 교체)
 
 // 쇼핑(고객 회원) 관리자 API — requireAuth + 개인결제 메뉴 권한(requireMenu) 뒤에서만
 const positiveInt = v => {
@@ -31,6 +32,7 @@ exports.listMembers = handle(async (req, res) => {
         members: rows.map(r => ({
             id: r.id,
             loginId: r.login_id,
+            company: r.company ?? '',
             name: r.name,
             email: r.email,
             status: r.status,
@@ -64,7 +66,11 @@ const notice = (req, msg) => notify(`${msg} (처리: 직원 #${req.userId})`);
 const toProductRow = r => ({
     id: r.id,
     title: r.title,
+    companyName: r.company_name ?? '',
     price: Number(r.price),
+    deadline: r.deadline ?? null,
+    payMethods: r.pay_methods ? r.pay_methods.split(',') : [],
+    code: r.short_code ?? null,
     imageFileId: r.image_file_id,
     isVisible: !!r.is_visible,
     sortOrder: r.sort_order,
@@ -98,6 +104,13 @@ exports.saveProduct = handle(async (req, res) => {
     if (bodyHtml === null) return fail(res, 400, 'Invalid body');
     const imageFileId = await publicFileOrNull(b.imageFileId);
     if (imageFileId === undefined) return fail(res, 400, 'Invalid file');
+    // 12-16: 업체명(관리용·비공개, 검색용)·결제 기한(비우면 없음)·결제 수단(비우면 전부)
+    const companyName = text(b.companyName ?? '', 100) || null;
+    const deadline = b.deadline ? dateOnly(b.deadline) : null;
+    if (deadline === undefined) return fail(res, 400, 'Invalid deadline');
+    const methods = Array.isArray(b.payMethods) ? [...new Set(b.payMethods)] : [];
+    if (!methods.every(m => PAY_METHODS.includes(m))) return fail(res, 400, 'Invalid payMethods');
+    const payMethods = methods.length && methods.length < PAY_METHODS.length ? PAY_METHODS.filter(m => methods.includes(m)).join(',') : null;
     const sortOrder = intIn(b.sortOrder, 0, 100000, 0);
     if (Number.isNaN(sortOrder)) return fail(res, 400, 'Invalid sortOrder');
     let expected = null;
@@ -107,9 +120,45 @@ exports.saveProduct = handle(async (req, res) => {
         expected = new Date(b.expectedUpdatedAt);
         if (Number.isNaN(expected.getTime())) return fail(res, 400, 'Invalid expectedUpdatedAt');
     }
-    const saved = await Product.save(id, { title, price, bodyHtml, imageFileId, isVisible: flag(b.isVisible, 1), sortOrder }, await actorNo(req), expected);
+    const saved = await Product.save(id, { title, companyName, price, deadline, payMethods, bodyHtml, imageFileId, isVisible: flag(b.isVisible, 1), sortOrder }, await actorNo(req), expected);
     if (saved === 'conflict') return fail(res, 409, 'Product changed');
     res.json({ ok: true, id: saved });
+});
+
+// 결제 요청 메일(피그마 메일 11) — 고객에게 바로가기 링크. 받는 주소·이름은 관리자가 입력(저장 안 함)
+const MAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+exports.requestMail = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const p = id && (await Product.findById(id));
+    if (!p) return fail(res, 404, 'Not found');
+    const to = text(req.body?.to ?? '', 150);
+    const name = text(req.body?.name ?? '', 30);
+    if (!MAIL_RULE.test(to)) return fail(res, 400, 'Invalid email');
+    const site = (process.env.SHOP_SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://linkbe.kr' : 'http://localhost:3002')).replace(/\/+$/, '');
+    const link = `${site}/pay/${p.short_code || p.id}`;
+    const amount = won(p.price);
+    const lines = [
+        `${name || '고객'}님, 결제할 상품이 준비됐어요.`,
+        '',
+        '아래 링크를 누르면 로그인 후 바로 결제할 수 있어요. 처음이시면 회원가입 후 결제해 주세요. 카드, 계좌이체, 무통장입금 중에 고를 수 있어요.',
+        '',
+        `상품: ${p.title}`,
+        `금액: ${amount}원 (VAT 포함)`,
+        ...(p.deadline ? [`결제 기한: ${p.deadline} 까지`] : []),
+        '',
+        `결제하러 가기: ${link}`,
+        '',
+        '링크가 열리지 않으면 linkbe.kr/pay 에서 업체명을 찾아 결제해 주세요.',
+        '본 메일은 발신 전용입니다. 문의는 02-6925-1774 또는 lkb@linkbe.kr 로 연락해주세요.',
+    ];
+    try {
+        await mailer.sendMail({ to, subject: `[링크비] 결제 요청 — ${p.title} ${amount}원`, text: lines.join('\n') });
+    } catch (error) {
+        console.error('pay request mail failed:', error.code || error.name);
+        return fail(res, 502, 'Mail failed');
+    }
+    res.json({ ok: true });
+    await notice(req, `[결제 요청 메일] ${escapeSlack(p.title)} ${amount}원`);
 });
 
 exports.deleteProduct = handle(async (req, res) => {

@@ -41,7 +41,7 @@ Member.create = async v => {
     calls.create.push(v);
     return 5;
 };
-Member.findByLoginId = async id => byLoginId[id];
+Member.findForLogin = async id => byLoginId[id];
 Member.findForSession = async () => session;
 Member.markLogin = async (id, h) => void calls.markLogin.push([id, h]);
 let leaveResult = true;
@@ -69,7 +69,7 @@ const call = async (fn, req) => {
     await fn({ ip: '1.1.1.1', body: {}, headers: {}, ...req }, res);
     return res;
 };
-const reg = { loginId: 'newuser', password: 'password1', name: '홍길동', email: 'a@b.co', phone: '010-1234-5678', agree: '1', website: '', startedAt: String(Date.now() - 10000) };
+const reg = { password: 'password1!x', name: '홍길동', email: 'a@b.co', phone: '010-1234-5678', agree: '1', website: '', startedAt: String(Date.now() - 10000) };
 const reset = () => {
     rateLimit.reset();
     notices = [];
@@ -83,10 +83,10 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     // ── 가입 ──
     reset();
     let r = await call(ctrl.register, { body: reg });
-    assert.deepStrictEqual(r.body, { ok: true, member: { id: 5, loginId: 'newuser', name: '홍길동' } });
+    assert.deepStrictEqual(r.body, { ok: true, member: { id: 5, loginId: null, name: '홍길동' } });
     const ck = r.cookies[0];
     assert.strictEqual(ck.n, 'lb_member');
-    assert.ok(ck.o.httpOnly && ck.o.sameSite === 'lax' && ck.o.maxAge === 7 * 24 * 3600 * 1000, '쿠키 속성');
+    assert.ok(ck.o.httpOnly && ck.o.sameSite === 'lax' && ck.o.maxAge === 24 * 3600 * 1000, '쿠키 속성');
     assert.strictEqual(jwt.verify(ck.v, 'test-member').mid, 5);
     assert.strictEqual(notices.length, 1);
     assert.strictEqual(notices[0].channel, '#결제');
@@ -107,7 +107,7 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     assert.deepStrictEqual(r.body, { error: 'Too many requests' });
 
     reset();
-    r = await call(ctrl.register, { body: { ...reg, loginId: 'ab' } });
+    r = await call(ctrl.register, { body: { ...reg, password: 'short' } });
     assert.strictEqual(r.code, 400);
     dupMessage = "Duplicate entry 'x' for key 'hp_member.login_id'";
     r = await call(ctrl.register, { body: reg });
@@ -136,6 +136,11 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     assert.strictEqual(r.body.ok, true);
     assert.strictEqual(calls.markLogin[1][1], null);
     assert.strictEqual(r.cookies[0].n, 'lb_member');
+    assert.strictEqual(r.cookies[0].o.maxAge, 24 * 3600 * 1000, '로그인 유지 안 하면 1일');
+    // 12-16: 화면은 email 칸으로 보냄 + 로그인 유지(이 기기) 30일
+    byLoginId['new@x.kr'] = { id: 7, login_id: null, name: '이메일', password_hash: bc };
+    r = await call(ctrl.login, { body: { email: 'new@x.kr', password: 'secret-pw1', remember: true } });
+    assert.deepStrictEqual([r.body.ok, r.cookies[0].o.maxAge], [true, 30 * 24 * 3600 * 1000]);
 
     reset();
     const nouser = await call(ctrl.login, { body: { loginId: 'ghost', password: 'whatever1' } });
@@ -238,7 +243,7 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     // ── me ──
     const member = { id: 5, login_id: 'a', name: 'n', email: 'e', phone: 'p', created_at: 'c' };
     r = await call(ctrl.me, { member });
-    assert.deepStrictEqual(r.body, { member: { id: 5, loginId: 'a', name: 'n', email: 'e', phone: 'p', createdAt: 'c' } });
+    assert.deepStrictEqual(r.body, { member: { id: 5, loginId: 'a', name: 'n', email: 'e', phone: 'p', company: null, createdAt: 'c' } });
     assert.ok(!('password_hash' in r.body.member) && !('reset_token_hash' in r.body.member));
 
     reset();
@@ -246,7 +251,7 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     const me5 = { ...member, email: 'x@b.co' };
     // 이메일 그대로(대소문자만 다름)면 비밀번호 불필요, 토큰 유지
     r = await call(ctrl.updateMe, { member: me5, body: { name: '새이름', email: 'X@B.co', phone: '' } });
-    assert.deepStrictEqual(calls.updateProfile[0], [5, { name: '새이름', email: 'x@b.co', phone: null }, false]);
+    assert.deepStrictEqual(calls.updateProfile[0], [5, { name: '새이름', email: 'x@b.co', phone: null, company: null }, false]);
     assert.strictEqual(r.body.ok, true);
     r = await call(ctrl.updateMe, { member: me5, body: { name: '', email: 'x@b.co' } });
     assert.strictEqual(r.code, 400);
@@ -259,7 +264,7 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     assert.strictEqual(calls.updateProfile.length, 0);
     r = await call(ctrl.updateMe, { member: me5, body: { name: 'n', email: 'new@b.co', currentPassword: 'secret-pw1' } });
     assert.strictEqual(r.body.ok, true);
-    assert.deepStrictEqual(calls.updateProfile[0], [5, { name: 'n', email: 'new@b.co', phone: null }, true]);
+    assert.deepStrictEqual(calls.updateProfile[0], [5, { name: 'n', email: 'new@b.co', phone: null, company: null }, true]);
     // 같은 pw 키로 시도 제한
     reset();
     for (let i = 0; i < 5; i++) await call(ctrl.updateMe, { member: me5, body: { name: 'n', email: 'new@b.co', currentPassword: 'bad-bad-bad1' } });
@@ -273,12 +278,12 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     // ── 비밀번호 변경 ──
     reset();
     hash = bc;
-    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'nope-nope1', newPassword: 'newpassword1' } });
+    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'nope-nope1', newPassword: 'newpassword1!' } });
     assert.deepStrictEqual([r.code, r.body], [400, { error: 'Wrong password' }]);
     assert.strictEqual(calls.updatePassword.length, 0);
     r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'short' } });
     assert.strictEqual(r.code, 400);
-    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1' } });
+    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1!' } });
     assert.strictEqual(r.body.ok, true);
     assert.ok(calls.updatePassword[0][1].startsWith('$2') && r.cookies[0].n === 'lb_member', '새 쿠키 발급');
 
@@ -302,16 +307,16 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     // 현재 비밀번호 확인 시도 제한: 5번 틀리면 6번째는 맞아도 429, 성공하면 초기화
     reset();
     hash = bc;
-    for (let i = 0; i < 5; i++) await call(ctrl.changePassword, { member, body: { currentPassword: 'bad-bad-bad1', newPassword: 'newpassword1' } });
-    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1' } });
+    for (let i = 0; i < 5; i++) await call(ctrl.changePassword, { member, body: { currentPassword: 'bad-bad-bad1', newPassword: 'newpassword1!' } });
+    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1!' } });
     assert.deepStrictEqual([r.code, r.body], [429, { error: 'Too many attempts' }]);
     r = await call(ctrl.leave, { member, body: { password: 'secret-pw1' } });
     assert.strictEqual(r.code, 429, '탈퇴도 같은 키');
     reset();
-    await call(ctrl.changePassword, { member, body: { currentPassword: 'bad-bad-bad1', newPassword: 'newpassword1' } });
-    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1' } });
+    await call(ctrl.changePassword, { member, body: { currentPassword: 'bad-bad-bad1', newPassword: 'newpassword1!' } });
+    r = await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1!' } });
     assert.strictEqual(r.body.ok, true);
-    for (let i = 0; i < 5; i++) assert.strictEqual((await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1' } })).body.ok, true, '성공은 초기화');
+    for (let i = 0; i < 5; i++) assert.strictEqual((await call(ctrl.changePassword, { member, body: { currentPassword: 'secret-pw1', newPassword: 'newpassword1!' } })).body.ok, true, '성공은 초기화');
     hash = old; // 예전 형식 해시도 확인 가능
     r = await call(ctrl.leave, { member, body: { password: 'oldpw' } });
     assert.strictEqual(r.body.ok, true);
@@ -394,23 +399,23 @@ const tokenFor = (mid, secret = 'test-member') => jwt.sign({ mid }, secret);
     r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'short' } });
     assert.deepStrictEqual([r.code, r.body], [400, { error: 'Invalid password' }]);
     for (const token of ['abc', 'Z'.repeat(64), 'AB'.repeat(32), undefined, 5]) {
-        r = await call(ctrl.resetPassword, { body: { token, newPassword: 'newpassword1' } });
+        r = await call(ctrl.resetPassword, { body: { token, newPassword: 'newpassword1!' } });
         assert.deepStrictEqual([r.code, r.body], [400, { error: 'Invalid or expired token' }]);
     }
     assert.strictEqual(resetByToken.length, 0, '형식 오류 토큰은 DB 조회 없음');
     resetOk = false;
-    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1' } });
+    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1!' } });
     assert.deepStrictEqual([r.code, r.body], [400, { error: 'Invalid or expired token' }]);
     resetOk = true;
-    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1' } });
+    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1!' } });
     assert.deepStrictEqual(r.body, { ok: true });
     assert.strictEqual(r.cookies.length, 0, '자동 로그인 없음');
     const lastReset = resetByToken[resetByToken.length - 1];
     assert.strictEqual(lastReset[0], crypto.createHash('sha256').update(goodTok).digest('hex'));
     assert.ok(lastReset[1].startsWith('$2'), 'bcrypt 해시 전달');
     reset();
-    for (let i = 0; i < 10; i++) await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1' } });
-    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1' } });
+    for (let i = 0; i < 10; i++) await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1!' } });
+    r = await call(ctrl.resetPassword, { body: { token: goodTok, newPassword: 'newpassword1!' } });
     assert.deepStrictEqual([r.code, r.body], [429, { error: 'Too many requests' }]);
 
     console.log('checkMember OK');

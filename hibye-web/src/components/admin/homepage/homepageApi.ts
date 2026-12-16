@@ -124,7 +124,10 @@ export const saveProduct = (id: number | null, f: ProductForm, expectedUpdatedAt
         method: 'POST',
         body: {
             title: f.title.trim(),
+            companyName: f.companyName.trim(),
             price: Number(f.price),
+            deadline: f.deadline || null,
+            payMethods: f.payMethods,
             bodyHtml: f.bodyHtml,
             imageFileId: f.imageFileId,
             isVisible: f.isVisible,
@@ -132,6 +135,8 @@ export const saveProduct = (id: number | null, f: ProductForm, expectedUpdatedAt
             ...(id && { expectedUpdatedAt }),
         },
     });
+// 결제 요청 메일(고객에게 바로가기 링크) — 받는 주소·이름은 저장 안 함
+export const sendPayRequest = (id: number, to: string, name: string) => apiFetch(`${SHOP}/products/${id}/request-mail`, { method: 'POST', body: { to, name } });
 export const deleteProduct = (id: number) => apiFetch(`${SHOP}/products/${id}`, { method: 'DELETE' });
 
 export const ordersPath = (p: { status: string; payMethod: string; from: string; to: string; q: string; page: number }) =>
@@ -152,6 +157,9 @@ export function shopErrorMessage(error: unknown) {
         if (error.reason === 'Product changed') return '다른 사람이 먼저 수정했어요. 다시 불러온 뒤 수정해 주세요.';
         if (error.reason === 'Has orders') return '주문이 있어 삭제할 수 없어요. 판매 안 함으로 바꿔 주세요.';
         if (error.reason === 'Order not found') return '주문을 찾을 수 없어요. 새로고침해 주세요.';
+        if (error.reason === 'Invalid deadline') return '결제 기한 날짜를 확인해 주세요.';
+        if (error.reason === 'Mail failed') return '메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
+        if (error.reason === 'Invalid email') return '받는 사람 이메일을 확인해 주세요.';
     }
     return homepageErrorMessage(error);
 }

@@ -10,7 +10,7 @@ describe('shop', () => {
     it('가격 표시·입력', () => {
         expect(formatWon(1234567)).toBe('1,234,567원');
         expect(digitsOnly('1,2a3')).toBe('123');
-        const f = { title: '상품', price: '1000', bodyHtml: '', imageFileId: null, isVisible: true, sortOrder: '0' };
+        const f = { title: '상품', companyName: '', price: '1000', deadline: '', payMethods: ['card'], bodyHtml: '', imageFileId: null, isVisible: true, sortOrder: '0' };
         expect(validateProductForm(f)).toEqual({});
         expect(validateProductForm({ ...f, price: '0' }).price).toBeTruthy();
         expect(validateProductForm({ ...f, title: ' ' }).title).toBeTruthy();

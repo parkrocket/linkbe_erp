@@ -31,11 +31,13 @@ const all = () => calls.map(c => c.sql).join('\n');
     pool.query = async (sql, params) => (calls.push({ sql, params }), seen.push(sql), reply);
 
     // 상품 저장: 등록은 INSERT(body_html 항상 값), 수정은 expected 있을 때 updated_at 조건, 0행이면 conflict
-    const data = { title: 't', price: 1000, bodyHtml: '', imageFileId: null, isVisible: 1, sortOrder: 0 };
+    const data = { title: 't', companyName: '회사', price: 1000, deadline: '2026-12-31', payMethods: 'card', bodyHtml: '', imageFileId: null, isVisible: 1, sortOrder: 0 };
     reply = [{ insertId: 9 }];
     assert.strictEqual(await Product.save(null, data, 4), 9);
     assert.ok(/INSERT INTO hp_product/.test(last().sql) && /body_html/.test(last().sql));
-    assert.deepStrictEqual(last().params, ['t', 1000, '', null, 1, 0, 4]);
+    const p = last().params;
+    assert.deepStrictEqual([...p.slice(0, 5), ...p.slice(6)], ['t', '회사', 1000, '2026-12-31', 'card', '', null, 1, 0, 4]);
+    assert.ok(/^[A-HJKMNP-Z2-9]{6}$/.test(p[5]), '바로가기 코드 6자리(헷갈리는 글자 없음)');
     reply = [{ affectedRows: 1 }];
     assert.strictEqual(await Product.save(3, data, 4), 3);
     assert.ok(/WHERE id = \?$/.test(last().sql) && !/updated_at = \?/.test(last().sql));

@@ -16,42 +16,42 @@ const rateLimit = require('../src/utils/rateLimit');
     assert.strictEqual((await verifyPassword('x', null)).ok, false);
     assert.strictEqual((await verifyPassword('x', 'plain')).ok, false);
 
-    const ok = { loginId: ' Linkbe01 ', password: 'abcd1234', name: ' 홍길동 ', email: ' A@B.CO ', phone: '', agree: '1' };
-    assert.deepStrictEqual(validateRegister(ok).value, { loginId: 'linkbe01', password: 'abcd1234', name: '홍길동', email: 'a@b.co', phone: null });
-    assert.strictEqual(validateRegister({ ...ok, agree: true }).value.phone, null);
-    assert.strictEqual(validateRegister({ ...ok, phone: '010-1234-5678' }).value.phone, '010-1234-5678');
+    // 12-16: 가입은 이메일이 아이디(아이디 칸 없음), 연락처 필수, 회사명 선택, 비밀번호 10자+ 영문·숫자·특수문자
+    const ok = { password: 'abcd1234!@', name: ' 홍길동 ', email: ' A@B.CO ', phone: '010-1234-5678', company: ' 링크비 ', agree: '1' };
+    assert.deepStrictEqual(validateRegister(ok).value, { password: 'abcd1234!@', name: '홍길동', email: 'a@b.co', phone: '010-1234-5678', company: '링크비' });
+    assert.strictEqual(validateRegister({ ...ok, agree: true, company: '' }).value.company, null);
     const err = (patch, msg) => assert.deepStrictEqual(validateRegister({ ...ok, ...patch }), { error: msg });
-    err({ loginId: 'abc' }, 'Invalid login id');
-    err({ loginId: 'a_b_c' }, 'Invalid login id');
-    err({ loginId: 'a'.repeat(21) }, 'Invalid login id');
-    err({ password: 'short1' }, 'Invalid password');
-    err({ password: 'a'.repeat(73) }, 'Invalid password');
+    err({ password: 'abc123!' }, 'Invalid password'); // 10자 미만
+    err({ password: 'abcdefghij1' }, 'Invalid password'); // 특수문자 없음
+    err({ password: 'abcdefghij!' }, 'Invalid password'); // 숫자 없음
+    err({ password: '1234567890!' }, 'Invalid password'); // 영문 없음
+    err({ password: 'a1!'.repeat(25) }, 'Invalid password'); // 75바이트
     err({ name: '' }, 'Invalid name');
     err({ name: 'a'.repeat(31) }, 'Invalid name');
     err({ email: 'x@y' }, 'Invalid email');
     // 악센트·특수문자 이메일 거부(DB 정렬 규칙이 악센트를 무시해 다른 계정과 일치할 수 있음)
     for (const email of ['victim@exämple.com', 'a,b@x.co', 'a<b@x.co']) err({ email }, 'Invalid email');
     assert.ok(EMAIL_RULE.test('a.b+c_d%e-f@x-y.co.kr'));
+    err({ phone: '' }, 'Invalid phone'); // 가입은 연락처 필수
     err({ phone: '12' }, 'Invalid phone');
+    err({ company: 'a'.repeat(101) }, 'Invalid company');
     err({ agree: '' }, 'Agreement required');
 
-    assert.deepStrictEqual(validateProfile({ name: ' 김 ', email: 'K@X.KR', phone: '02-123-4567' }).value, { name: '김', email: 'k@x.kr', phone: '02-123-4567' });
+    // 내 정보 수정은 연락처 비워도 됨(예전 회원)
+    assert.deepStrictEqual(validateProfile({ name: ' 김 ', email: 'K@X.KR', phone: '02-123-4567' }).value, { name: '김', email: 'k@x.kr', phone: '02-123-4567', company: null });
+    assert.strictEqual(validateProfile({ name: '김', email: 'k@x.kr', phone: '' }).value.phone, null);
     assert.strictEqual(validateProfile({ name: '', email: 'k@x.kr' }).error, 'Invalid name');
-    assert.strictEqual(validateNewPassword('abcd1234'), null);
-    assert.strictEqual(validateNewPassword('short'), 'Invalid password');
+    assert.strictEqual(validateNewPassword('abcd1234!@'), null);
+    assert.strictEqual(validateNewPassword('abcd1234'), 'Invalid password');
 
     // 경계 통과
     const pass = patch => assert.ok(validateRegister({ ...ok, ...patch }).value, JSON.stringify(patch));
-    pass({ loginId: 'abcd' });
-    pass({ loginId: 'a'.repeat(20) });
-    pass({ password: 'a'.repeat(8) });
-    pass({ password: 'a'.repeat(72) });
-    pass({ password: '가'.repeat(24) }); // 72바이트
+    pass({ password: 'abcdefg1!x' }); // 정확히 10자
+    pass({ password: 'a1!' + 'a'.repeat(69) }); // 72바이트
     pass({ name: 'a'.repeat(30) });
     pass({ phone: '1'.repeat(9) });
     pass({ phone: '1'.repeat(13) });
-    err({ password: '가'.repeat(25) }, 'Invalid password'); // 75바이트
-    assert.strictEqual(validateNewPassword('가'.repeat(25)), 'Invalid password');
+    pass({ company: 'a'.repeat(100) });
     assert.ok(validateRegister(null).error);
     assert.ok(validateProfile(null).error);
 

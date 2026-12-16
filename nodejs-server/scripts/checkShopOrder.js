@@ -11,6 +11,13 @@ const products = { 1: { id: 1, title: '상담 <비용>', price: 12000, body_html
 const Product = require('../src/models/productModel');
 Product.listVisible = async () => [{ id: 1, title: '상담 <비용>', price: '12000', image_file_id: null }];
 Product.findVisible = async id => products[id];
+Product.findById = async id => products[id] ?? hidden[id];
+// 12-16: 숨긴 상품(바로가기 코드로만)·결제 기한 지난 상품·결제 수단 제한 상품
+const hidden = {
+    3: { id: 3, title: '숨김', company_name: '비밀상사', price: 5000, short_code: 'HB7Q2K', pay_methods: 'deposit', body_html: '', is_visible: 0 },
+    4: { id: 4, title: '기한 지남', price: 5000, deadline: '2000-01-01', body_html: '', is_visible: 1 },
+};
+Product.findByCode = async code => Object.values(hidden).find(p => p.short_code === code);
 
 // 주문 가짜: 저장 내용을 그대로 보관
 const Order = require('../src/models/orderModel');
@@ -67,7 +74,11 @@ const reset = () => {
     // ── 상품 ──
     reset();
     let r = await call(ctrl.listProducts, {});
-    assert.deepStrictEqual(r.body, { products: [{ id: 1, title: '상담 <비용>', price: 12000, imageUrl: null }] });
+    assert.deepStrictEqual(r.body, { products: [{ id: 1, code: null, title: '상담 <비용>', price: 12000, deadline: null, imageUrl: null }] });
+    // 바로가기 코드: 숨긴 상품도 열림, 업체명(관리용)은 응답에 없음, 결제 수단은 상품 설정만
+    r = await call(ctrl.getProduct, { params: { id: 'HB7Q2K' } });
+    assert.deepStrictEqual([r.body.product.id, r.body.product.payMethods, JSON.stringify(r.body).includes('비밀상사')], [3, ['deposit'], false]);
+    assert.strictEqual((await call(ctrl.getProduct, { params: { id: 'hb7q2k' } })).code, 404, '코드는 대문자만');
     r = await call(ctrl.getProduct, { params: { id: '1' } });
     assert.strictEqual(r.body.product.price, 12000);
     assert.ok(r.body.product.imageUrl.endsWith('/7'));
@@ -213,6 +224,12 @@ const reset = () => {
     assert.strictEqual((await call(ctrl.listOrders, {})).body.orders.length, 1);
     const pend = saved.find(o => o.status === 'pending');
     assert.strictEqual((await call(ctrl.getOrder, { params: { orderNo: pend.order_no } })).body.order.bankAccount, null);
+
+    reset();
+    // 12-16: 결제 기한 지난 상품 400, 상품이 막은 결제 수단 400, 숨긴 상품도 허용 수단이면 주문됨
+    assert.deepStrictEqual((await call(ctrl.createOrder, { body: { productId: 4, payMethod: 'deposit', depositName: '홍' } })).body, { error: 'Expired' });
+    assert.deepStrictEqual((await call(ctrl.createOrder, { body: { productId: 3, payMethod: 'card', device: 'pc' } })).body, { error: 'Invalid method' });
+    assert.strictEqual((await call(ctrl.createOrder, { body: { productId: 3, payMethod: 'deposit', depositName: '홍' } })).code, 200);
 
     console.log('checkShopOrder OK');
 })().catch(e => {

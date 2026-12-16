@@ -42,7 +42,7 @@ const call = async (fn, req) => {
 
     let res = await call(ctrl.listMembers, { query: { q: '  김  ', page: '2', size: '999' } });
     assert.deepStrictEqual(listArgs, { q: '김', page: 2, size: 50 });
-    assert.deepStrictEqual(Object.keys(res.body.members[0]), ['id', 'loginId', 'name', 'email', 'status', 'createdAt', 'lastLoginAt', 'orderCount']);
+    assert.deepStrictEqual(Object.keys(res.body.members[0]), ['id', 'loginId', 'company', 'name', 'email', 'status', 'createdAt', 'lastLoginAt', 'orderCount']);
     assert.strictEqual(res.body.members[0].orderCount, 3);
     assert.ok(!JSON.stringify(res.body).includes('password') && !JSON.stringify(res.body).includes('010'));
     assert.deepStrictEqual([res.body.total, res.body.page, res.body.size], [1, 2, 50]);

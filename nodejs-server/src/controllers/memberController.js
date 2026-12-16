@@ -36,6 +36,8 @@ const notify = async text => {
 };
 
 const brief = row => ({ id: row.id, loginId: row.login_id, name: row.name });
+// 로그인 유지(이 기기) — 체크하면 30일, 아니면 1일(12-16 피그마)
+const ttlDays = body => (body?.remember === true || body?.remember === '1' ? 30 : 1);
 
 // ER_DUP_ENTRY → 어떤 칸이 겹쳤는지(메시지의 키 이름으로)
 // 값에 'login_id'가 들어 있을 수 있으므로 'for key' 뒤의 키 이름(uq_login_id·uq_email)만 본다
@@ -60,22 +62,24 @@ exports.register = handle(async (req, res) => {
     const v = checked.value;
     let id;
     try {
-        id = await Member.create({ loginId: v.loginId, passwordHash: await hashPassword(v.password), name: v.name, email: v.email, phone: v.phone });
+        id = await Member.create({ passwordHash: await hashPassword(v.password), name: v.name, email: v.email, phone: v.phone, company: v.company });
     } catch (error) {
         const taken = dupError(error);
         if (taken) return res.status(409).json({ error: taken });
         throw error;
     }
-    issueMemberCookie(res, id);
-    res.json({ ok: true, member: { id, loginId: v.loginId, name: v.name } });
+    issueMemberCookie(res, id, 1);
+    res.json({ ok: true, member: { id, loginId: null, name: v.name } });
     await notify(`[회원가입] ${escapeSlack(v.name)}님`);
 });
 
+// 이메일(12-16~) 또는 예전 아이디 — 화면은 email로 보냄, 예전 화면·북마크는 loginId
 exports.login = handle(async (req, res) => {
-    const loginId = typeof req.body?.loginId === 'string' ? req.body.loginId.trim() : '';
+    const raw = req.body?.email ?? req.body?.loginId;
+    const loginId = typeof raw === 'string' ? raw.trim() : '';
     const password = req.body?.password;
     // 빈 값·너무 긴 값은 제한 키를 만들지 않고(메모리 보호) 바로 실패
-    if (!loginId || loginId.length > 50) return res.status(401).json({ error: 'Invalid credentials' });
+    if (!loginId || loginId.length > 150) return res.status(401).json({ error: 'Invalid credentials' });
     const key = `login:${req.ip}|${loginId.toLowerCase()}`;
     // 확인 전에 먼저 센다(병렬 요청이 한도를 넘겨 시도하지 못하게). IP 총량·아이디 둘 중 하나라도 넘으면 429
     const ipOk = rateLimit.hit(`loginip:${req.ip}`, LOGIN_IP_MAX, LOGIN_WINDOW);
@@ -83,14 +87,14 @@ exports.login = handle(async (req, res) => {
     if (!ipOk || !idOk) return res.status(429).json({ error: 'Too many attempts' });
     secretOf();
 
-    const row = await Member.findByLoginId(loginId);
+    const row = await Member.findForLogin(loginId);
     const result = await verifyPassword(password, row ? row.password_hash : DUMMY_HASH);
     // 예전 형식 해시는 bcrypt를 안 쓰므로 더미로 1회 보충 — 없는 아이디·bcrypt 사용자·예전 형식 모두 bcrypt 1회
     if (row && !String(row.password_hash).startsWith('$2')) await bcrypt.compare(String(password ?? ''), DUMMY_HASH).catch(() => false);
     if (!row || !result.ok) return res.status(401).json({ error: 'Invalid credentials' });
     rateLimit.clear(key); // IP 총량은 유지
     await Member.markLogin(row.id, result.needsRehash ? await hashPassword(password) : null);
-    issueMemberCookie(res, row.id);
+    issueMemberCookie(res, row.id, ttlDays(req.body));
     res.json({ ok: true, member: brief(row) });
 });
 
@@ -101,12 +105,14 @@ exports.logout = (req, res) => {
 
 exports.me = (req, res) => {
     const m = req.member;
-    res.json({ member: { ...brief(m), email: m.email, phone: m.phone, createdAt: m.created_at } });
+    res.json({ member: { ...brief(m), email: m.email, phone: m.phone, company: m.company ?? null, createdAt: m.created_at } });
 };
 
 exports.updateMe = handle(async (req, res) => {
     const checked = validateProfile(req.body);
     if (checked.error) return res.status(400).json({ error: checked.error });
+    // 회사명 칸을 보내지 않는 화면(예전 마이페이지)은 기존 값 유지
+    if (req.body?.company === undefined) checked.value.company = req.member.company ?? null;
     // 이메일(비밀번호 재설정 수신처) 변경은 현재 비밀번호 확인
     const emailChanged = checked.value.email !== String(req.member.email ?? '').toLowerCase();
     if (emailChanged) {

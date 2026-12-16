@@ -10,10 +10,10 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
-import { digitsOnly, formatWon, validateProductForm, type ProductForm, type ProductRow } from '@/lib/shop';
+import { digitsOnly, formatWon, PRODUCT_METHODS, validateProductForm, type ProductForm, type ProductRow } from '@/lib/shop';
 import { NoticeLine } from './HomepageTab';
 import { Pager } from './Pager';
-import { deleteProduct, saveProduct, shopErrorMessage } from './homepageApi';
+import { deleteProduct, saveProduct, sendPayRequest, shopErrorMessage } from './homepageApi';
 import { ImageField } from './ImageField';
 import { useCanEdit } from '@/components/ui/CanEdit';
 import { confirmDelete, toast } from '@/components/ui/Feedback';
@@ -80,7 +80,7 @@ export function ProductsPanel() {
                                             <td className="text-right font-semibold whitespace-nowrap tabular-nums">{formatWon(r.price)}</td>
                                             <td className="text-right tabular-nums text-muted">{r.orderCount ?? 0}건</td>
                                             <td>
-                                                <Badge tone={r.isVisible ? 'approved' : 'neutral'}>● {r.isVisible ? '판매 중' : '판매 안 함'}</Badge>
+                                                <Badge tone={r.isVisible ? 'approved' : 'neutral'}>● {r.isVisible ? '노출 중' : '숨김'}</Badge>
                                             </td>
                                         </tr>
                                     ))}
@@ -124,7 +124,10 @@ function ExistingProduct({ id, onDone, onDirty }: { id: number; onDone: (text: s
 
 const toForm = (p?: ProductRow): ProductForm => ({
     title: p?.title ?? '',
+    companyName: p?.companyName ?? '',
     price: p ? String(p.price) : '',
+    deadline: p?.deadline ?? '',
+    payMethods: p?.payMethods?.length ? p.payMethods : PRODUCT_METHODS.map(([k]) => k),
     bodyHtml: p?.bodyHtml ?? '',
     imageFileId: p?.imageFileId ?? null,
     isVisible: p ? p.isVisible : true,
@@ -171,10 +174,12 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
 
     return (
         <div className="flex flex-col gap-4">
-            <TextField label="상품명" name="title" maxLength={200} value={form.title} onChange={e => set('title', e.target.value)} error={errors.title} />
+            {/* 12-16 피그마 '개인결제 등록·수정': 표시 이름(공개 — 가린 이름) / 업체명(관리용·비공개 — linkbe.kr 검색에만) */}
+            <TextField label="표시 이름 (결제 화면에 보여요)" name="title" maxLength={200} placeholder="[한빛***] 웹사이트 제작 잔금" value={form.title} onChange={e => set('title', e.target.value)} error={errors.title} />
+            <TextField label="업체명 (관리용 · 공개 안 됨)" name="companyName" maxLength={100} placeholder="(주)한빛물산" value={form.companyName} onChange={e => set('companyName', e.target.value)} />
             <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
-                    label="가격 (원)"
+                    label="금액 (원, VAT 포함)"
                     name="price"
                     inputMode="numeric"
                     value={form.price ? Number(form.price).toLocaleString('ko-KR') : ''}
@@ -190,12 +195,33 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
                     error={errors.sortOrder}
                 />
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <TextField label="결제 기한 (비우면 없음)" name="deadline" type="date" value={form.deadline} onChange={e => set('deadline', e.target.value)} />
+                <fieldset className="flex flex-col gap-1.5">
+                    <legend className="mb-1.5 text-sm font-medium">결제 수단</legend>
+                    <div className="flex flex-wrap gap-3 pt-1">
+                        {PRODUCT_METHODS.map(([k, label]) => (
+                            <label key={k} className="flex items-center gap-1.5 text-sm">
+                                <input
+                                    type="checkbox"
+                                    className="size-4 accent-primary"
+                                    checked={form.payMethods.includes(k)}
+                                    onChange={e => set('payMethods', e.target.checked ? [...form.payMethods, k] : form.payMethods.filter(m => m !== k))}
+                                />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+            </div>
+            {product?.code && <ShortLink code={product.code} />}
             <ImageField label="대표 이미지" fileId={form.imageFileId} onChange={fid => set('imageFileId', fid)} />
-            <RichTextEditor label="설명" value={form.bodyHtml} onChange={html => set('bodyHtml', html)} />
+            <RichTextEditor label="안내 문구 (결제 화면에 보여요)" value={form.bodyHtml} onChange={html => set('bodyHtml', html)} />
             <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={form.isVisible} onChange={e => set('isVisible', e.target.checked)} className="size-4 accent-primary" />
-                판매하기 (끄면 판매 안 함)
+                개인결제 페이지에 노출 (끄면 목록에서 숨겨요 — 바로가기 주소로는 결제할 수 있어요)
             </label>
+            {product && canEdit && <PayRequest id={product.id} />}
             {error && (
                 <p role="alert" className="text-sm text-rejected-fg">
                     {error}
@@ -209,6 +235,11 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
                     </Button>
                     )
                 )}
+                {product?.code && (
+                    <a href={`https://linkbe.kr/pay/${product.code}`} target="_blank" rel="noopener" className="inline-flex items-center rounded-lg border border-line px-4 text-sm font-semibold hover:bg-surface">
+                        결제 화면 미리보기
+                    </a>
+                )}
                 {canEdit && (
                 <Button disabled={saving} onClick={save}>
                     {saving ? '저장 중…' : '저장'}
@@ -216,5 +247,70 @@ function ProductEditor({ product, onDone, onDirty }: { product?: ProductRow; onD
                 )}
             </div>
         </div>
+    );
+}
+
+// 바로가기 주소(목록에서 숨겨도 이 주소로 결제) — 복사
+function ShortLink({ code }: { code: string }) {
+    const url = `https://linkbe.kr/pay/${code}`;
+    return (
+        <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">바로가기 주소 (직접 보낼 때)</span>
+            <div className="flex gap-2">
+                <input readOnly value={url} aria-label="바로가기 주소" className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm" onFocus={e => e.currentTarget.select()} />
+                <Button
+                    variant="secondary"
+                    onClick={() =>
+                        navigator.clipboard.writeText(url).then(
+                            () => toast('복사했어요'),
+                            () => toast('복사하지 못했어요'),
+                        )
+                    }
+                >
+                    복사
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+// 결제 요청 메일(피그마 메일 11) — 고객 이메일·이름을 넣어 바로가기 링크를 보냄(입력값은 저장 안 함)
+function PayRequest({ id }: { id: number }) {
+    const [to, setTo] = useState('');
+    const [name, setName] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [msg, setMsg] = useState('');
+    const send = async () => {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to.trim())) return setMsg('받는 사람 이메일을 확인해 주세요.');
+        setBusy(true);
+        setMsg('');
+        try {
+            await sendPayRequest(id, to.trim(), name.trim());
+            toast('결제 요청 메일을 보냈어요');
+            setTo('');
+            setName('');
+        } catch (e) {
+            setMsg(shopErrorMessage(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-line p-4">
+            <legend className="px-1 text-sm font-semibold">결제 요청 메일 보내기</legend>
+            <p className="text-xs text-muted">고객에게 결제 링크·금액·기한을 메일로 보내요. 저장한 내용 기준이에요.</p>
+            <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]">
+                <TextField label="받는 사람 이메일" name="payTo" type="email" maxLength={150} value={to} onChange={e => setTo(e.target.value)} />
+                <TextField label="고객 이름 (선택)" name="payName" maxLength={30} value={name} onChange={e => setName(e.target.value)} />
+                <Button className="self-end" variant="secondary" disabled={busy} onClick={send}>
+                    {busy ? '보내는 중…' : '메일 보내기'}
+                </Button>
+            </div>
+            {msg && (
+                <p role="alert" className="text-sm text-rejected-fg">
+                    {msg}
+                </p>
+            )}
+        </fieldset>
     );
 }

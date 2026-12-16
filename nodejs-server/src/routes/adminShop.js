@@ -11,6 +11,7 @@ router.get('/products/:id', ctrl.getProduct);
 router.post('/products', ctrl.saveProduct);
 router.post('/products/:id', ctrl.saveProduct);
 router.delete('/products/:id', ctrl.deleteProduct);
+router.post('/products/:id/request-mail', ctrl.requestMail);
 
 router.get('/summary', ctrl.summary);
 router.get('/stats', ctrl.stats);
