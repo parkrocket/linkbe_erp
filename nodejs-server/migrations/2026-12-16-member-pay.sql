@@ -11,5 +11,5 @@ ALTER TABLE hp_product
     ADD COLUMN short_code CHAR(6) NULL AFTER pay_methods,
     ADD UNIQUE KEY uq_short_code (short_code);
 
--- 기존 상품에도 바로가기 코드(영문 대문자·숫자 6자리 — MD5 앞 6자, 겹치면 이 줄만 다시 실행)
-UPDATE hp_product SET short_code = UPPER(LEFT(MD5(CONCAT(id, '-', RAND())), 6)) WHERE short_code IS NULL;
+-- 기존 상품에도 바로가기 코드(P + MD5 앞 5자 — 첫 글자 영문이라 상품 번호와 안 헷갈림, 겹치면 이 줄만 다시 실행)
+UPDATE hp_product SET short_code = CONCAT('P', UPPER(LEFT(MD5(CONCAT(id, '-', RAND())), 5))) WHERE short_code IS NULL;

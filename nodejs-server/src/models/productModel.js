@@ -10,9 +10,9 @@ const Product = {};
 const DETAIL_COLUMNS = "id, title, company_name, price, DATE_FORMAT(deadline, '%Y-%m-%d') AS deadline, pay_methods, short_code, body_html, image_file_id, is_visible, sort_order, updated_at";
 const LIST_COLUMNS = "id, title, price, DATE_FORMAT(deadline, '%Y-%m-%d') AS deadline, short_code, image_file_id";
 
-// 바로가기 코드 — 헷갈리는 글자(0·O·1·I·L) 뺀 6자리
+// 바로가기 코드 — 헷갈리는 글자(0·O·1·I·L) 뺀 6자리, 첫 글자는 영문(숫자만이면 상품 번호로 읽힘)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const newCode = () => Array.from(crypto.randomBytes(6), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+const newCode = () => Array.from(crypto.randomBytes(6), (b, i) => CODE_CHARS[b % (i ? CODE_CHARS.length : 23)]).join('');
 Product.newCode = newCode;
 
 // LIKE 검색어 이스케이프(백슬래시 먼저)
