@@ -101,6 +101,7 @@ app.use('/api/notifications', require('./routes/notification'));
 // 회사 홈페이지(linkbe.kr) 공개 API — 로그인 없음
 app.use('/api/public/homepage', require('./routes/publicHomepage'));
 app.use('/api/public/shop', require('./routes/publicShop'));
+app.use('/api/public/doc', require('./routes/publicDoc')); // 견적·계약서 보기 링크(12-16)
 
 // 웹사이트 관리 API — 메뉴 권한(requireMenu: 읽기는 보기, 저장은 수정). 홈페이지는 메뉴가 여러 개라 라우터 안에서
 app.use('/api/admin/homepage', require('./routes/adminHomepage'));

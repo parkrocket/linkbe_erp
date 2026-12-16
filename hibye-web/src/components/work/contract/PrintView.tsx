@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { useCanEdit } from '@/components/ui/CanEdit';
+import { SendDialog, SendHistory } from './SendDialogs';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
@@ -131,11 +133,15 @@ export function PrintView({ id, kind, templateId }: { id: string; kind: DocKind;
 
     // 화면을 연 시점의 한국 날짜
     const [today] = useState(() => kstDate(Date.now()));
-    const html = useMemo(() => {
-        if (!contract || !body || body.id !== pickedId) return '';
+    // 채운 문서 — 미리보기·인쇄(html)와 고객에게 보내기(그대로 저장)가 같은 것을 씀
+    const doc = useMemo(() => {
+        if (!contract || !body || body.id !== pickedId) return null;
         const filled = fillTemplate(body.tpl.bodyHtml, buildPrintValues(contract, today), renderItemTable(contract.items));
-        return buildPrintDocument(body.tpl.css, filled, `${contract.docNo} ${body.tpl.name}`);
+        return { title: `${contract.docNo} ${body.tpl.name}`, css: body.tpl.css, html: filled };
     }, [contract, body, pickedId, today]);
+    const html = useMemo(() => (doc ? buildPrintDocument(doc.css, doc.html, doc.title) : ''), [doc]);
+    const canEdit = useCanEdit(); // 보내기는 견적·계약서 수정 권한
+    const [dialog, setDialog] = useState<'send' | 'history' | null>(null);
 
     const kindLabel = kind === 'estimate' ? '견적서' : '계약서';
     // 양식을 바꾸면 주소만 바꿈(새로 불러오지 않고 쿼리로 다시 그림)
@@ -177,9 +183,17 @@ export function PrintView({ id, kind, templateId }: { id: string; kind: DocKind;
                                     ))}
                                 </select>
                             )}
-                            <Button disabled={!html} onClick={() => printFrame(frameBox.current, printFileName(kind, contract))}>
+                            <Button variant="secondary" onClick={() => setDialog('history')}>
+                                발송 이력
+                            </Button>
+                            <Button variant="secondary" disabled={!html} onClick={() => printFrame(frameBox.current, printFileName(kind, contract))}>
                                 인쇄
                             </Button>
+                            {canEdit && (
+                                <Button disabled={!doc} onClick={() => setDialog('send')}>
+                                    고객에게 보내기
+                                </Button>
+                            )}
                         </div>
                     </div>
                     {!picked ? (
@@ -200,6 +214,8 @@ export function PrintView({ id, kind, templateId }: { id: string; kind: DocKind;
                     )}
                 </div>
             )}
+            {dialog === 'send' && contract && doc && <SendDialog contract={contract} kind={kind} doc={doc} onClose={() => setDialog(null)} onSent={() => setDialog('history')} />}
+            {dialog === 'history' && contract && <SendHistory contractId={contract.id} onClose={() => setDialog(null)} />}
         </main>
     );
 }

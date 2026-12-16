@@ -45,6 +45,9 @@ router.get('/contracts/:id/payments', contract.payments);
 router.post('/contracts/:id/payments', contract.addPayment);
 router.delete('/contracts/:id/payments/:pid', contract.removePayment);
 router.post('/contracts/:id/pay-link', contract.payLink);
+router.post('/contracts/:id/send', contract.sendDoc);
+router.get('/contracts/:id/sends', contract.sends);
+router.post('/contracts/:id/sends/:sid/revoke', contract.revokeSend);
 
 // 매출/매입 장부·계정과목
 router.get('/ledger', ledger.list);

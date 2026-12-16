@@ -237,3 +237,65 @@ exports.payLink = handle(async (req, res) => {
     await Contract.setPayProduct(req.userCpId, id, productId);
     res.json({ productId, url: payUrl(productId), existing: false });
 });
+
+// ── 고객에게 보내기·발송 이력(시안 05-4·05-6, 12-16) ──
+// 사용자 결정: PDF 대신 보기 링크(30일, 끊기 가능). 화면이 양식을 채운 문서(HTML·CSS)를 보내면 정제해 그대로 저장 → 고객은 보낸 그대로 봄
+// 메일을 먼저 보내고 성공했을 때만 기록(실패 502). 링크 토큰은 해시만 저장
+const crypto = require('crypto');
+const ContractSend = require('../models/contractSendModel');
+const mailer = require('../utils/mailer'); // 호출 시점 참조(점검 스크립트에서 가짜 교체)
+const { sanitizeDocTemplate, sanitizeDocCss } = require('../utils/sanitizeDoc');
+const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+const MAX_TO = 5;
+const MAX_DOC = 900 * 1024; // 직인 이미지(data:)까지 — express 1mb 안
+const docBase = () => (process.env.HIBYE_URL || (process.env.NODE_ENV === 'production' ? 'https://hibye.kr' : 'http://localhost:3001')).replace(/\/+$/, '');
+const KST_DAY = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
+
+exports.sendDoc = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    const row = id && (await Contract.findById(req.userCpId, id));
+    if (!row) return notFound(res);
+    const b = req.body || {};
+    const kind = b.kind === 'contract' ? 'contract' : b.kind === 'estimate' ? 'estimate' : null;
+    const to = typeof b.to === 'string' ? [...new Set(b.to.split(/[,;\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean))] : [];
+    const subject = text(b.subject, 200);
+    const message = text(b.message, 3000);
+    const title = text(b.title, 200);
+    if (!kind || !to.length || to.length > MAX_TO || !to.every(e => EMAIL.test(e) && e.length <= 100)) return fail(res, 400, 'Invalid email');
+    if (!subject || message === null || !title) return fail(res, 400, 'Invalid field');
+    if (typeof b.html !== 'string' || typeof b.css !== 'string' || !b.html.trim() || b.html.length + b.css.length > MAX_DOC) return fail(res, 400, 'Invalid document');
+    const html = sanitizeDocTemplate(b.html);
+    const css = sanitizeDocCss(b.css);
+
+    const token = crypto.randomBytes(32).toString('base64url');
+    const until = KST_DAY.format(new Date(Date.now() + ContractSend.LINK_DAYS * 86400000));
+    const label = kind === 'contract' ? '계약서' : '견적서';
+    const me = await Admin.findByUserId(req.userCpId, req.userId);
+    try {
+        await mailer.sendMail({
+            to: to.join(', '),
+            ...(b.copyToMe === true && me?.user_id && { bcc: me.user_id }),
+            subject,
+            text: [message || `안녕하세요, 링크비입니다.\n요청하신 ${label}를 보내 드려요.`, '', `▶ ${label} 보기: ${docBase()}/doc/${token}`, `(링크는 ${until}까지 열 수 있어요. 화면에서 인쇄하거나 PDF로 저장할 수 있어요.)`, '', '링크비 드림'].join('\n'),
+        });
+    } catch (error) {
+        console.error('contract send mail failed:', error.code || error.name);
+        return fail(res, 502, 'Mail failed');
+    }
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    await ContractSend.create(req.userCpId, id, { kind, to: to.join(', '), subject, message, title, css, html, tokenHash }, me?.mb_no ?? null);
+    res.json({ ok: true });
+});
+
+exports.sends = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id || !(await Contract.findById(req.userCpId, id))) return notFound(res);
+    res.json({ sends: await ContractSend.list(req.userCpId, id) });
+});
+
+exports.revokeSend = handle(async (req, res) => {
+    const id = parseId(req.params.id);
+    const sid = parseId(req.params.sid);
+    if (!id || !sid || !(await ContractSend.revoke(req.userCpId, id, sid))) return notFound(res);
+    res.json({ ok: true });
+});
