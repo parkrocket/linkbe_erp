@@ -199,7 +199,7 @@ function PasswordCard() {
         }
     }
 
-    // 시안 '비밀번호 · 보안' — 줄을 누르면 변경 칸이 열림(2단계 인증·Slack 알림·로그인 기록은 새 기능 단계에서)
+    // 시안 '비밀번호 · 보안' — 비밀번호 변경(줄을 누르면 칸이 열림), 2단계 인증·Slack 알림·로그인 기록
     return (
         <Card title="비밀번호 · 보안">
             <button
@@ -260,6 +260,53 @@ function PasswordCard() {
                     </div>
                 </form>
             )}
+            <SecurityRows />
         </Card>
+    );
+}
+
+type Security = { twoFactor: boolean; twoFactorRequired: boolean; devices: { name: string; firstSeen: string; lastSeen: string; trusted: boolean; current: boolean }[] };
+const SEEN = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+
+// 2단계 인증 상태(바꾸기는 최고 관리자 — 계정·권한), Slack 알림, 최근 로그인 기기 5개(누르면 펼침)
+function SecurityRows() {
+    const { state } = useApiData<Security>('/api/users/me/security', undefined, 'GET');
+    const [open, setOpen] = useState(false);
+    if (state.status !== 'ok') return null;
+    const { twoFactor, twoFactorRequired, devices } = state.data;
+    const row = 'flex w-full items-center justify-between border-t border-line py-2.5 text-left text-sm';
+    return (
+        <div className="mt-1">
+            <p className={row}>
+                2단계 인증 (Slack DM)
+                <span className={twoFactor ? 'font-semibold text-approved-fg' : 'text-muted'} title={twoFactorRequired ? '최고 관리자는 늘 켜져 있어요' : '켜고 끄기는 최고 관리자에게 요청해 주세요'}>
+                    {twoFactor ? '켜짐' : '꺼짐'}
+                </span>
+            </p>
+            <p className={row}>
+                Slack 알림 받기
+                <span className="text-muted">#출퇴근 채널 · 개인 DM</span>
+            </p>
+            <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className={`${row} hover:text-primary focus-visible:outline-2 focus-visible:outline-primary`}>
+                로그인 기록
+                <span className="flex items-center gap-1 text-muted">
+                    최근 {devices.length}개 기기
+                    <ChevronRight aria-hidden className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+                </span>
+            </button>
+            {open && (
+                <ul className="flex flex-col gap-1.5 pb-1">
+                    {devices.map((d, i) => (
+                        <li key={i} className="flex flex-wrap items-center gap-x-2 rounded-lg bg-surface px-3 py-2 text-[13px]">
+                            <span className="font-semibold">{d.name}</span>
+                            {d.current && <span className="text-xs text-primary">지금 기기</span>}
+                            {d.trusted && <span className="text-xs text-muted">· 믿는 기기</span>}
+                            <span className="ml-auto text-xs tabular-nums text-muted">마지막 {SEEN.format(new Date(d.lastSeen))}</span>
+                        </li>
+                    ))}
+                    <li className="px-1 text-xs text-faint">모르는 기기가 있으면 비밀번호를 바꿔 주세요. 다른 기기는 바로 로그아웃돼요.</li>
+                </ul>
+            )}
+        </div>
     );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actorLabel, balanceErrors, diffBalances, LOG_KIND_LABEL, validateBalance, type BalanceRow } from './balance';
+import { actorLabel, balanceErrors, bulkChanges, diffBalances, LOG_KIND_LABEL, validateBalance, type BalanceRow } from './balance';
 
 describe('validateBalance', () => {
     it('빈 값·범위·단위 오류', () => {
@@ -66,5 +66,26 @@ describe('이력 표시', () => {
         expect(actorLabel({ kind: 'grant', actor_name: null })).toBe('자동');
         expect(actorLabel({ kind: 'admin', actor_name: '관리자' })).toBe('관리자');
         expect(actorLabel({ kind: 'apply', actor_name: null })).toBe('알 수 없음');
+    });
+});
+
+describe('bulkChanges(일괄 조정)', () => {
+    const rows: BalanceRow[] = [
+        { mb_no: 1, user_name: '가', user_id: 'a', user_stip: 2, user_vaca: 0 },
+        { mb_no: 2, user_name: '나', user_id: 'b', user_stip: 0.5, user_vaca: 3 },
+        { mb_no: 3, user_name: '다', user_id: 'c', user_stip: 5, user_vaca: 1 },
+    ];
+    it('고른 사람만, 지금 값 ± n — 다른 항목은 그대로', () => {
+        const r = bulkChanges(rows, [1, 2], 'vaca', 1);
+        expect(r.ok.map(x => [x.name, x.before, x.after])).toEqual([
+            ['가', 0, 1],
+            ['나', 3, 4],
+        ]);
+        expect(r.ok[0].change).toEqual({ mbNo: 1, name: '가', stip: 2, vaca: 1, expectedStip: 2, expectedVaca: 0 });
+    });
+    it('0 밑이 되면 막음', () => {
+        const r = bulkChanges(rows, [1, 2, 3], 'stip', -1);
+        expect(r.ok.map(x => x.name)).toEqual(['가', '다']);
+        expect(r.blocked).toEqual([{ name: '나', before: 0.5, after: -0.5 }]);
     });
 });

@@ -27,6 +27,10 @@ const last = () => calls[calls.length - 1];
     // 검사: 이름 필수·trim, 날짜는 비워도 됨, 종료일 < 시작일 거절, 상태는 run·stop만
     assert.strictEqual(ctrl.validate(body).value.companyName, '가나다');
     assert.deepStrictEqual([ctrl.validate({ ...body, startDate: '', endDate: null }).value.startDate, ctrl.validate({ ...body, endDate: null }).value.endDate], [null, null]);
+    // 만료 알림 시작(12-16): 안 보내면 60, 60·30·7만
+    assert.strictEqual(ctrl.validate(body).value.alertDays, 60);
+    assert.strictEqual(ctrl.validate({ ...body, alertDays: 7 }).value.alertDays, 7);
+    assert.deepStrictEqual(ctrl.validate({ ...body, alertDays: 14 }), { error: 'Invalid alertDays' });
     for (const [patch, error] of [
         [{ companyName: '  ' }, 'Invalid companyName'], [{ companyName: 'a'.repeat(201) }, 'Invalid companyName'], [{ code: 1 }, 'Invalid code'],
         [{ siteUrl: 'a'.repeat(256) }, 'Invalid siteUrl'], [{ email: 'a'.repeat(201) }, 'Invalid email'], [{ memo: 'a'.repeat(5001) }, 'Invalid memo'],
@@ -37,14 +41,14 @@ const last = () => calls[calls.length - 1];
     // 목록: 회사 범위, 칸 이름
     answers = [[/SELECT id, code/, [[{ id: 1, code: 'zz_a', company_name: '가나다', site_url: '', start_date: '2026-01-01', end_date: null, status: 'run', email: '', memo: '', updated_at: 'u' }]]]];
     let res = await call(ctrl.list, {});
-    assert.deepStrictEqual(Object.keys(res.body.contracts[0]), ['id', 'code', 'companyName', 'siteUrl', 'startDate', 'endDate', 'status', 'email', 'memo', 'updatedAt']);
+    assert.deepStrictEqual(Object.keys(res.body.contracts[0]), ['id', 'code', 'companyName', 'siteUrl', 'startDate', 'endDate', 'status', 'email', 'memo', 'alertDays', 'updatedAt']);
     assert.ok(/WHERE cp_id = \?/.test(last().sql));
     assert.deepStrictEqual(last().params, [3]);
 
     // 작성: cp_id는 로그인한 회사
     answers = [[/INSERT INTO wk_site_contract/, [{ insertId: 9 }]]];
     assert.deepStrictEqual((await call(ctrl.create, { body: { ...body, cpId: 99 } })).body, { id: 9 });
-    assert.deepStrictEqual(last().params, [3, 'zz_a', '가나다', 'https://a.kr', '2026-01-01', '2026-12-31', 'run', '', '메모\n']);
+    assert.deepStrictEqual(last().params, [3, 'zz_a', '가나다', 'https://a.kr', '2026-01-01', '2026-12-31', 'run', '', '메모\n', 60]);
     expect(await call(ctrl.create, { body: { ...body, status: 'x' } }), 400, 'Invalid status');
 
     // 수정: 회사·id·화면의 수정 시각이 모두 맞아야 저장

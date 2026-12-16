@@ -75,3 +75,27 @@ exports.changePassword = async (req, res) => {
         if (!res.headersSent) fail(res, 500, 'Database query error');
     }
 };
+
+// 마이페이지 보안 카드(시안 09) — 2단계 인증 상태, 최근 로그인 기기 5개(본인만, 기기 id는 내보내지 않음)
+const pool = require('../config/dbPromise');
+const { deviceName } = require('../utils/requestContext');
+const { cookieOf, DEVICE_COOKIE } = require('../utils/loginProtect');
+exports.security = async (req, res) => {
+    try {
+        const [[u]] = await pool.query('SELECT user_role, two_factor FROM lk_user WHERE mb_no = ?', [req.userMbNo]);
+        if (!u) return fail(res, 404, 'User not found');
+        const [rows] = await pool.query(
+            'SELECT device_id, user_agent, first_seen, last_seen, trusted_until > NOW() AS trusted FROM lk_login_device WHERE mb_no = ? ORDER BY last_seen DESC LIMIT 5',
+            [req.userMbNo],
+        );
+        const current = cookieOf(req, DEVICE_COOKIE);
+        res.set('Cache-Control', 'no-store').json({
+            twoFactor: u.user_role === 'admin' || u.two_factor === 1,
+            twoFactorRequired: u.user_role === 'admin', // 최고 관리자는 늘 켜짐
+            devices: rows.map(d => ({ name: deviceName(d.user_agent), firstSeen: d.first_seen, lastSeen: d.last_seen, trusted: d.trusted === 1, current: Boolean(current) && d.device_id === current })),
+        });
+    } catch (error) {
+        console.error('me security error:', error.code || error.message);
+        fail(res, 500, 'Database query error');
+    }
+};

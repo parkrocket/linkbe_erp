@@ -20,7 +20,7 @@ const num = v => (v === null || v === undefined ? null : Number(v));
 Balance.listApproved = async (cpId, today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)) => {
     const year = today.slice(0, 4);
     const [rows] = await pool.query(
-        `SELECT u.mb_no, u.user_name, u.user_id, u.user_stip, u.user_vaca, u.user_status,
+        `SELECT u.mb_no, u.user_name, u.user_id, u.user_stip, u.user_vaca, u.user_status, u.dept_id, d.name AS dept_name,
                 COALESCE(v.used_stip, 0) AS used_stip, COALESCE(v.planned_stip, 0) AS planned_stip
          FROM lk_user u
          LEFT JOIN (
@@ -29,6 +29,7 @@ Balance.listApproved = async (cpId, today = new Date(Date.now() + 9 * 60 * 60 * 
                     SUM(CASE WHEN date > ? THEN CASE type WHEN 'half' THEN 0.5 WHEN 'quarter' THEN 0.25 ELSE 1 END ELSE 0 END) AS planned_stip
              FROM lk_vacation WHERE type IN ('day', 'half', 'quarter') AND date BETWEEN ? AND ? GROUP BY user_id
          ) v ON v.user_id = u.user_id
+         LEFT JOIN lk_department d ON d.id = u.dept_id
          WHERE u.cp_id = ? AND u.user_status IN ('approved', 'inactive') ORDER BY u.user_status = 'inactive', u.user_name`,
         [today, today, `${year}-01-01`, `${year}-12-31`, cpId],
     );

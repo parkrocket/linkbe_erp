@@ -14,6 +14,7 @@ export type SiteContract = {
     status: SiteContractStatus;
     email: string;
     memo: string;
+    alertDays?: number; // 만료 알림 시작(60·30·7일 전, 시안 07-1)
     updatedAt: string; // 동시 수정 검사용
 };
 

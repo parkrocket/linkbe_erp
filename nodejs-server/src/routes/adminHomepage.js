@@ -41,8 +41,10 @@ router.post('/pages/:slug/versions/:vid/restore', ctrl.restorePageVersion);
 
 router.get('/summary', ctrl.summary);
 router.get('/inquiries', ctrl.listInquiries);
+router.get('/inquiries/assignees', ctrl.listAssignees);
 router.get('/inquiries/:id', ctrl.getInquiry);
 router.post('/inquiries/:id', ctrl.updateInquiry);
+router.post('/inquiries/:id/assign', ctrl.assignInquiry);
 router.get('/inquiries/:id/files/:fileId', ctrl.downloadInquiryFile);
 
 router.post('/files', image, ctrl.uploadImage);

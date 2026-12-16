@@ -7,6 +7,8 @@ export type BalanceRow = {
     user_stip: number | null;
     user_vaca: number | null;
     user_status?: 'approved' | 'inactive';
+    dept_id?: number | null;
+    dept_name?: string | null;
     // 올해(KST) 연차·반차 — 오늘까지 사용 / 남은 기간 신청분
     used_stip?: number;
     planned_stip?: number;
@@ -76,4 +78,28 @@ export function diffBalances(rows: BalanceRow[], draft: BalanceDraft): BalanceCh
         if (stip === row.user_stip && vaca === row.user_vaca) return [];
         return [{ mbNo: row.mb_no, name: row.user_name, stip, vaca, expectedStip: row.user_stip, expectedVaca: row.user_vaca }];
     });
+}
+
+// 일괄 조정(시안 28) — 고른 사람마다 지금 값 ± n. 결과가 0 밑·단위 안 맞음이면 그 사람은 빼고(blocked) 알려 줌
+// 저장은 기존 덮어쓰기 API(expected로 그 사이 변경 막음)를 그대로 씀
+export type BulkPreview = { name: string; before: number; after: number };
+export function bulkChanges(rows: BalanceRow[], mbNos: number[], kind: 'stip' | 'vaca', delta: number) {
+    const ok: (BulkPreview & { change: BalanceChange })[] = [];
+    const blocked: BulkPreview[] = [];
+    for (const r of rows) {
+        if (!mbNos.includes(r.mb_no)) continue;
+        const stip = Number(r.user_stip ?? 0);
+        const vaca = Number(r.user_vaca ?? 0);
+        const before = kind === 'stip' ? stip : vaca;
+        const after = before + delta;
+        if (validateBalance(kind, String(after))) blocked.push({ name: r.user_name, before, after });
+        else
+            ok.push({
+                name: r.user_name,
+                before,
+                after,
+                change: { mbNo: r.mb_no, name: r.user_name, stip: kind === 'stip' ? after : stip, vaca: kind === 'vaca' ? after : vaca, expectedStip: r.user_stip, expectedVaca: r.user_vaca },
+            });
+    }
+    return { ok, blocked };
 }

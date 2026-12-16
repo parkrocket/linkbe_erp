@@ -140,8 +140,8 @@ function UserCard({ name, sub }: { name: string; sub: string }) {
     );
 }
 
-// 위쪽 막대 — 근태 신청·웹사이트 보기 (모바일은 로고·메뉴 버튼)
-export function TopBar() {
+// 위쪽 막대 — Slack 연결 표시(사이트 설정 권한자)·근태 신청·알림·웹사이트 보기 (모바일은 로고·메뉴 버튼)
+export function TopBar({ slack }: { slack?: ReactNode }) {
     const { open, setOpen } = useContext(DrawerContext);
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white px-4 lg:px-8">
@@ -163,6 +163,7 @@ export function TopBar() {
                 <GlobalSearch />
             </Suspense>
             <div className="flex-1" />
+            {slack}
             <Link href="/vaca" className="rounded-full bg-primary px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 근태 신청
             </Link>

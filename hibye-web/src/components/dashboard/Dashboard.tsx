@@ -1,5 +1,5 @@
 import { HOMEPAGE_HOME } from '@/lib/adminNav';
-import { getAdminPendingCount, getNewInquiryCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
+import { getAdminPendingCount, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { can } from '@/lib/perms';
 import { LeaveUsageTable, MyUpcomingCard, StaffCard, StatCards, TeamTodayCard, TodoCard, WeekLeavesCard, type Todo } from './HomeCards';
@@ -11,20 +11,22 @@ const DATE_LABEL = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ye
 // 권한에 따라 카드가 달라짐: 처리할 일은 맡은 일이 있는 사람만(없으면 다가오는 내 근태), 직원·주간·연차 표는 관리자만
 export async function Dashboard({ user }: { user: User }) {
     const p = user.perms ?? {};
-    const [canPending, canInquiries, canShop, approver, canContracts] = [can(p, 'pending'), can(p, 'inquiries'), can(p, 'shop'), can(p, 'expense', 'edit'), can(p, 'siteContracts')];
-    const [pending, inquiries, orders, expenses] = await Promise.all([
+    const [canPending, canInquiries, canShop, approver, canContracts, canRecruit] = [can(p, 'pending'), can(p, 'inquiries'), can(p, 'shop'), can(p, 'expense', 'edit'), can(p, 'siteContracts'), can(p, 'recruit')];
+    const [pending, inquiries, orders, expenses, applicants] = await Promise.all([
         canPending ? getAdminPendingCount() : 0,
         canInquiries ? getNewInquiryCount() : 0,
         canShop ? getShopAwaitingCount() : 0,
         approver ? getWorkPendingCount() : 0,
+        canRecruit ? getRecruitReviewCount() : 0, // 서류 검토 대기 = 새 지원자(사이드바 배지와 같은 수)
     ]);
     const todos: Todo[] = [
         ...(canPending ? [{ tag: '직원', text: `가입 승인 대기 ${pending}명`, count: pending, href: '/admin/pending', tone: 'violet' as const }] : []),
         ...(canInquiries ? [{ tag: '문의', text: `새 문의 ${inquiries}건`, count: inquiries, href: HOMEPAGE_HOME, tone: 'blue' as const }] : []),
         ...(canShop ? [{ tag: '결제', text: `무통장 입금 확인 ${orders}건`, count: orders, href: '/admin/homepage/orders', tone: 'amber' as const }] : []),
         ...(approver ? [{ tag: '경비', text: `경비 승인 대기 ${expenses}건`, count: expenses, href: '/work/expense', tone: 'amber' as const }] : []),
+        ...(canRecruit ? [{ tag: '채용', text: `새 지원자 ${applicants}명`, count: applicants, href: '/admin/recruit/applicants', tone: 'blue' as const }] : []),
     ];
-    const hasTodo = canPending || canInquiries || canShop || approver || canContracts;
+    const hasTodo = canPending || canInquiries || canShop || approver || canContracts || canRecruit;
 
     return (
         <main className="flex w-full flex-1 flex-col gap-4 px-4 py-6 lg:gap-5 lg:px-10 lg:py-8">

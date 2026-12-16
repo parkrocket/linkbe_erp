@@ -4,6 +4,7 @@ const Admin = require('../models/adminModel');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
 const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, extOf, IMAGE_EXTS, ATTACHMENT_EXTS } = require('../utils/uploads');
 const { isDateIn } = require('../utils/profileValidation');
+const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
 
 // 홈페이지 관리자 API — requireAuth 뒤, 메뉴 권한은 routes/adminHomepage.js(게시판·팝업·문의)
 // 저장하는 HTML은 항상 정제, 대표·팝업 이미지는 공개 파일만, 문의 첨부는 그 문의의 파일만 내려받기
@@ -279,7 +280,29 @@ exports.summary = handle(async (req, res) => res.json({ newInquiries: await Home
 exports.listInquiries = handle(async (req, res) => {
     const kind = ['qna', 'estimate'].includes(req.query.kind) ? req.query.kind : null;
     const status = STATUSES.includes(req.query.status) ? req.query.status : null;
-    res.json(await Homepage.listInquiries({ kind, status, page: positiveInt(req.query.page) || 1 }));
+    // 담당자: 'none' 미배정 · 'me' 나 · 직원 번호 / 기간: 7·30·90일(없으면 전체)
+    const me = req.query.assignee === 'me' ? await actorNo(req) : null;
+    const assignee = req.query.assignee === 'none' ? 'none' : (me ?? positiveInt(req.query.assignee));
+    const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : null;
+    res.json(await Homepage.listInquiries({ kind, status, assignee, days, page: positiveInt(req.query.page) || 1 }));
+});
+
+exports.listAssignees = handle(async (req, res) => res.json({ users: await Homepage.listAssignees(req.userCpId) }));
+
+// 담당자 지정·해제 — 같은 회사 승인된 직원만, 지정된 사람에게 웹 알림(자기 자신이면 생략)
+exports.assignInquiry = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const inquiry = id && (await Homepage.findInquiry(id));
+    if (!inquiry) return fail(res, 404, 'Not found');
+    const mbNo = req.body.mbNo === null ? null : positiveInt(req.body.mbNo);
+    if (req.body.mbNo !== null && !mbNo) return fail(res, 400, 'Invalid field');
+    if (mbNo && !(await Homepage.listAssignees(req.userCpId)).some(u => u.mb_no === mbNo)) return fail(res, 400, 'Invalid field');
+    await Homepage.setAssignee(id, mbNo);
+    res.json({ ok: true });
+    const actor = await actorNo(req);
+    if (mbNo && mbNo !== actor && mbNo !== inquiry.assignee) {
+        await notify({ cpId: req.userCpId, audience: 'user', targetMbNo: mbNo, category: 'inquiry', title: '문의 담당자로 지정됐어요', body: `${inquiry.company || inquiry.name}`, href: `/admin/homepage/inquiries?open=${id}` });
+    }
 });
 
 exports.getInquiry = handle(async (req, res) => {

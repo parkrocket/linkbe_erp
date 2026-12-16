@@ -117,4 +117,4 @@ async function checkDevice(req, res, user) {
     }
 }
 
-module.exports = { settings, validate, isLocked, onFail, onSuccess, checkDevice, deviceName, DEFAULTS, _clearCache: () => ((cached = null), (cachedAt = 0)) };
+module.exports = { settings, validate, isLocked, onFail, onSuccess, checkDevice, deviceName, cookieOf, DEVICE_COOKIE, DEFAULTS, _clearCache: () => ((cached = null), (cachedAt = 0)) };

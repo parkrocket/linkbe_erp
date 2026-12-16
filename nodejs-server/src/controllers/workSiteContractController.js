@@ -40,7 +40,10 @@ const validate = input => {
     if (endDate === undefined || (startDate && endDate && endDate < startDate)) return { error: 'Invalid endDate' };
     if (!STATUSES.includes(b.status)) return { error: 'Invalid status' };
     if (b.updatedAt !== undefined && typeof b.updatedAt !== 'string') return { error: 'Invalid updatedAt' };
-    return { value: { code, companyName, siteUrl, startDate, endDate, status: b.status, email, memo, updatedAt: b.updatedAt } };
+    // 만료 알림 시작(시안 07-1) — 60·30·7일 전, 안 보내면(예전 화면) 60
+    const alertDays = b.alertDays === undefined ? 60 : Number(b.alertDays);
+    if (![60, 30, 7].includes(alertDays)) return { error: 'Invalid alertDays' };
+    return { value: { code, companyName, siteUrl, startDate, endDate, status: b.status, email, memo, alertDays, updatedAt: b.updatedAt } };
 };
 exports.validate = validate;
 
@@ -54,6 +57,7 @@ const toRow = r => ({
     status: r.status,
     email: r.email,
     memo: r.memo,
+    alertDays: r.alert_days ?? 60,
     updatedAt: r.updated_at, // 동시 수정 검사용 — 저장 때 그대로 되돌려 보냄
 });
 

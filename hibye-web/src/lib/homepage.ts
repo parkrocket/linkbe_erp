@@ -54,6 +54,8 @@ export type InquiryRow = {
     contact_method?: string | null;
     body?: string;
     admin_memo?: string | null;
+    assignee?: number | null; // 담당자 직원 번호(시안 15)
+    assignee_name?: string | null;
 };
 export type InquiryFile = { id: number; name: string; mime: string; size: number };
 

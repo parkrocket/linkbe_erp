@@ -94,3 +94,16 @@ export async function loginPath(fallback: string): Promise<string> {
     const current = (await headers()).get(PATH_HEADER) ?? fallback;
     return `/login?redirect=${encodeURIComponent(current)}`;
 }
+
+// 위쪽 막대 'Slack 알림 연결됨'(시안 공통 틀) — 사이트 설정 권한자만 부름. 서버에 봇 토큰이 있으면 ok, 실패하면 null(표시 안 함)
+export const getSlackState = cache(async (): Promise<'ok' | 'setup' | null> => {
+    const token = (await cookies()).get('x_auth')?.value;
+    if (!token) return null;
+    try {
+        const res = await apiFetch<{ items: { key: string; state: string }[] }>('/api/admin/integrations', { cookie: `x_auth=${token}` });
+        const s = res.items.find(i => i.key === 'slack')?.state;
+        return s === 'ok' || s === 'setup' ? s : null;
+    } catch {
+        return null;
+    }
+});

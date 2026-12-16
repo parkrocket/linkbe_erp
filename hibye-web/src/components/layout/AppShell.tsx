@@ -1,6 +1,7 @@
+import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { navFor } from '@/lib/adminNav';
-import { getAdminPendingCount, getCurrentUser, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
+import { getAdminPendingCount, getCurrentUser, getSlackState, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
 import { can } from '@/lib/perms';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
 import { FeedbackHost } from '@/components/ui/Feedback';
@@ -14,7 +15,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Suspense fallback={<SidebarFallback />}>
                     <SidebarWithUser />
                 </Suspense>
-                <TopBar />
+                <TopBar
+                    slack={
+                        <Suspense fallback={null}>
+                            <SlackWithUser />
+                        </Suspense>
+                    }
+                />
                 <Suspense>
                     <TabsWithUser />
                 </Suspense>
@@ -44,6 +51,21 @@ async function SidebarWithUser() {
         can(p, 'recruit') ? getRecruitReviewCount() : 0,
     ]);
     return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit }} userName={user.user_name} userSub={user.user_role === 'admin' ? '최고 관리자' : '직원'} />;
+}
+
+// 'Slack 알림 연결됨' — 사이트 설정 권한자만(연동 상태 API 결과)
+async function SlackWithUser() {
+    const user = await getCurrentUser().catch(() => null);
+    if (!user || !can(user.perms ?? {}, 'site')) return null;
+    const state = await getSlackState();
+    if (!state) return null;
+    return state === 'ok' ? (
+        <span className="hidden text-[13px] font-semibold text-approved-fg md:inline">Slack 알림 연결됨</span>
+    ) : (
+        <Link href="/admin/site/integrations" className="hidden text-[13px] font-semibold text-pending-fg hover:underline md:inline">
+            Slack 연결 필요
+        </Link>
+    );
 }
 
 async function TabsWithUser() {

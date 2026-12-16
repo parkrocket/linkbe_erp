@@ -236,7 +236,7 @@ Homepage.getPageVersion = async (slug, id) => {
 };
 
 // ── 문의 ──
-const INQUIRY_COLUMNS = 'id, kind, name, phone, company, email, category, contact_method, body, status, admin_memo, created_at';
+const INQUIRY_COLUMNS = 'id, kind, name, phone, company, email, category, contact_method, body, status, admin_memo, assignee, created_at';
 
 // conn: 첨부와 함께 저장하는 트랜잭션 연결(없으면 pool)
 Homepage.createInquiry = async ({ kind, name, phone, company, email, category, contactMethod, body, ip }, conn = pool) => {
@@ -294,16 +294,23 @@ Homepage.newInquiryCount = async () => {
     return Number(rows[0].n);
 };
 
-Homepage.listInquiries = async ({ kind = null, status = null, page = 1, size = 30 } = {}) => {
-    const conds = [...(kind ? ['kind = ?'] : []), ...(status ? ['status = ?'] : [])];
+// assignee: null(전체) | 'none'(미배정) | 직원 번호, days: 최근 N일(null이면 전체) — 시안 15 담당자·기간 거르기
+Homepage.listInquiries = async ({ kind = null, status = null, assignee = null, days = null, page = 1, size = 30 } = {}) => {
+    const conds = [
+        ...(kind ? ['i.kind = ?'] : []),
+        ...(status ? ['i.status = ?'] : []),
+        ...(assignee === 'none' ? ['i.assignee IS NULL'] : assignee ? ['i.assignee = ?'] : []),
+        ...(days ? ['i.created_at >= NOW() - INTERVAL ? DAY'] : []),
+    ];
     const where = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
-    const params = [...(kind ? [kind] : []), ...(status ? [status] : [])];
+    const params = [...(kind ? [kind] : []), ...(status ? [status] : []), ...(assignee && assignee !== 'none' ? [assignee] : []), ...(days ? [days] : [])];
     // 목록은 본문 제외 (개인정보 최소)
     const [rows] = await pool.query(
-        `SELECT id, kind, name, company, category, status, created_at FROM hp_inquiry${where} ORDER BY id DESC LIMIT ? OFFSET ?`,
+        `SELECT i.id, i.kind, i.name, i.company, i.category, i.status, i.created_at, i.assignee, u.user_name AS assignee_name
+         FROM hp_inquiry i LEFT JOIN lk_user u ON u.mb_no = i.assignee${where} ORDER BY i.id DESC LIMIT ? OFFSET ?`,
         [...params, size, (page - 1) * size],
     );
-    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_inquiry${where}`, params);
+    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_inquiry i${where}`, params);
     // 상태 탭 건수 — 종류 거름만 적용(상태 거름과 무관하게 탭마다 건수)
     const [counts] = await pool.query(
         `SELECT status, COUNT(*) AS n FROM hp_inquiry${kind ? ' WHERE kind = ?' : ''} GROUP BY status`,
@@ -323,6 +330,15 @@ Homepage.updateInquiry = (id, { status, adminMemo }) =>
     adminMemo === undefined
         ? pool.query('UPDATE hp_inquiry SET status = ? WHERE id = ?', [status, id])
         : pool.query('UPDATE hp_inquiry SET status = ?, admin_memo = ? WHERE id = ?', [status, adminMemo, id]);
+
+// 담당자 지정(시안 15) — null이면 미배정
+Homepage.setAssignee = (id, mbNo) => pool.query('UPDATE hp_inquiry SET assignee = ? WHERE id = ?', [mbNo, id]);
+
+// 담당자로 고를 수 있는 직원 — 같은 회사 승인된 직원
+Homepage.listAssignees = async cpId => {
+    const [rows] = await pool.query("SELECT mb_no, user_name FROM lk_user WHERE cp_id = ? AND user_status = 'approved' ORDER BY user_name", [cpId]);
+    return rows;
+};
 
 // 스팸 판정용 — 같은 IP의 최근 N분 접수 건수
 Homepage.countRecentByIp = async (ip, minutes) => {

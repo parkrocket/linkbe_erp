@@ -101,6 +101,25 @@ const notice = { title: '오픈 안내', bodyHtml: '<p>x</p>' };
     await Homepage.savePage('refund', '환불', '<p>x</p>', 3, null);
     assert.ok(!calls.some(c => /hp_page_version/.test(c.sql)) && calls.some(c => /^INSERT INTO hp_page \(/.test(c.sql)));
 
+    // 문의 담당자(시안 15): 같은 회사 승인 직원만, null은 해제, 없는 문의 404
+    Homepage.findInquiry = async id => (id === 5 ? { id: 5, name: '홍', company: '(주)가', assignee: null } : undefined);
+    Homepage.listAssignees = async () => [{ mb_no: 3, user_name: '나' }, { mb_no: 4, user_name: '다' }];
+    const assigned = [];
+    Homepage.setAssignee = async (id, mbNo) => assigned.push([id, mbNo]);
+    assert.strictEqual((await call(ctrl.assignInquiry, { params: { id: '5' }, body: { mbNo: 4 } })).code, 200);
+    assert.strictEqual((await call(ctrl.assignInquiry, { params: { id: '5' }, body: { mbNo: null } })).code, 200);
+    assert.strictEqual((await call(ctrl.assignInquiry, { params: { id: '5' }, body: { mbNo: 99 } })).code, 400, '다른 회사·없는 직원');
+    assert.strictEqual((await call(ctrl.assignInquiry, { params: { id: '5' }, body: { mbNo: 'x' } })).code, 400);
+    assert.strictEqual((await call(ctrl.assignInquiry, { params: { id: '6' }, body: { mbNo: 4 } })).code, 404);
+    assert.deepStrictEqual(assigned, [
+        [5, 4],
+        [5, null],
+    ]);
+    // 목록 거르기: 미배정·기간
+    calls.length = 0;
+    await Homepage.listInquiries({ assignee: 'none', days: 30 }).catch(() => {}); // 가짜 DB라 건수 조회는 실패 — 첫 쿼리만 봄
+    assert.ok(/i.assignee IS NULL AND i.created_at >= NOW\(\) - INTERVAL \? DAY/.test(calls[0].sql) && calls[0].params[0] === 30);
+
     console.log('checkBoard: 모든 점검 통과');
     process.exit(0);
 })().catch(e => {

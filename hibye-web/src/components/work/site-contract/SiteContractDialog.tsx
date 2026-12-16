@@ -11,10 +11,11 @@ import { STATUS_LABEL, type SiteContract, type SiteContractStatus } from '@/lib/
 
 const FIELD_CLASS = 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary-soft';
 
-type Form = { companyName: string; code: string; siteUrl: string; startDate: string; endDate: string; status: SiteContractStatus; email: string; memo: string };
+type Form = { companyName: string; code: string; siteUrl: string; startDate: string; endDate: string; status: SiteContractStatus; email: string; memo: string; alertDays: number };
+const ALERT_DAYS = [60, 30, 7]; // 만료 알림 시작 — 고른 날부터 D-60·30·7 중 남은 것만 웹 알림
 type Errors = Partial<Record<'companyName' | 'endDate', string>>;
 
-const EMPTY: Form = { companyName: '', code: '', siteUrl: '', startDate: '', endDate: '', status: 'run', email: '', memo: '' };
+const EMPTY: Form = { companyName: '', code: '', siteUrl: '', startDate: '', endDate: '', status: 'run', email: '', memo: '', alertDays: 60 };
 const toForm = (c: SiteContract): Form => ({
     companyName: c.companyName,
     code: c.code,
@@ -24,6 +25,7 @@ const toForm = (c: SiteContract): Form => ({
     status: c.status,
     email: c.email,
     memo: c.memo,
+    alertDays: c.alertDays ?? 60,
 });
 
 // 서버 검사와 같은 규칙(업체명 필수, 종료일은 시작일 이후)
@@ -122,6 +124,23 @@ export function SiteContractDialog({ target, onClose, onChanged }: { target: 'ne
                     <TextField label="계약 종료일" name="endDate" type="date" value={form.endDate} error={errors.endDate} onChange={e => set('endDate', e.target.value)} />
                 </div>
                 <TextField label="사이트 주소" name="siteUrl" maxLength={255} placeholder="https://" value={form.siteUrl} onChange={e => set('siteUrl', e.target.value)} />
+                <div role="group" aria-label="만료 알림" className="flex flex-col gap-2 text-sm font-medium">
+                    만료 알림
+                    <div className="flex gap-2">
+                        {ALERT_DAYS.map(d => (
+                            <button
+                                key={d}
+                                type="button"
+                                aria-pressed={form.alertDays === d}
+                                onClick={() => set('alertDays', d)}
+                                className={`rounded-lg border px-3.5 py-2 text-sm font-semibold ${form.alertDays === d ? 'border-primary bg-primary-soft text-primary' : 'border-transparent bg-surface text-ink'}`}
+                            >
+                                {d}일 전
+                            </button>
+                        ))}
+                    </div>
+                    <span className="text-xs font-normal text-muted">고른 날부터 웹 알림이 가요(60일 전을 고르면 60·30·7일 전 모두).</span>
+                </div>
                 <TextField label="담당자 이메일" name="email" type="email" maxLength={200} value={form.email} onChange={e => set('email', e.target.value)} />
                 <label className="flex flex-col gap-1 text-sm font-medium">
                     메모
