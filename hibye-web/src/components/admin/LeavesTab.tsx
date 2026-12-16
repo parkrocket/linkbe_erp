@@ -24,10 +24,11 @@ import {
     type LeaveFilter,
 } from '@/lib/adminLeaves';
 import { adminErrorMessage } from '@/lib/authMessages';
-import { LEAVE_TYPES, leaveLabel, type Holiday } from '@/lib/leave';
+import { fromLocalDay, LEAVE_TYPES, leaveLabel, type Holiday } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
 import type { LeaveType } from '@/lib/types';
 import { useCanEdit } from '@/components/ui/CanEdit';
+import { ApplyDialog } from '@/components/leave/ApplyDialog';
 import { downloadCsv } from '@/lib/csv';
 import { cancelLeaveByAdmin, type AdminUser, type OrgLists } from './adminApi';
 
@@ -53,6 +54,10 @@ export function LeavesTab() {
     const [day, setDay] = useState<string | null>(null);
     const [canceling, setCanceling] = useState<AdminLeave | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    const canEdit = useCanEdit();
+    // 대신 신청(시안 12) — 직원 고르기 → 근태 신청 팝업(대상 = 고른 직원)
+    const [picking, setPicking] = useState(false);
+    const [proxy, setProxy] = useState<{ mbNo: number; name: string } | null>(null);
 
     const range = period === 'month' ? monthRange(ym) : yearRange(Number(ym.slice(0, 4)));
     const leaves = useApiData<{ leaves?: AdminLeave[] }>(`/api/admin/leaves?from=${range.from}&to=${range.to}`, undefined, 'GET');
@@ -119,6 +124,11 @@ export function LeavesTab() {
                         onChange={v => setView(v as View)}
                     />
                 )}
+                {canEdit && (
+                    <Button variant="secondary" className="ml-auto" onClick={() => setPicking(true)}>
+                        대신 신청
+                    </Button>
+                )}
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -169,8 +179,8 @@ export function LeavesTab() {
                     onClick={() =>
                         downloadCsv(
                             `근태_${period === 'month' ? ym : ym.slice(0, 4)}`,
-                            ['날짜', '직원', '부서', '종류', '신청 시각'],
-                            rows.map(r => [r.date, r.user_name, deptName(r.dept_id), leaveLabel(r.type), r.va_datetime]),
+                            ['날짜', '직원', '부서', '종류', '사유', '신청 시각'],
+                            rows.map(r => [r.date, r.user_name, deptName(r.dept_id), leaveLabel(r.type), r.reason ?? '', r.va_datetime]),
                         )
                     }
                 >
@@ -223,7 +233,57 @@ export function LeavesTab() {
                     }}
                 />
             )}
+            {picking && (
+                <PickPerson
+                    people={people.filter(u => u.user_status === 'approved')}
+                    onClose={() => setPicking(false)}
+                    onPick={p => {
+                        setPicking(false);
+                        setProxy(p);
+                    }}
+                />
+            )}
+            <ApplyDialog
+                open={proxy !== null}
+                target={proxy ?? undefined}
+                user={{ user_id: '', user_name: proxy?.name ?? '', cp_id: 0 }}
+                takenDates={(leaves.state.status === 'ok' ? (leaves.state.data.leaves ?? []) : []).filter(l => l.mb_no === proxy?.mbNo).map(l => fromLocalDay(l.date))}
+                onClose={() => setProxy(null)}
+                onApplied={() => {
+                    setNotice(`${proxy?.name}님 근태를 대신 신청했어요.`);
+                    leaves.refresh();
+                }}
+            />
         </>
+    );
+}
+
+// 대신 신청할 직원 고르기 — 승인된 직원만
+function PickPerson({ people, onClose, onPick }: { people: AdminUser[]; onClose: () => void; onPick: (p: { mbNo: number; name: string }) => void }) {
+    const [mbNo, setMbNo] = useState('');
+    const chosen = people.find(u => String(u.mb_no) === mbNo);
+    return (
+        <Modal open size="sm" title="누구의 근태를 신청할까요?" onClose={onClose}>
+            <div className="flex flex-col gap-4">
+                <select aria-label="직원" className={SELECT_CLASS} value={mbNo} onChange={e => setMbNo(e.target.value)}>
+                    <option value="">직원 선택</option>
+                    {people.map(u => (
+                        <option key={u.mb_no} value={u.mb_no}>
+                            {u.user_name}
+                        </option>
+                    ))}
+                </select>
+                <p className="text-xs text-muted">규칙은 본인 신청과 같아요(지난 날짜·주말·공휴일 불가, 잔여 차감). 직원에게 알림이 가요.</p>
+                <div className="grid grid-cols-2 gap-2">
+                    <Button variant="secondary" onClick={onClose}>
+                        취소
+                    </Button>
+                    <Button disabled={!chosen} onClick={() => chosen && onPick({ mbNo: chosen.mb_no, name: chosen.user_name })}>
+                        다음
+                    </Button>
+                </div>
+            </div>
+        </Modal>
     );
 }
 
@@ -331,6 +391,7 @@ function LeaveList({
                     <span className="font-bold">{r.user_name}</span>
                     <span className="text-muted">{deptName(r.dept_id)}</span>
                     <LeaveBadge type={r.type} />
+                    {r.reason && <span className="max-w-48 truncate text-xs text-muted">{r.reason}</span>}
                     <span className="hidden text-xs text-muted sm:inline">신청 {SUBMITTED.format(new Date(r.va_datetime))}</span>
                     <span className="ml-auto">
                         {/* 오늘 이후만 대신 취소 (서버도 지난 날짜 거절) */}

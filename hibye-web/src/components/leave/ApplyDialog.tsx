@@ -71,13 +71,17 @@ type Props = {
     takenDates: Date[];
     onClose: () => void;
     onApplied: () => void;
+    // 관리자 대신 신청(시안 12) — 대상 직원. 잔여 검사는 서버가(관리 화면엔 대상 잔여가 없음)
+    target?: { mbNo: number; name: string };
 };
+const REASON_MAX = 100; // 서버 lk_vacation.reason과 같음
 
 // 종류 + 달력에서 여러 날 선택 → 안내 상자에서 차감·남는 일수 확인 후 신청 (12-14 시안: 확인 단계를 한 화면에 합침)
-export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Props) {
+export function ApplyDialog({ open, user, takenDates, onClose, onApplied, target }: Props) {
     const router = useRouter();
     const [type, setType] = useState<LeaveType>('day');
     const [selected, setSelected] = useState<Date[]>([]);
+    const [reason, setReason] = useState('');
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
@@ -96,11 +100,12 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
     const dates = [...selected].sort((a, b) => a.getTime() - b.getTime());
     // 고른 날 중 팀원이 쉬는 날 — 요약 아래 명단
     const overlaps = dates.map(d => ({ date: d, people: team.get(todayString(d)) ?? [] })).filter(o => o.people.length);
-    const preview = balanceAfter(user, type, Math.max(dates.length, 1));
+    const preview = target ? null : balanceAfter(user, type, Math.max(dates.length, 1));
     const blocked = dates.length > 0 && preview !== null && !preview.enough;
 
     function close() {
         setSelected([]);
+        setReason('');
         setMonth(startOfToday());
         setError('');
         onClose();
@@ -111,15 +116,14 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
         setError('');
         try {
             // 사용자는 서버가 토큰으로 결정 — 날짜·종류만 보냄. 하루라도 안 되면 서버가 전체 거절
-            await apiFetch('/api/apply/applyIn', {
-                method: 'POST',
-                body: { dates: dates.map(d => todayString(d)), type },
-            });
+            const body = { dates: dates.map(d => todayString(d)), type, reason: reason.trim() || undefined };
+            if (target) await apiFetch('/api/admin/leaves/apply', { method: 'POST', body: { ...body, mbNo: target.mbNo } });
+            else await apiFetch('/api/apply/applyIn', { method: 'POST', body });
             onApplied();
             close();
         } catch (e) {
             if (e instanceof ApiError && e.status === 401) {
-                router.replace('/login?redirect=/vaca');
+                router.replace(`/login?redirect=${target ? '/admin/leaves' : '/vaca'}`);
                 return;
             }
             setError(applyErrorMessage(e));
@@ -132,7 +136,7 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
 
     // 피그마 '관리자PC_02_근태' 신청 팝업 — 한 화면에서 종류·날짜를 고르고, 아래 안내 상자에서 차감·남는 일수를 확인한 뒤 신청
     return (
-        <Modal open={open} title="근태 신청" onClose={close}>
+        <Modal open={open} title={target ? `${target.name}님 근태 대신 신청` : '근태 신청'} onClose={close}>
             <div className="flex flex-col gap-5">
                 <fieldset>
                     <legend className="mb-2 text-sm font-semibold">종류</legend>
@@ -199,7 +203,23 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied }: Prop
                 )}
 
                 {overlaps.length > 0 && <TeamOverlap overlaps={overlaps} />}
-                <Summary count={dates.length} preview={preview} blocked={blocked} type={type} />
+                <label className="text-sm font-semibold">
+                    사유 (선택)
+                    <input
+                        value={reason}
+                        maxLength={REASON_MAX}
+                        onChange={e => setReason(e.target.value)}
+                        placeholder="예) 개인 일정"
+                        className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary-soft"
+                    />
+                </label>
+                {target ? (
+                    <p className="rounded-[10px] bg-surface px-4 py-3 text-[13px] leading-relaxed text-muted">
+                        {dates.length ? `${dates.length}일 선택 · ` : ''}남은 일수·재택 횟수는 신청할 때 서버가 확인해요. 장부에는 관리자가 대신 신청한 것으로 남아요.
+                    </p>
+                ) : (
+                    <Summary count={dates.length} preview={preview} blocked={blocked} type={type} />
+                )}
 
                 {error && (
                     <p role="alert" className="text-sm text-rejected-fg">

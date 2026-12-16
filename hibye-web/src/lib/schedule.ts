@@ -2,6 +2,16 @@
 import { ApiError } from './api';
 import { addDays, calendarWeeks } from './calendar';
 
+// 일정 종류(시안 25) — 서버 EVENT_KINDS와 같은 키, Google 일정 색으로도 저장
+export type EventKind = 'work' | 'meeting' | 'external' | 'off';
+export const EVENT_KINDS: { value: EventKind; label: string }[] = [
+    { value: 'work', label: '업무' },
+    { value: 'meeting', label: '회의' },
+    { value: 'external', label: '외부 미팅' },
+    { value: 'off', label: '공휴일·회사 휴무' },
+];
+export const eventKindLabel = (k: EventKind | null | undefined) => EVENT_KINDS.find(x => x.value === k)?.label ?? '';
+
 // GET /api/calendar/events 응답 항목
 export type CalendarItem = {
     id: string;
@@ -14,6 +24,8 @@ export type CalendarItem = {
     canEdit: boolean;
     creatorName: string | null;
     description: string;
+    eventKind?: EventKind | null;
+    attendees?: string;
     startDate?: string; // 하루 종일만 (끝 포함)
     endDate?: string;
 };
@@ -26,6 +38,8 @@ export type EventForm = {
     startTime: string; // 'HH:mm'
     endTime: string;
     description: string;
+    kind: EventKind | '';
+    attendees: string;
 };
 export type EventErrors = Partial<Record<keyof EventForm, string>>;
 
@@ -78,10 +92,13 @@ export const emptyForm = (date: string): EventForm => ({
     startTime: '10:00',
     endTime: '11:00',
     description: '',
+    kind: '',
+    attendees: '',
 });
 
 export function fromItem(item: CalendarItem): EventForm {
-    if (item.allDay) return { ...emptyForm(item.startDate!), title: item.title, endDate: item.endDate!, description: item.description };
+    const extra: Pick<EventForm, 'kind' | 'attendees'> = { kind: item.eventKind ?? '', attendees: item.attendees ?? '' };
+    if (item.allDay) return { ...emptyForm(item.startDate!), title: item.title, endDate: item.endDate!, description: item.description, ...extra };
     return {
         title: item.title,
         allDay: false,
@@ -90,6 +107,7 @@ export function fromItem(item: CalendarItem): EventForm {
         startTime: kstTime(item.start),
         endTime: kstTime(item.end),
         description: item.description,
+        ...extra,
     };
 }
 
@@ -98,6 +116,7 @@ export function validateEventForm(form: EventForm): EventErrors {
     if (!form.title.trim()) errors.title = '제목을 입력해 주세요.';
     else if (form.title.trim().length > 100) errors.title = '제목은 100자까지 입력할 수 있어요.';
     if (form.description.length > 500) errors.description = '메모는 500자까지 입력할 수 있어요.';
+    if (form.attendees.trim().length > 200) errors.attendees = '참석자는 200자까지 입력할 수 있어요.';
     if (!form.startDate || !form.endDate) errors.endDate = '날짜를 입력해 주세요.';
     else if (form.endDate < form.startDate) errors.endDate = '끝 날짜가 시작보다 빨라요.';
     else if ((Date.parse(form.endDate) - Date.parse(form.startDate)) / DAY_MS >= MAX_DAYS) errors.endDate = '최대 31일까지 등록할 수 있어요.';
@@ -107,7 +126,7 @@ export function validateEventForm(form: EventForm): EventErrors {
 
 // POST /api/calendar/in·update 바디 (수정은 id를 더해 보냄)
 export function toEventPayload(form: EventForm) {
-    const base = { summary: form.title.trim(), description: form.description.trim() };
+    const base = { summary: form.title.trim(), description: form.description.trim(), kind: form.kind, attendees: form.attendees.trim() };
     return form.allDay
         ? { ...base, allDay: true, startDate: form.startDate, endDate: form.endDate }
         : { ...base, allDay: false, startDateTime: `${form.startDate}T${form.startTime}`, endDateTime: `${form.endDate}T${form.endTime}` };

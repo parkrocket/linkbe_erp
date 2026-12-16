@@ -35,4 +35,9 @@ export type VacationRecord = {
     date: string;
     type: LeaveType;
     va_datetime?: string; // 신청 일시
+    reason?: string | null; // 신청 사유(12-16)
+    // 취소됨 탭(lk_vacation_cancelled)만
+    cancelled_at?: string;
+    cancel_reason?: string | null;
+    cancelled_by_name?: string | null; // 관리자가 취소했을 때 이름(본인 취소는 null)
 };

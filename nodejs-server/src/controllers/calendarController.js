@@ -86,6 +86,8 @@ exports.events = handle(async (req, res) => {
             canEdit: kind === 'event' && (isAdmin || (creator !== null && creator === me?.mb_no)),
             creatorName: (creator && names.get(creator)) || null,
             description,
+            eventKind: event.extendedProperties?.private?.hibyeKind || null, // 업무·회의·외부 미팅·휴무(시안 25)
+            attendees: event.extendedProperties?.private?.hibyeAttendees || '',
             // 하루 종일: Google 끝 날짜는 미포함 → 화면용 끝 날짜(포함). 시작=끝으로 저장된 옛 일정은 그대로
             ...(allDay && {
                 startDate: event.start.date,
@@ -108,7 +110,7 @@ exports.insert = handle(async (req, res) => {
 
     const created = await calendar().events.insert({
         calendarId: process.env.GOOGLE_CALENDAR_ID,
-        resource: { ...input.value, extendedProperties: { private: { hibyeCreator: String(me.mb_no) } } },
+        resource: { ...input.value, ...(input.colorId && { colorId: input.colorId }), extendedProperties: { private: { ...input.meta, hibyeCreator: String(me.mb_no) } } },
     });
     res.status(201).json({ eventId: created.data.id });
 });
@@ -147,7 +149,16 @@ exports.update = handle(async (req, res) => {
     const updated = await calendar().events.patch({
         calendarId: process.env.GOOGLE_CALENDAR_ID,
         eventId: event.id,
-        resource: { ...input.value, start: clearOther(input.value.start), end: clearOther(input.value.end) },
+        // private 속성은 통째로 보냄(만든 사람 유지) — 기존 react-app 수정은 종류·참석자를 안 보내므로 있던 값 유지
+        resource: {
+            ...input.value,
+            start: clearOther(input.value.start),
+            end: clearOther(input.value.end),
+            ...('kind' in req.body && {
+                colorId: input.colorId,
+                extendedProperties: { private: { ...event.extendedProperties?.private, ...input.meta } },
+            }),
+        },
     });
     res.status(200).json({ updatedEvent: updated.data });
 });

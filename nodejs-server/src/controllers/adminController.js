@@ -7,6 +7,7 @@ const Apply = require('../models/applyModel');
 const Org = require('../models/orgModel');
 const { escapeSlack } = require('../utils/slackEscape');
 const { can } = require('../utils/permissions');
+const { notify } = require('../utils/notify');
 const slack = require('../utils/slack'); // 호출 시점 참조 (점검 스크립트에서 가짜 교체)
 
 // 관리자 API — requireAuth(승인·상태 확인) + requireAdmin 뒤에서만 호출됨
@@ -285,4 +286,27 @@ exports.cancelLeave = handle(async (req, res) => {
         console.error('leave cancel slack notice failed:', error.message);
     }
     res.json({ ok: true });
+});
+
+// 관리자 대신 신청(시안 12) — 같은 회사 직원, 규칙은 본인 신청과 같은 Apply.insertMany(지난 날짜·공휴일·잔여 검사 그대로)
+// 장부 변경자 = 관리자, 직원에게 웹 알림, #hibye-관리 기록
+exports.applyLeave = handle(async (req, res) => {
+    const mbNo = parseMbNo(req.body.mbNo);
+    if (!mbNo) return fail(res, 404, 'User not found');
+    const target = await Admin.findByMbNo(req.userCpId, mbNo);
+    if (!target) return fail(res, 404, 'User not found');
+    const actor = await Admin.findByUserId(req.userCpId, req.userId);
+    const { dates, type, reason } = req.body;
+    await Apply.insertMany({ userId: target.user_id, dates, type, reason, actorMbNo: actor.mb_no, cpId: req.userCpId });
+    res.json({ ok: true });
+
+    // 기록·알림은 신청 후 — 실패해도 신청은 그대로
+    const label = Apply.LEAVE_TYPES[type]?.label ?? type;
+    const days = [...dates].sort().map(d => d.slice(5).replace('-', '/')).join(', ');
+    await notify({ cpId: req.userCpId, audience: 'user', targetMbNo: target.mb_no, category: 'leave', title: `${label} 대신 신청 · ${actor.user_name}`, body: days, href: '/vaca' });
+    try {
+        await slack.sendSlackMessage('#hibye-관리', `${escapeSlack(actor.user_name)}님이 ${escapeSlack(target.user_name)}님의 ${label}을(를) 대신 신청했어요 — ${days}`);
+    } catch (error) {
+        console.error('leave apply slack notice failed:', error.message);
+    }
 });

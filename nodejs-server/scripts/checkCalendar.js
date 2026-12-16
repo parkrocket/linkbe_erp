@@ -7,13 +7,16 @@ const KST = 'Asia/Seoul';
 
 (async () => {
     // ── 입력 검증·Google 저장 형태 ──
+    const NO_KIND = { colorId: null, meta: { hibyeKind: '', hibyeAttendees: '' } }; // 종류·참석자를 안 보낸 기존 형식
     // 하루 종일(새 형식): 끝 날짜 포함 → Google은 끝 미포함이라 +1
     assert.deepStrictEqual(validateEvent({ summary: ' 워크숍 ', allDay: true, startDate: '2026-11-05', endDate: '2026-11-06', description: '메모' }), {
         value: { summary: '워크숍', description: '메모', start: { date: '2026-11-05' }, end: { date: '2026-11-07' } },
+        ...NO_KIND,
     });
     // 기존 react-app 형식 { start: { date }, end: { date } } — 끝 포함으로 해석
     assert.deepStrictEqual(validateEvent({ summary: '회의', start: { date: '2026-11-05' }, end: { date: '2026-11-05' } }), {
         value: { summary: '회의', description: '', start: { date: '2026-11-05' }, end: { date: '2026-11-06' } },
+        ...NO_KIND,
     });
     // 기존 react-app 수정: FullCalendar의 끝 날짜(미포함)를 그대로 보냄 → 그대로 저장 (+1 하면 수정할 때마다 하루씩 늘어남)
     assert.deepStrictEqual(validateEvent({ summary: '회의', start: { date: '2026-11-05' }, end: { date: '2026-11-06' } }).value.end, { date: '2026-11-06' });
@@ -26,7 +29,14 @@ const KST = 'Asia/Seoul';
             start: { dateTime: '2026-11-05T10:00:00', timeZone: KST },
             end: { dateTime: '2026-11-05T11:30:00', timeZone: KST },
         },
+        ...NO_KIND,
     });
+    // 종류·참석자(12-16, 시안 25): 종류 → Google 색, 둘 다 private 속성으로. 모르는 종류·너무 긴 참석자 400
+    const kinded = validateEvent({ summary: '리뷰', startDate: '2026-11-05', endDate: '2026-11-05', kind: 'meeting', attendees: ' 김링크, 이하이 ' });
+    assert.deepStrictEqual([kinded.colorId, kinded.meta], ['3', { hibyeKind: 'meeting', hibyeAttendees: '김링크, 이하이' }]);
+    assert.deepStrictEqual(validateEvent({ summary: 'x', startDate: '2026-11-05', endDate: '2026-11-05', kind: 'party' }), { error: 'Invalid kind' });
+    assert.deepStrictEqual(validateEvent({ summary: 'x', startDate: '2026-11-05', endDate: '2026-11-05', attendees: 'x'.repeat(201) }), { error: 'Invalid attendees' });
+    assert.deepStrictEqual(validateEvent({ summary: 'x', startDate: '2026-11-05', endDate: '2026-11-05', attendees: 3 }), { error: 'Invalid attendees' });
     // 월말·연말 넘김
     assert.deepStrictEqual(validateEvent({ summary: 'x', allDay: true, startDate: '2026-12-31', endDate: '2026-12-31' }).value.end, { date: '2027-01-01' });
 
@@ -115,6 +125,8 @@ const KST = 'Asia/Seoul';
         canEdit: true,
         creatorName: '김직원',
         description: '안건',
+        eventKind: null,
+        attendees: '',
         startDate: '2026-11-05',
         endDate: '2026-11-06',
     });
@@ -153,8 +165,12 @@ const KST = 'Asia/Seoul';
         description: '',
         start: { date: '2026-11-20' },
         end: { date: '2026-11-21' },
-        extendedProperties: { private: { hibyeCreator: '3' } },
+        extendedProperties: { private: { hibyeKind: '', hibyeAttendees: '', hibyeCreator: '3' } },
     });
+    // 종류가 있으면 색도 저장, 만든 사람은 바디로 못 바꿈
+    reset();
+    await call(cal.insert, { body: { summary: '미팅', startDate: '2026-11-20', endDate: '2026-11-20', kind: 'external', attendees: '박바이', hibyeCreator: '99' } });
+    assert.deepStrictEqual([calls[0][1].colorId, calls[0][1].extendedProperties.private], ['6', { hibyeKind: 'external', hibyeAttendees: '박바이', hibyeCreator: '3' }]);
     res = await call(cal.insert, { body: { summary: '' } });
     assert.deepStrictEqual([res.code, res.body.error], [400, 'Invalid summary']);
 
@@ -190,6 +206,13 @@ const KST = 'Asia/Seoul';
     reset();
     await call(cal.update, { body: { id: 'e1', summary: '회의', allDay: false, startDateTime: '2026-11-05T10:00', endDateTime: '2026-11-05T11:00' } });
     assert.deepStrictEqual(calls.find(c => c[0] === 'update')[2].start, { date: null, dateTime: '2026-11-05T10:00:00', timeZone: 'Asia/Seoul' });
+    // 종류를 보낸 수정(새 화면)은 색·private 속성을 함께 — 만든 사람은 Google에서 읽은 값 유지
+    reset();
+    await call(cal.update, { userId: 'admin@x', userRole: 'admin', body: { ...body, id: 'e1', kind: 'off', attendees: '' } });
+    const kindPatch = calls.find(c => c[0] === 'update')[2];
+    assert.strictEqual(kindPatch.colorId, '11');
+    assert.strictEqual(kindPatch.extendedProperties.private.hibyeCreator, '3');
+    assert.strictEqual(kindPatch.extendedProperties.private.hibyeKind, 'off');
     // 수정 검증 실패는 Google 호출 전
     reset();
     res = await call(cal.update, { body: { id: 'e1', summary: '' } });

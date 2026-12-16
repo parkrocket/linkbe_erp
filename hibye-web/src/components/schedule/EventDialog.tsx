@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { apiFetch } from '@/lib/api';
 import {
+    EVENT_KINDS,
     emptyForm,
     fromItem,
     scheduleErrorMessage,
@@ -73,6 +74,23 @@ export function EventDialog({ editing, onClose, onSaved }: { editing: Editing; o
                     onChange={e => set('title', e.target.value)}
                     error={errors.title}
                 />
+                {/* 시안 25: 종류 칩 — 다시 누르면 해제(종류 없음) */}
+                <div role="group" aria-label="종류" className="flex flex-col gap-2">
+                    <span className="text-sm font-medium text-ink">종류</span>
+                    <div className="flex flex-wrap gap-2">
+                        {EVENT_KINDS.map(k => (
+                            <button
+                                key={k.value}
+                                type="button"
+                                aria-pressed={form.kind === k.value}
+                                onClick={() => set('kind', form.kind === k.value ? '' : k.value)}
+                                className={`rounded-lg border px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary ${form.kind === k.value ? 'border-primary bg-primary-soft text-primary' : 'border-transparent bg-surface text-ink'}`}
+                            >
+                                {k.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
                 {/* 시안: '하루 종일' 스위치(체크박스를 스위치 모양으로 — 키보드·화면 낭독기는 그대로) */}
                 <label className="flex cursor-pointer items-center justify-end gap-2 text-[13px] text-muted">
                     <input type="checkbox" role="switch" checked={form.allDay} onChange={e => set('allDay', e.target.checked)} className="peer sr-only" />
@@ -118,6 +136,15 @@ export function EventDialog({ editing, onClose, onSaved }: { editing: Editing; o
                         </>
                     )}
                 </div>
+                <TextField
+                    label="참석자 (선택)"
+                    name="attendees"
+                    maxLength={200}
+                    placeholder="예) 김링크, 이하이"
+                    value={form.attendees}
+                    onChange={e => set('attendees', e.target.value)}
+                    error={errors.attendees}
+                />
                 <label className="flex flex-col gap-1 text-sm font-medium text-ink">
                     메모 (선택)
                     <textarea

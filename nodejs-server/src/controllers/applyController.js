@@ -11,11 +11,11 @@ const sendError = (res, error, fallbackKey) => {
 };
 
 exports.applyIn = async (req, res) => {
-    const { date, dates, type } = req.body;
+    const { date, dates, type, reason } = req.body;
     try {
         // 새 화면은 dates(여러 날), 기존 react-app은 date(하루)
         const list = Array.isArray(dates) ? dates : [date];
-        const ids = await Apply.insertMany({ userId: req.userId, dates: list, type });
+        const ids = await Apply.insertMany({ userId: req.userId, dates: list, type, reason });
         res.status(200).json({ gtwSuccess: true, gtw: ids.length === 1 ? ids[0] : ids });
         // 응답 뒤 관리자 웹 알림(실패해도 신청은 그대로)
         return notifyLeave(req.userId, type, list);

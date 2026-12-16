@@ -84,3 +84,37 @@ exports.vcaWeeklyStatus = (req, res) => {
         return res.status(200).json({ gtwSuccess: true, gtw });
     });
 };
+
+// 근태 화면 '지난 근태'·'취소됨' 탭(시안 02) — 토큰 주인만, 최근 1년·최신순 200건
+// past: 오늘(CURDATE) 전 근태, cancelled: 취소 기록(lk_vacation_cancelled — 12-16 이후 취소만)
+exports.history = async (req, res) => {
+    const scope = req.query.scope;
+    try {
+        if (scope === 'past') {
+            const [rows] = await pool.query(
+                `SELECT id, type, DATE_FORMAT(date, '%Y-%m-%d') AS date, reason, va_datetime
+                 FROM lk_vacation WHERE user_id = ? AND date < CURDATE() AND date >= CURDATE() - INTERVAL 1 YEAR
+                 ORDER BY date DESC LIMIT 200`,
+                [req.userId],
+            );
+            return res.json({ leaves: rows });
+        }
+        if (scope === 'cancelled') {
+            const [rows] = await pool.query(
+                `SELECT c.id, c.type, DATE_FORMAT(c.date, '%Y-%m-%d') AS date, c.reason, c.applied_at AS va_datetime, c.cancelled_at, c.cancel_reason,
+                        CASE WHEN c.cancelled_by = u.mb_no THEN NULL ELSE a.user_name END AS cancelled_by_name
+                 FROM lk_vacation_cancelled c
+                 JOIN lk_user u ON u.user_id = c.user_id
+                 LEFT JOIN lk_user a ON a.mb_no = c.cancelled_by
+                 WHERE c.user_id = ? AND c.cancelled_at >= NOW() - INTERVAL 1 YEAR
+                 ORDER BY c.cancelled_at DESC LIMIT 200`,
+                [req.userId],
+            );
+            return res.json({ leaves: rows });
+        }
+        return res.status(400).json({ error: 'Invalid scope' });
+    } catch (err) {
+        console.error('vacation history error:', err.message);
+        return res.status(500).json({ error: 'Database query error' });
+    }
+};

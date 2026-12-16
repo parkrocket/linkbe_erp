@@ -71,8 +71,12 @@ const calendar = () => google.calendar({ version: 'v3', auth: auths });
 // 근태 여러 날 신청 — 하나라도 안 되면 전체 거절(사용자 결정). 검증 → 잔여·중복·재택 횟수 확인 →
 // 날짜별 캘린더 일정 → 차감·저장을 한 트랜잭션으로
 // (기존: 캘린더 먼저 생성, 잔여 검사 컬럼명 오류로 검사 무력화, 재택은 항상 실패)
-Apply.insertMany = async ({ userId, dates, type }) => {
+// reason: 신청 사유(선택, 100자), actorMbNo·cpId: 관리자 대신 신청(장부 변경자 = 관리자, 대상은 같은 회사 직원만)
+Apply.insertMany = async ({ userId, dates, type, reason = null, actorMbNo = null, cpId = null }) => {
     const leave = LEAVE_TYPES[type];
+    if (reason != null && typeof reason !== 'string') throw new ApplyError(400, 'Invalid reason');
+    const why = reason ? reason.trim() : '';
+    if (why.length > 100) throw new ApplyError(400, 'Invalid reason');
     if (!leave) throw new ApplyError(400, 'Invalid leave type');
     if (!Array.isArray(dates) || dates.length === 0 || dates.length > MAX_DATES_PER_REQUEST) {
         throw new ApplyError(400, 'Invalid date');
@@ -95,7 +99,7 @@ Apply.insertMany = async ({ userId, dates, type }) => {
             [userId],
         );
         const user = users[0];
-        if (!user) throw new ApplyError(404, 'User not found');
+        if (!user || (cpId != null && user.cp_id !== cpId)) throw new ApplyError(404, 'User not found');
         // 승인된 계정만 신청 (웹은 requireAuth가 먼저 막지만 Slack 경로는 여기서 막아야 함)
         if (user.user_status !== 'approved') throw new ApplyError(403, 'Account not approved');
         // 공휴일(대체·임시 포함, lk_holiday — 특일정보 API로 매일 갱신)은 신청 불가 — 쉬는 날에 연차가 차감되지 않게
@@ -149,18 +153,18 @@ Apply.insertMany = async ({ userId, dates, type }) => {
             await BalanceLog.insert(conn, {
                 cpId: user.cp_id,
                 mbNo: user.mb_no,
-                actorMbNo: user.mb_no,
+                actorMbNo: actorMbNo ?? user.mb_no,
                 kind: 'apply',
                 before: balanceOf(user),
                 after: shifted(user, leave.column, -totalDays),
-                memo: `${leave.label} 신청 ${sorted.map(monthDay).join(', ')}`,
+                memo: `${leave.label} 신청 ${sorted.map(monthDay).join(', ')}${actorMbNo ? ' (관리자 대신 신청)' : ''}`,
             });
         }
         const insertIds = [];
         for (const { date, id } of events) {
             const [result] = await conn.query(
-                'INSERT INTO lk_vacation (user_id, type, date, va_datetime, calendar_id) VALUES (?, ?, ?, NOW(), ?)',
-                [userId, type, date, id],
+                'INSERT INTO lk_vacation (user_id, type, date, va_datetime, calendar_id, reason) VALUES (?, ?, ?, NOW(), ?, ?)',
+                [userId, type, date, id, why || null],
             );
             insertIds.push(result.insertId);
         }
@@ -189,14 +193,15 @@ Apply.insert = async ({ userId, date, type }) => {
 
 // 근태 취소 공통 처리 — 대상 조회 조건만 다르고(본인 / 같은 회사 관리자) 삭제·잔여 복원·장부·캘린더 정리는 같음
 // where·params: 대상 조회 조건, actorMbNo: 장부 변경자(없으면 본인), memoSuffix: 장부 메모 뒤에 붙일 말, notPast: 지난 날짜 거절
-const cancelLeave = async ({ where, params, actorMbNo, memoSuffix = '', notPast = false }) => {
+// cancelReason: 취소 기록(lk_vacation_cancelled)에 남길 사유(관리자 취소)
+const cancelLeave = async ({ where, params, actorMbNo, memoSuffix = '', notPast = false, cancelReason = null }) => {
     const conn = await pool.getConnection();
     let row;
     try {
         await conn.beginTransaction();
 
         const [rows] = await conn.query(
-            `SELECT v.id, v.type, v.calendar_id, v.user_id, u.user_name, DATE_FORMAT(v.date, '%m/%d') AS md, DATE_FORMAT(v.date, '%Y-%m-%d') AS ymd
+            `SELECT v.id, v.type, v.calendar_id, v.user_id, v.reason, v.va_datetime, u.mb_no, u.cp_id, u.user_name, DATE_FORMAT(v.date, '%m/%d') AS md, DATE_FORMAT(v.date, '%Y-%m-%d') AS ymd
              FROM lk_vacation v JOIN lk_user u ON u.user_id = v.user_id WHERE ${where} FOR UPDATE`,
             params,
         );
@@ -205,6 +210,11 @@ const cancelLeave = async ({ where, params, actorMbNo, memoSuffix = '', notPast 
         // 오늘(KST)은 가능, 지난 날짜는 불가 — 'YYYY-MM-DD' 문자열 비교
         if (notPast && row.ymd < Apply.today()) throw new ApplyError(400, 'Past date not allowed');
 
+        // 지우기 전에 취소 기록 — 근태 화면 '취소됨' 탭
+        await conn.query(
+            'INSERT INTO lk_vacation_cancelled (vacation_id, cp_id, user_id, type, date, reason, applied_at, cancelled_by, cancel_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [row.id, row.cp_id, row.user_id, row.type, row.ymd, row.reason ?? null, row.va_datetime ?? null, actorMbNo ?? row.mb_no, cancelReason],
+        );
         await conn.query('DELETE FROM lk_vacation WHERE id = ?', [row.id]);
         const leave = LEAVE_TYPES[row.type];
         if (leave && leave.column) {
@@ -260,6 +270,7 @@ Apply.cancelByAdmin = async ({ id, cpId, actorMbNo, reason }) => {
         actorMbNo,
         memoSuffix: ` (관리자: ${reason})`,
         notPast: true,
+        cancelReason: reason,
     });
     return { userName: row.user_name, type: row.type, md: row.md };
 };

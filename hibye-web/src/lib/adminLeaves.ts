@@ -6,6 +6,7 @@ export type AdminLeave = {
     date: string; // 'YYYY-MM-DD'
     type: LeaveType;
     va_datetime: string;
+    reason?: string | null; // 신청 사유(12-16)
     mb_no: number;
     user_name: string;
     dept_id: number | null;

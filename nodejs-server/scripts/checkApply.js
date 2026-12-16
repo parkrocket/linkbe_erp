@@ -217,6 +217,41 @@ function reset(user = { mb_no: 5, cp_id: 1, user_name: '홍길동', user_stip: 5
     await Apply.cancel({ id: 8, userId: 'me' });
     assert.ok(!ran(/UPDATE lk_user/));
 
+    // 취소 기록(12-16): 지우기 전에 lk_vacation_cancelled에 사유·신청 시각·취소한 사람
+    reset(undefined, [[/FROM lk_vacation v/, [{ id: 8, user_id: 'me', type: 'day', calendar_id: null, ymd: '2026-11-03', reason: '병원', va_datetime: 'T', mb_no: 5, cp_id: 1 }]]]);
+    await Apply.cancel({ id: 8, userId: 'me' });
+    const cIdx = queries.findIndex(q => q.sql && /INSERT INTO lk_vacation_cancelled/.test(q.sql));
+    const dIdx = queries.findIndex(q => q.sql && /DELETE FROM lk_vacation WHERE/.test(q.sql));
+    assert.ok(cIdx >= 0 && cIdx < dIdx, '취소 기록은 삭제 전');
+    assert.deepStrictEqual(queries[cIdx].params, [8, 1, 'me', 'day', '2026-11-03', '병원', 'T', 5, null]);
+    reset(undefined, [[/FROM lk_vacation v/, [{ id: 8, user_id: 'u2', type: 'home', calendar_id: null, ymd: '2026-11-03', mb_no: 6, cp_id: 1 }]]]);
+    await Apply.cancelByAdmin({ id: 8, cpId: 1, actorMbNo: 5, reason: '착오' });
+    const cByAdmin = queries.find(q => q.sql && /INSERT INTO lk_vacation_cancelled/.test(q.sql));
+    assert.deepStrictEqual(cByAdmin.params.slice(-2), [5, '착오'], '관리자 취소 = 취소한 사람·사유');
+
+    // 신청 사유(12-16): 앞뒤 공백 정리해 저장, 100자 넘으면 400, 비면 NULL
+    reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 91 }]]);
+    await Apply.insertMany({ userId: 'me', dates: ['2026-11-18'], type: 'home', reason: '  외근 후 재택 ' });
+    assert.strictEqual(queries.find(q => q.sql && /INSERT INTO lk_vacation \(/.test(q.sql)).params[4], '외근 후 재택');
+    reset(undefined, [[/INSERT INTO lk_vacation/, { insertId: 91 }]]);
+    await Apply.insertMany({ userId: 'me', dates: ['2026-11-18'], type: 'home', reason: '  ' });
+    assert.strictEqual(queries.find(q => q.sql && /INSERT INTO lk_vacation \(/.test(q.sql)).params[4], null);
+    reset();
+    assert.strictEqual(await statusOf(Apply.insertMany({ userId: 'me', dates: ['2026-11-18'], type: 'day', reason: 'x'.repeat(101) })), 400);
+    assert.strictEqual(await statusOf(Apply.insertMany({ userId: 'me', dates: ['2026-11-18'], type: 'day', reason: 5 })), 400);
+    assert.strictEqual(calendarCalls.length, 0);
+
+    // 관리자 대신 신청(12-16): 다른 회사 직원 404, 장부 변경자 = 관리자 + 메모 표시, 지난 날짜는 그대로 400
+    reset({ mb_no: 6, cp_id: 2, user_name: '다른회사', user_stip: 5, user_vaca: 2 });
+    assert.strictEqual(await statusOf(Apply.insertMany({ userId: 'u2', dates: ['2026-11-18'], type: 'day', actorMbNo: 5, cpId: 1 })), 404);
+    assert.strictEqual(calendarCalls.length, 0);
+    reset({ mb_no: 6, cp_id: 1, user_name: '직원', user_stip: 5, user_vaca: 2 }, [[/INSERT INTO lk_vacation/, { insertId: 92 }]]);
+    await Apply.insertMany({ userId: 'u2', dates: ['2026-11-18'], type: 'day', actorMbNo: 5, cpId: 1 });
+    const adminLog = queries.find(q => q.sql && /INSERT INTO lk_balance_log/.test(q.sql));
+    assert.ok(adminLog.params.includes(5) && adminLog.params.some(p => typeof p === 'string' && p.includes('관리자 대신 신청')), '장부 변경자·메모');
+    reset({ mb_no: 6, cp_id: 1, user_name: '직원', user_stip: 5, user_vaca: 2 });
+    assert.strictEqual(await statusOf(Apply.insertMany({ userId: 'u2', dates: ['2026-10-01'], type: 'day', actorMbNo: 5, cpId: 1 })), 400);
+
     // ── 잔여 장부 (관리자 2단계) ──
     const logs = () => queries.filter(q => q.sql && /INSERT INTO lk_balance_log/.test(q.sql));
     // 연차 3일 신청 → 장부 1행(전·후, 본인이 변경자), 커밋 전에 같은 트랜잭션으로
@@ -271,13 +306,13 @@ function reset(user = { mb_no: 5, cp_id: 1, user_name: '홍길동', user_stip: 5
     let res = fakeRes();
     // 기존 react-app: date 하나
     await controller.applyIn({ body: { userId: 'other', date: '2026-11-03', type: 'day' }, userId: 'me' }, res);
-    assert.deepStrictEqual(args, { userId: 'me', dates: ['2026-11-03'], type: 'day' });
+    assert.deepStrictEqual(args, { userId: 'me', dates: ['2026-11-03'], type: 'day', reason: undefined });
     assert.strictEqual(res.code, 200);
     assert.strictEqual(res.body.gtwSuccess, true);
     // 새 화면: dates 여러 개
     res = fakeRes();
     await controller.applyIn({ body: { dates: ['2026-11-18', '2026-11-19'], type: 'day' }, userId: 'me' }, res);
-    assert.deepStrictEqual(args, { userId: 'me', dates: ['2026-11-18', '2026-11-19'], type: 'day' });
+    assert.deepStrictEqual(args, { userId: 'me', dates: ['2026-11-18', '2026-11-19'], type: 'day', reason: undefined });
 
     Apply.insertMany = async () => {
         throw new Apply.ApplyError(409, 'Insufficient balance');

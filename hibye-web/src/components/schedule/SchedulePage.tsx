@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { LEAVE_TONE } from '@/components/dashboard/LeaveBadge';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Modal } from '@/components/leave/Modal';
-import { Badge, TONE_CLASS } from '@/components/ui/Badge';
+import { Badge, TONE_CLASS, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -16,7 +16,7 @@ import { apiFetch } from '@/lib/api';
 import { calendarWeeks, shiftMonth } from '@/lib/calendar';
 import { LEAVE_TYPES } from '@/lib/leave';
 import { todayLocal } from '@/lib/profile';
-import { gridQuery, kstTime, periodText, placeByDate, scheduleErrorMessage, type CalendarItem } from '@/lib/schedule';
+import { EVENT_KINDS, eventKindLabel, gridQuery, kstTime, periodText, placeByDate, scheduleErrorMessage, type CalendarItem, type EventKind } from '@/lib/schedule';
 import type { LeaveType } from '@/lib/types';
 import { confirmDelete } from '@/components/ui/Feedback';
 import { EventDialog } from './EventDialog';
@@ -29,12 +29,16 @@ const KIND_LABEL = { event: '일정', leave: '근태', holiday: '공휴일' } as
 const LEAVE_BY_LABEL: Record<string, LeaveType> = { 연차: 'day', 반차: 'half', 반반차: 'quarter', 휴가: 'vacation', 재택: 'home' };
 const leaveTone = (title: string) => LEAVE_TONE[LEAVE_BY_LABEL[title.split(' ').pop() ?? ''] ?? 'day'];
 
+// 일정 종류(시안 25) 색 — 종류 없는 일정은 기본(파랑)
+const EVENT_TONE: Record<EventKind, BadgeTone> = { work: 'approved', meeting: 'info', external: 'pending', off: 'rejected' };
+const eventTone = (item: CalendarItem): BadgeTone => (item.eventKind ? EVENT_TONE[item.eventKind] : 'info');
+
 const chipClass = (item: CalendarItem) =>
     item.kind === 'holiday'
         ? 'text-rejected-fg'
         : item.kind === 'leave'
           ? TONE_CLASS[leaveTone(item.title)]
-          : 'bg-primary-soft text-primary';
+          : TONE_CLASS[eventTone(item)];
 
 type Editing = { mode: 'add'; date: string } | { mode: 'edit'; item: CalendarItem };
 
@@ -122,7 +126,11 @@ export function SchedulePage() {
                             {t.label}
                         </li>
                     ))}
-                    <li className="rounded-md bg-primary-soft px-2 py-0.5 text-primary">일정</li>
+                    {EVENT_KINDS.filter(k => k.value !== 'off').map(k => (
+                        <li key={k.value} className={`rounded-md px-2 py-0.5 ${TONE_CLASS[EVENT_TONE[k.value]]}`}>
+                            {k.label}
+                        </li>
+                    ))}
                 </ul>
             </div>
 
@@ -241,13 +249,19 @@ export function SchedulePage() {
                         <dt className="text-muted">종류</dt>
                         <dd>
                             <Badge
-                                tone={detail.kind === 'holiday' ? 'rejected' : detail.kind === 'leave' ? leaveTone(detail.title) : 'info'}
+                                tone={detail.kind === 'holiday' ? 'rejected' : detail.kind === 'leave' ? leaveTone(detail.title) : eventTone(detail)}
                             >
-                                {KIND_LABEL[detail.kind]}
+                                {(detail.kind === 'event' && eventKindLabel(detail.eventKind)) || KIND_LABEL[detail.kind]}
                             </Badge>
                         </dd>
                         <dt className="text-muted">기간</dt>
                         <dd>{periodText(detail)}</dd>
+                        {detail.attendees && (
+                            <>
+                                <dt className="text-muted">참석자</dt>
+                                <dd className="break-words">{detail.attendees}</dd>
+                            </>
+                        )}
                         {detail.description && (
                             <>
                                 <dt className="text-muted">메모</dt>

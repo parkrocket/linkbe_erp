@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { PillTabs } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch, ApiError } from '@/lib/api';
 import { StatCards } from '@/components/dashboard/HomeCards';
@@ -19,6 +20,7 @@ import { ApplyDialog } from './ApplyDialog';
 import { Modal } from './Modal';
 
 type Response = { vacationList?: VacationRecord[] };
+type Tab = 'upcoming' | 'past' | 'cancelled';
 
 const APPLIED_LABEL = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric' });
 
@@ -27,6 +29,7 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
     const { state, reload } = useApiData<Response>('/api/vacation/list', {});
     const [applyOpen, setApplyOpen] = useState(openApply);
     const [cancelTarget, setCancelTarget] = useState<VacationRecord | null>(null);
+    const [tab, setTab] = useState<Tab>('upcoming');
 
     // 신청·취소 후: 목록 다시 불러오고, 남은 일수(서버의 사용자 정보)도 새로 그림
     // 숫자 카드(사용·예정·재택 횟수)도 다시 불러오게 key를 바꿈
@@ -55,47 +58,64 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
 
             <StatCards key={version} stip={user.user_stip ?? null} vaca={user.user_vaca ?? null} withExpense={false} />
 
-            <Card title={state.status === 'ok' ? `예정된 근태 ${list.length}` : '예정된 근태'}>
-                {state.status === 'loading' && <Skeleton className="h-32 w-full" />}
-                {state.status === 'error' && <ErrorState onRetry={reload} />}
-                {state.status === 'ok' &&
-                    (list.length ? (
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[32rem] text-sm">
-                                <thead>
-                                    <tr className="bg-surface text-left text-xs text-muted">
-                                        <th className="rounded-l-lg px-4 py-3 font-medium">날짜</th>
-                                        <th className="px-4 py-3 font-medium">종류</th>
-                                        <th className="px-4 py-3 font-medium">일수</th>
-                                        <th className="px-4 py-3 font-medium">신청일</th>
-                                        <th className="rounded-r-lg px-4 py-3">
-                                            <span className="sr-only">취소</span>
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {list.map(v => (
-                                        <tr key={v.id ?? v.date} className="border-b border-surface last:border-0">
-                                            <td className="px-4 py-4 font-medium tabular-nums">{dayLabel(localDay(v.date))}</td>
-                                            <td className="px-4 py-4">
-                                                <LeaveBadge type={v.type} />
-                                            </td>
-                                            <td className="px-4 py-4 tabular-nums">{DAYS_OF[v.type]}</td>
-                                            <td className="px-4 py-4 text-muted tabular-nums">{v.va_datetime ? APPLIED_LABEL.format(new Date(v.va_datetime)) : '—'}</td>
-                                            <td className="px-4 py-4 text-right">
-                                                <Button variant="secondary" className="px-4 py-2" onClick={() => setCancelTarget(v)}>
-                                                    취소
-                                                </Button>
-                                            </td>
+            {/* 시안 02: 예정 N · 지난 근태 · 취소됨 */}
+            <PillTabs
+                label="근태 목록"
+                value={tab}
+                onChange={setTab}
+                items={[
+                    { value: 'upcoming', label: '예정', count: state.status === 'ok' ? list.length : undefined },
+                    { value: 'past', label: '지난 근태' },
+                    { value: 'cancelled', label: '취소됨' },
+                ]}
+            />
+            {tab !== 'upcoming' ? (
+                <HistoryCard key={`${tab}-${version}`} scope={tab} />
+            ) : (
+                <Card title={state.status === 'ok' ? `예정된 근태 ${list.length}` : '예정된 근태'}>
+                    {state.status === 'loading' && <Skeleton className="h-32 w-full" />}
+                    {state.status === 'error' && <ErrorState onRetry={reload} />}
+                    {state.status === 'ok' &&
+                        (list.length ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[32rem] text-sm">
+                                    <thead>
+                                        <tr className="bg-surface text-left text-xs text-muted">
+                                            <th className="rounded-l-lg px-4 py-3 font-medium">날짜</th>
+                                            <th className="px-4 py-3 font-medium">종류</th>
+                                            <th className="px-4 py-3 font-medium">일수</th>
+                                            <th className="px-4 py-3 font-medium">사유</th>
+                                            <th className="px-4 py-3 font-medium">신청일</th>
+                                            <th className="rounded-r-lg px-4 py-3">
+                                                <span className="sr-only">취소</span>
+                                            </th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    ) : (
-                        <EmptyState message="예정된 근태가 없어요" />
-                    ))}
-            </Card>
+                                    </thead>
+                                    <tbody>
+                                        {list.map(v => (
+                                            <tr key={v.id ?? v.date} className="border-b border-surface last:border-0">
+                                                <td className="px-4 py-4 font-medium tabular-nums">{dayLabel(localDay(v.date))}</td>
+                                                <td className="px-4 py-4">
+                                                    <LeaveBadge type={v.type} />
+                                                </td>
+                                                <td className="px-4 py-4 tabular-nums">{DAYS_OF[v.type]}</td>
+                                                <td className="max-w-60 truncate px-4 py-4 text-muted">{v.reason || '—'}</td>
+                                                <td className="px-4 py-4 text-muted tabular-nums">{v.va_datetime ? APPLIED_LABEL.format(new Date(v.va_datetime)) : '—'}</td>
+                                                <td className="px-4 py-4 text-right">
+                                                    <Button variant="secondary" className="px-4 py-2" onClick={() => setCancelTarget(v)}>
+                                                        취소
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <EmptyState message="예정된 근태가 없어요" />
+                        ))}
+                </Card>
+            )}
 
             <Card title="자동 규칙">
                 <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted">
@@ -121,6 +141,56 @@ export function LeavePage({ user, openApply }: { user: User; openApply: boolean 
                 onCanceled={refresh}
             />
         </main>
+    );
+}
+
+// 지난 근태(최근 1년)·취소됨 — 탭을 열 때만 불러옴
+function HistoryCard({ scope }: { scope: 'past' | 'cancelled' }) {
+    const { state, reload } = useApiData<{ leaves?: VacationRecord[] }>(`/api/vacation/history?scope=${scope}`, undefined, 'GET');
+    const rows = state.status === 'ok' ? (state.data.leaves ?? []) : [];
+    const cancelled = scope === 'cancelled';
+    return (
+        <Card title={cancelled ? '취소된 근태 (최근 1년)' : '지난 근태 (최근 1년)'}>
+            {state.status === 'loading' && <Skeleton className="h-32 w-full" />}
+            {state.status === 'error' && <ErrorState onRetry={reload} />}
+            {state.status === 'ok' &&
+                (rows.length ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[32rem] text-sm">
+                            <thead>
+                                <tr className="bg-surface text-left text-xs text-muted">
+                                    <th className="rounded-l-lg px-4 py-3 font-medium">날짜</th>
+                                    <th className="px-4 py-3 font-medium">종류</th>
+                                    <th className="px-4 py-3 font-medium">일수</th>
+                                    <th className="px-4 py-3 font-medium">사유</th>
+                                    <th className="rounded-r-lg px-4 py-3 font-medium">{cancelled ? '취소' : '신청일'}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(v => (
+                                    <tr key={v.id ?? v.date} className="border-b border-surface last:border-0">
+                                        <td className={`px-4 py-4 font-medium tabular-nums ${cancelled ? 'text-muted line-through' : ''}`}>{dayLabel(localDay(v.date))}</td>
+                                        <td className="px-4 py-4">
+                                            <LeaveBadge type={v.type} />
+                                        </td>
+                                        <td className="px-4 py-4 tabular-nums">{DAYS_OF[v.type]}</td>
+                                        <td className="max-w-60 truncate px-4 py-4 text-muted">{v.reason || '—'}</td>
+                                        <td className="px-4 py-4 text-muted tabular-nums">
+                                            {cancelled
+                                                ? `${v.cancelled_at ? APPLIED_LABEL.format(new Date(v.cancelled_at)) : ''}${v.cancelled_by_name ? ` · 관리자 ${v.cancelled_by_name}${v.cancel_reason ? ` (${v.cancel_reason})` : ''}` : ' · 본인'}`
+                                                : v.va_datetime
+                                                  ? APPLIED_LABEL.format(new Date(v.va_datetime))
+                                                  : '—'}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <EmptyState message={cancelled ? '취소된 근태가 없어요' : '지난 근태가 없어요'} desc={cancelled ? '12월 16일 이후 취소한 근태부터 보여요.' : undefined} />
+                ))}
+        </Card>
     );
 }
 

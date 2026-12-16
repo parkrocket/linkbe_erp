@@ -67,6 +67,8 @@ describe('폼', () => {
             startTime: '10:00',
             endTime: '11:00',
             description: '',
+            kind: '',
+            attendees: '',
         });
     });
 
@@ -81,10 +83,12 @@ describe('폼', () => {
     });
 
     it('요청 데이터', () => {
-        expect(toEventPayload(allDay)).toEqual({ summary: '워크숍', description: '', allDay: true, startDate: '2026-11-05', endDate: '2026-11-06' });
-        expect(toEventPayload({ ...allDay, allDay: false, endDate: '2026-11-05', description: ' 메모 ' })).toEqual({
+        expect(toEventPayload(allDay)).toEqual({ summary: '워크숍', description: '', kind: '', attendees: '', allDay: true, startDate: '2026-11-05', endDate: '2026-11-06' });
+        expect(toEventPayload({ ...allDay, allDay: false, endDate: '2026-11-05', description: ' 메모 ', kind: 'meeting', attendees: ' 김링크 ' })).toEqual({
             summary: '워크숍',
             description: '메모',
+            kind: 'meeting',
+            attendees: '김링크',
             allDay: false,
             startDateTime: '2026-11-05T10:00',
             endDateTime: '2026-11-05T11:00',

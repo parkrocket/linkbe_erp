@@ -28,6 +28,7 @@ router.post('/balances', admin.adjustBalances);
 router.get('/balances/:mbNo/logs', admin.balanceLogs);
 router.get('/leaves', admin.listLeaves);
 router.post('/leaves/:id/cancel', admin.cancelLeave);
+router.post('/leaves/apply', admin.applyLeave);
 router.get('/org', admin.orgList);
 router.post('/org/:kind', admin.orgCreate);
 router.post('/org/:kind/:id', admin.orgRename);
