@@ -15,9 +15,11 @@ const image = (req, res, next) => upload.single('file')(req, res, error => (erro
 
 router.get('/posts/:board', ctrl.listPosts);
 router.post('/posts/:board', ctrl.savePost);
+router.post('/posts/:board/bulk', ctrl.bulkPosts);
 router.get('/posts/:board/:id', ctrl.getPost);
 router.post('/posts/:board/:id', ctrl.savePost);
 router.delete('/posts/:board/:id', ctrl.deletePost);
+router.post('/posts/:board/:id/pin', ctrl.pinPost);
 
 router.get('/faqs', ctrl.listFaqs);
 router.post('/faqs', ctrl.saveFaq);
@@ -33,6 +35,9 @@ router.delete('/popups/:id', ctrl.deletePopup);
 router.get('/pages', ctrl.listPages);
 router.get('/pages/:slug', ctrl.getPage);
 router.post('/pages/:slug', ctrl.savePage);
+router.get('/pages/:slug/versions', ctrl.listPageVersions);
+router.get('/pages/:slug/versions/:vid', ctrl.getPageVersion);
+router.post('/pages/:slug/versions/:vid/restore', ctrl.restorePageVersion);
 
 router.get('/summary', ctrl.summary);
 router.get('/inquiries', ctrl.listInquiries);
@@ -41,5 +46,6 @@ router.post('/inquiries/:id', ctrl.updateInquiry);
 router.get('/inquiries/:id/files/:fileId', ctrl.downloadInquiryFile);
 
 router.post('/files', image, ctrl.uploadImage);
+router.post('/files/attachment', image, ctrl.uploadAttachment); // 공지 첨부(5MB — 같은 받기 설정)
 
 module.exports = router;

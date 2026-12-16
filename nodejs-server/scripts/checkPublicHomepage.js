@@ -23,6 +23,7 @@ let popupArgs;
 Homepage.listPopups = async args => ((popupArgs = args), [{ id: 5, title: '팝업', image_file_id: 7, link_url: null, pos_left: 10, pos_top: 20, width: 400, ends_at: '2026-12-31' }]);
 Homepage.getPage = async slug => (slug === 'privacy' ? { slug, title: '개인정보처리방침', body_html: '<p>x</p><a href="javascript:alert(1)">y</a>', updated_at: '2026-11-01' } : undefined);
 Homepage.findFile = async id => files[id];
+Homepage.listFiles = async (type, id) => (type === 'post' && id === 1 ? [{ id: 9, original_name: '소개서.pdf', size: 100 }] : []);
 
 const ctrl = require('../src/controllers/publicHomepageController');
 const call = async (fn, req) => {
@@ -31,6 +32,7 @@ const call = async (fn, req) => {
     res.json = b => ((res.body = b), res);
     res.set = (k, v) => ((res.headers[k] = v), res);
     res.sendFile = (p, opts) => ((res.sent = { p, opts }), res);
+    res.download = (p, name) => ((res.downloaded = { p, name }), res);
     await fn({ params: {}, query: {}, body: {}, ...req }, res);
     return res;
 };
@@ -38,7 +40,7 @@ const call = async (fn, req) => {
 (async () => {
     // 목록: 보이는 글만, 본문 없음, 썸네일은 공개 파일 주소
     let res = await call(ctrl.listPosts, { params: { board: 'portfolio' }, query: { main: '1', page: '2', size: '6' } });
-    assert.deepStrictEqual(listArgs, { board: 'portfolio', visibleOnly: true, mainOnly: true, page: 2, size: 6 });
+    assert.deepStrictEqual(listArgs, { board: 'portfolio', visibleOnly: true, mainOnly: true, category: null, page: 2, size: 6 });
     assert.deepStrictEqual(res.body.posts.map(p => p.id), [2]);
     assert.strictEqual(res.body.posts[0].thumbnailUrl, '/node/api/public/homepage/files/7');
     assert.ok(!('bodyHtml' in res.body.posts[0]) && !('is_visible' in res.body.posts[0]));
@@ -67,11 +69,36 @@ const call = async (fn, req) => {
         category: '홈페이지',
         siteUrl: 'https://a.example',
         createdAt: '2026-11-01',
+        postedAt: '2026-11-01',
+        isPinned: false,
+        isNew: false,
+        viewCount: 0,
+        seoTitle: null,
+        seoDesc: null,
+        files: [],
     });
+    // 공지(12-16): 첨부 내려받기 주소는 그 글 아래, NEW는 게시 7일 안 + 표시 켬
+    posts.notice[0].show_new = 1;
+    posts.notice[0].publish_at = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+    res = await call(ctrl.getPost, { params: { board: 'notice', id: '1' } });
+    assert.deepStrictEqual(res.body.post.files, [{ id: 9, name: '소개서.pdf', size: 100, url: '/node/api/public/homepage/posts/notice/1/files/9' }]);
+    assert.strictEqual(res.body.post.isNew, true);
+    posts.notice[0].publish_at = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+    res = await call(ctrl.getPost, { params: { board: 'notice', id: '1' } });
+    assert.strictEqual(res.body.post.isNew, false, '7일 지나면 NEW 아님');
+    // 첨부 내려받기: 그 글의 공개 파일만
+    files[9] = { id: 9, visibility: 'public', owner_type: 'post', owner_id: 1, stored_name: files[7].stored_name, original_name: '소개서.pdf' };
+    res = await call(ctrl.getPostFile, { params: { board: 'notice', id: '1', fileId: '9' } });
+    assert.deepStrictEqual(res.downloaded?.name, '소개서.pdf');
+    files[9].owner_id = 2;
+    res = await call(ctrl.getPostFile, { params: { board: 'notice', id: '1', fileId: '9' } });
+    assert.strictEqual(res.code, 404, '다른 글의 파일');
+    res = await call(ctrl.getPostFile, { params: { board: 'portfolio', id: '3', fileId: '7' } });
+    assert.strictEqual(res.code, 404, '숨김 글');
 
     // FAQ·팝업(지금 시각 기준)·안내 페이지
     res = await call(ctrl.listFaqs, {});
-    assert.deepStrictEqual(res.body.faqs, [{ id: 1, question: 'Q', answerHtml: '<p>A</p>' }]);
+    assert.deepStrictEqual(res.body.faqs, [{ id: 1, question: 'Q', category: null, answerHtml: '<p>A</p>' }]);
     res = await call(ctrl.listPopups, {});
     assert.ok(popupArgs.activeAt instanceof Date, '공개 팝업은 지금 보이는 것만');
     assert.deepStrictEqual(res.body.popups[0], { id: 5, title: '팝업', imageUrl: '/node/api/public/homepage/files/7', linkUrl: null, posLeft: 10, posTop: 20, width: 400, endsAt: '2026-12-31' });

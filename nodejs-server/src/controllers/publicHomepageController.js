@@ -1,3 +1,4 @@
+const path = require('path');
 const Homepage = require('../models/homepageModel');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
 const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, removeUpload, extOf, ATTACHMENT_EXTS } = require('../utils/uploads');
@@ -47,14 +48,24 @@ const toPublicPost = (row, withBody) => ({
     ...(row.category !== undefined && { category: row.category ?? null }),
     ...(row.site_url !== undefined && { siteUrl: row.site_url ?? null }),
     createdAt: row.created_at,
+    // 공지(12-16, 시안 46): 게시일(예약이면 그 시각)·상단 고정·NEW(게시 7일 안)·조회수
+    postedAt: row.publish_at ?? row.created_at,
+    isPinned: row.is_pinned === 1,
+    isNew: row.show_new === 1 && Date.now() - new Date(row.publish_at ?? row.created_at).getTime() < NEW_DAYS * DAY_MS,
+    viewCount: row.view_count ?? 0,
+    ...(withBody && { seoTitle: row.seo_title || null, seoDesc: row.seo_desc || null }),
 });
+const NEW_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOTICE_CATEGORIES = ['notice', 'event', 'recruit'];
 
 exports.listPosts = handle(async (req, res) => {
     const board = boardOf(req);
     if (!board) return notFound(res);
     const page = positiveInt(req.query.page, 1);
     const size = Math.min(positiveInt(req.query.size, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
-    const { rows, total } = await Homepage.listPosts(board, { visibleOnly: true, mainOnly: req.query.main === '1', page, size });
+    const category = board === 'notice' && NOTICE_CATEGORIES.includes(req.query.category) ? req.query.category : null;
+    const { rows, total } = await Homepage.listPosts(board, { visibleOnly: true, mainOnly: req.query.main === '1', category, page, size });
     res.json({ posts: rows.map(r => toPublicPost(r, false)), total, page, size });
 });
 
@@ -64,12 +75,34 @@ exports.getPost = handle(async (req, res) => {
     if (!board || !id) return notFound(res);
     const post = await Homepage.findPost(board, id, { visibleOnly: true });
     if (!post) return notFound(res);
-    res.json({ post: toPublicPost(post, true) });
+    const files = (await Homepage.listFiles('post', id)).map(f => ({ id: f.id, name: f.original_name, size: f.size, url: `/node/api/public/homepage/posts/${board}/${id}/files/${f.id}` }));
+    res.json({ post: { ...toPublicPost(post, true), files } });
 });
 
+// 조회수 +1 — 사이트가 글을 캐시하므로 화면이 열릴 때 따로 부름(게시된 글만)
+exports.addView = handle(async (req, res) => {
+    const board = boardOf(req);
+    const id = positiveInt(req.params.id, null);
+    if (board && id) await Homepage.addView(board, id);
+    res.status(204).end();
+});
+
+// 첨부 내려받기 — 게시된 그 글의 파일만, 원본 이름으로(브라우저에서 열지 않고 받기)
+exports.getPostFile = handle(async (req, res) => {
+    const board = boardOf(req);
+    const id = positiveInt(req.params.id, null);
+    const fileId = positiveInt(req.params.fileId, null);
+    if (!board || !id || !fileId || !(await Homepage.findPost(board, id, { visibleOnly: true }))) return notFound(res);
+    const file = await Homepage.findFile(fileId);
+    if (!file || file.visibility !== 'public' || file.owner_type !== 'post' || file.owner_id !== id || !isStoredName(file.stored_name)) return notFound(res);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.download(path.join(uploadDir('public'), file.stored_name), file.original_name);
+});
+
+// FAQ — 분류 포함, main=1이면 메인 노출 질문만(최대 5개)
 exports.listFaqs = handle(async (req, res) => {
-    const faqs = await Homepage.listFaqs({ visibleOnly: true });
-    res.json({ faqs: faqs.map(f => ({ id: f.id, question: f.question, answerHtml: sanitizeHtml(f.answer_html ?? '') })) });
+    const faqs = await Homepage.listFaqs({ visibleOnly: true, mainOnly: req.query.main === '1' });
+    res.json({ faqs: faqs.map(f => ({ id: f.id, question: f.question, category: f.category ?? null, answerHtml: sanitizeHtml(f.answer_html ?? '') })) });
 });
 
 exports.listPopups = handle(async (req, res) => {
@@ -93,7 +126,9 @@ exports.getPage = handle(async (req, res) => {
     if (!/^[a-z0-9-]{1,50}$/.test(slug)) return notFound(res);
     const page = await Homepage.getPage(slug);
     if (!page) return notFound(res);
-    res.json({ page: { slug: page.slug, title: page.title, bodyHtml: sanitizeHtml(page.body_html ?? ''), updatedAt: page.updated_at } });
+    res.json({
+        page: { slug: page.slug, title: page.title, bodyHtml: sanitizeHtml(page.body_html ?? ''), updatedAt: page.updated_at, effectiveDate: page.effective_date ?? null, version: page.version ?? 1 },
+    });
 });
 
 // 공개 이미지 — public 파일만, 저장 폴더 밖 접근 불가(root + UUID 이름)

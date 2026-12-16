@@ -28,7 +28,7 @@ export const deletePost = (board: Board, id: number) =>
 
 export const saveFaq = (
     id: number | null,
-    body: { question: string; answerHtml: string; isVisible: boolean },
+    body: { question: string; answerHtml: string; isVisible: boolean; category: string; showOnMain: boolean },
 ) => apiFetch(`${BASE}/faqs${id ? `/${id}` : ''}`, { method: 'POST', body });
 export const moveFaq = (id: number, direction: 'up' | 'down') =>
     apiFetch(`${BASE}/faqs/${id}/move`, {
@@ -55,7 +55,7 @@ export const deletePopup = (id: number) =>
 // create: 새로 만들기 — 같은 주소가 있으면 서버가 409(덮어쓰기 방지)
 export const savePage = (
     slug: string,
-    body: { title: string; bodyHtml: string; create?: boolean },
+    body: { title: string; bodyHtml: string; effectiveDate: string; create?: boolean },
 ) => apiFetch(`${BASE}/pages/${slug}`, { method: 'POST', body });
 
 export const updateInquiry = (
@@ -88,6 +88,8 @@ export function homepageErrorMessage(error: unknown) {
             return '이미지 파일(png·jpg·gif·webp, 5MB 이하)만 올릴 수 있어요.';
         if (error.reason === 'Invalid period')
             return '노출 기간을 확인해 주세요.';
+        if (error.reason === 'Main limit')
+            return '메인 페이지에는 질문을 5개까지 보일 수 있어요. 다른 질문의 메인 노출을 먼저 꺼 주세요.';
         if (error.reason === 'Page exists')
             return '이미 있는 주소예요. 목록에서 그 페이지를 열어 수정해 주세요.';
         if (error.status === 413)

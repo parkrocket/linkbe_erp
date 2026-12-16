@@ -2,7 +2,8 @@ const path = require('path');
 const Homepage = require('../models/homepageModel');
 const Admin = require('../models/adminModel');
 const { sanitizeHtml } = require('../utils/sanitizeHtml');
-const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, extOf, IMAGE_EXTS } = require('../utils/uploads');
+const { uploadDir, isStoredName, publicFileUrl, sniffAllowed, saveUpload, extOf, IMAGE_EXTS, ATTACHMENT_EXTS } = require('../utils/uploads');
+const { isDateIn } = require('../utils/profileValidation');
 
 // 홈페이지 관리자 API — requireAuth 뒤, 메뉴 권한은 routes/adminHomepage.js(게시판·팝업·문의)
 // 저장하는 HTML은 항상 정제, 대표·팝업 이미지는 공개 파일만, 문의 첨부는 그 문의의 파일만 내려받기
@@ -60,11 +61,38 @@ const actorNo = async req => (await Admin.findByUserId(req.userCpId, req.userId)
 exports.helpers = { intIn, flag, text, html, publicFileOrNull, actorNo };
 
 // ── 글(공지·포트폴리오) ──
+// 공지 분류(시안 46) — 비어 있는 예전 글은 공지
+const NOTICE_CATEGORIES = ['notice', 'event', 'recruit'];
+const MAX_ATTACH = 10; // 글 하나의 첨부 수
+const MAX_ATTACH_SIZE = 5 * 1024 * 1024; // hibye.kr nginx 본문 한도(6m) 안
+const MAX_BULK = 100;
+
 exports.listPosts = handle(async (req, res) => {
     const board = boardOf(req);
     if (!board) return fail(res, 404, 'Not found');
     const page = positiveInt(req.query.page) || 1;
-    res.json(await Homepage.listPosts(board, { visibleOnly: false, page, size: 30 }));
+    const category = board === 'notice' && NOTICE_CATEGORIES.includes(req.query.category) ? req.query.category : null;
+    const status = Homepage.POST_STATUSES.includes(req.query.status) ? req.query.status : null;
+    const list = await Homepage.listPosts(board, { visibleOnly: false, category, status, page, size: 30 });
+    res.json({ ...list, ...(board === 'notice' && { byCategory: await Homepage.countPostsByCategory(board) }) });
+});
+
+// 상단 고정 켜고 끄기(목록 스위치)
+exports.pinPost = handle(async (req, res) => {
+    const board = boardOf(req);
+    const id = positiveInt(req.params.id);
+    if (!board || !id || !(await Homepage.setPinned(board, id, flag(req.body.pinned, 0)))) return fail(res, 404, 'Not found');
+    res.json({ ok: true });
+});
+
+// 목록 체크 일괄 공개·비공개·삭제
+exports.bulkPosts = handle(async (req, res) => {
+    const board = boardOf(req);
+    if (!board) return fail(res, 404, 'Not found');
+    const { ids, action } = req.body || {};
+    const list = Array.isArray(ids) ? [...new Set(ids.map(positiveInt))] : [];
+    if (!list.length || list.length > MAX_BULK || list.includes(null) || !['show', 'hide', 'delete'].includes(action)) return fail(res, 400, 'Invalid field');
+    res.json({ ok: true, changed: await Homepage.bulkPosts(board, list, action) });
 });
 
 exports.getPost = handle(async (req, res) => {
@@ -72,7 +100,8 @@ exports.getPost = handle(async (req, res) => {
     const id = positiveInt(req.params.id);
     const post = board && id && (await Homepage.findPost(board, id, { visibleOnly: false }));
     if (!post) return fail(res, 404, 'Not found');
-    res.json({ post });
+    const files = (await Homepage.listFiles('post', id)).map(f => ({ id: f.id, name: f.original_name, size: f.size }));
+    res.json({ post, files });
 });
 
 exports.savePost = handle(async (req, res) => {
@@ -94,9 +123,35 @@ exports.savePost = handle(async (req, res) => {
     const category = text(b.category, 50);
     const sortOrder = intIn(b.sortOrder, -100000, 100000, 0);
     if (client === null || category === null || Number.isNaN(sortOrder)) return fail(res, 400, 'Invalid field');
+    // 공지만: 분류·예약 게시·검색 노출 문구·첨부(시안 46-1)
+    if (board === 'notice' && category && !NOTICE_CATEGORIES.includes(category)) return fail(res, 400, 'Invalid field');
+    const publishAt = b.publishAt ? kstDateTime(b.publishAt) : null;
+    if (b.publishAt && !publishAt) return fail(res, 400, 'Invalid date');
+    const seoTitle = text(b.seoTitle, 200);
+    const seoDesc = text(b.seoDesc, 300);
+    if (seoTitle === null || seoDesc === null) return fail(res, 400, 'Invalid field');
+    const fileIds = b.fileIds === undefined ? null : Array.isArray(b.fileIds) ? [...new Set(b.fileIds.map(positiveInt))] : [null];
+    if (fileIds && (fileIds.length > MAX_ATTACH || fileIds.includes(null))) return fail(res, 400, 'Invalid file');
 
-    const fields = { title, bodyHtml, thumbnailFileId, client: client || null, category: category || null, siteUrl, showOnMain: flag(b.showOnMain, 0), sortOrder, isVisible: flag(b.isVisible, 1) };
-    res.json({ ok: true, id: await Homepage.savePost(board, id, fields, await actorNo(req)) });
+    const fields = {
+        title,
+        bodyHtml,
+        thumbnailFileId,
+        client: client || null,
+        category: category || null,
+        siteUrl,
+        showOnMain: flag(b.showOnMain, 0),
+        sortOrder,
+        isVisible: flag(b.isVisible, 1),
+        isPinned: flag(b.isPinned, 0),
+        showNew: flag(b.showNew, 1),
+        publishAt,
+        seoTitle: seoTitle || null,
+        seoDesc: seoDesc || null,
+    };
+    const savedId = await Homepage.savePost(board, id, fields, await actorNo(req));
+    if (fileIds) await Homepage.setPostFiles(savedId, fileIds); // 안 보냈으면(예전 화면) 첨부는 그대로
+    res.json({ ok: true, id: savedId });
 });
 
 exports.deletePost = handle(async (req, res) => {
@@ -115,8 +170,12 @@ exports.saveFaq = handle(async (req, res) => {
     if (req.params.id && !id) return fail(res, 404, 'Not found');
     const question = text(req.body.question, 300);
     const answerHtml = html(req.body.answerHtml ?? '');
-    if (!question || answerHtml === null) return fail(res, 400, 'Invalid field');
-    res.json({ ok: true, id: await Homepage.saveFaq(id, { question, answerHtml, isVisible: flag(req.body.isVisible, 1) }) });
+    const category = text(req.body.category, 30);
+    if (!question || answerHtml === null || category === null) return fail(res, 400, 'Invalid field');
+    // 메인 페이지 노출은 최대 5개(시안 46-2)
+    const showOnMain = flag(req.body.showOnMain, 0);
+    if (showOnMain && (await Homepage.countMainFaqs(id)) >= Homepage.MAX_MAIN_FAQS) return fail(res, 409, 'Main limit');
+    res.json({ ok: true, id: await Homepage.saveFaq(id, { question, answerHtml, isVisible: flag(req.body.isVisible, 1), category: category || null, showOnMain }) });
 });
 
 exports.deleteFaq = handle(async (req, res) => {
@@ -180,10 +239,37 @@ exports.savePage = handle(async (req, res) => {
     if (!slug) return fail(res, 404, 'Not found');
     const title = text(req.body.title, 200);
     const bodyHtml = html(req.body.bodyHtml ?? '');
+    // 시행일(선택) — 'YYYY-MM-DD'
+    const effectiveDate = req.body.effectiveDate ? req.body.effectiveDate : null;
+    if (effectiveDate !== null && !isDateIn(effectiveDate, '2000-01-01', '2999-12-31')) return fail(res, 400, 'Invalid date');
     if (!title || bodyHtml === null) return fail(res, 400, 'Invalid field');
-    // 새로 만들기(create)인데 같은 주소가 있으면 거절 — 저장은 덮어쓰기(ON DUPLICATE)라 기존 페이지가 사라지지 않게
+    // 새로 만들기(create)인데 같은 주소가 있으면 거절 — 저장은 기존 본문을 버전 기록으로 옮기고 덮어씀
     if (req.body.create === true && (await Homepage.getPage(slug))) return fail(res, 409, 'Page exists');
-    await Homepage.savePage(slug, title, bodyHtml, await actorNo(req));
+    await Homepage.savePage(slug, title, bodyHtml, await actorNo(req), effectiveDate);
+    res.json({ ok: true });
+});
+
+// 이전 버전 목록·보기·되돌리기(되돌리기도 새 버전으로 저장 — 지금 본문은 기록에 남음)
+exports.listPageVersions = handle(async (req, res) => {
+    const slug = slugOf(req);
+    if (!slug || !(await Homepage.getPage(slug))) return fail(res, 404, 'Not found');
+    res.json({ versions: await Homepage.listPageVersions(slug) });
+});
+
+exports.getPageVersion = handle(async (req, res) => {
+    const slug = slugOf(req);
+    const id = positiveInt(req.params.vid);
+    const version = slug && id && (await Homepage.getPageVersion(slug, id));
+    if (!version) return fail(res, 404, 'Not found');
+    res.json({ version: { ...version, body_html: sanitizeHtml(version.body_html ?? '') } });
+});
+
+exports.restorePageVersion = handle(async (req, res) => {
+    const slug = slugOf(req);
+    const id = positiveInt(req.params.vid);
+    const version = slug && id && (await Homepage.getPageVersion(slug, id));
+    if (!version) return fail(res, 404, 'Not found');
+    await Homepage.savePage(slug, version.title, sanitizeHtml(version.body_html ?? ''), await actorNo(req), version.effective_date);
     res.json({ ok: true });
 });
 
@@ -236,4 +322,14 @@ exports.uploadImage = handle(async (req, res) => {
     const stored = saveUpload(file, 'public');
     const id = await Homepage.insertFile({ visibility: 'public', ...stored });
     res.json({ ok: true, id, url: publicFileUrl(id) });
+});
+
+// ── 공지 첨부파일(시안 46-1) — 공개 파일, 글을 저장할 때 그 글에 붙음(fileIds) ──
+exports.uploadAttachment = handle(async (req, res) => {
+    const file = req.file;
+    const ext = file && extOf(file.originalname);
+    if (!file || file.size > MAX_ATTACH_SIZE || !ATTACHMENT_EXTS.includes(ext) || !sniffAllowed(file.buffer, ext)) return fail(res, 400, 'Invalid file');
+    const stored = saveUpload(file, 'public');
+    const id = await Homepage.insertFile({ visibility: 'public', ...stored });
+    res.json({ ok: true, id, name: stored.originalName, size: file.size });
 });

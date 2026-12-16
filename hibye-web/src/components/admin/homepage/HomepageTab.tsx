@@ -5,6 +5,7 @@ import { CustomersPanel } from './CustomersPanel';
 import { FaqPanel } from './FaqPanel';
 import { InquiriesPanel } from './InquiriesPanel';
 import { OrdersPanel } from './OrdersPanel';
+import { NoticePanel } from './NoticePanel';
 import { PagesPanel } from './PagesPanel';
 import { PopupPanel } from './PopupPanel';
 import { PostsPanel } from './PostsPanel';
@@ -22,6 +23,7 @@ export function HomepagePanel({ menu }: { menu: HomepageMenu }) {
         case 'customers':
             return <CustomersPanel />;
         case 'notice':
+            return <NoticePanel />;
         case 'portfolio':
             return <PostsPanel key={menu} board={menu} />;
         case 'faq':

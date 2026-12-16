@@ -18,6 +18,7 @@ for (const name of ['savePost', 'deletePost', 'saveFaq', 'deleteFaq', 'savePopup
 Homepage.moveFaq = async (id, d) => (calls.push(['moveFaq', id, d]), id === 1);
 Homepage.findPost = async (board, id) => (id === 3 ? { id: 3, board, title: '숨김', body_html: '<p>x</p>', is_visible: 0 } : undefined);
 Homepage.listPosts = async (board, opts) => (calls.push(['listPosts', board, opts]), { rows: [], total: 0 });
+Homepage.countPostsByCategory = async () => ({ notice: 2 });
 Homepage.findInquiry = async id => (id === 5 ? { id: 5, kind: 'qna', name: '홍길동', status: 'new' } : undefined);
 Homepage.listFiles = async (type, id) => (type === 'inquiry' && id === 5 ? [{ id: 8, original_name: '견적.pdf', mime: 'application/pdf', size: 10 }] : []);
 const files = {
@@ -104,7 +105,8 @@ const post = { title: '공지', bodyHtml: '<p>본문</p>', isVisible: true };
     assert.strictEqual(res.code, 404, '없는 글 수정');
     res = await call(ctrl.getPost, { params: { board: 'notice', id: '3' } });
     assert.strictEqual(res.body.post.title, '숨김', '관리는 숨김 글도 조회');
-    await call(ctrl.listPosts, { params: { board: 'notice' }, query: {} });
+    res = await call(ctrl.listPosts, { params: { board: 'notice' }, query: {} });
+    assert.deepStrictEqual(res.body.byCategory, { notice: 2 }, '공지 분류별 건수');
     assert.strictEqual(calls.find(c => c[0] === 'listPosts')[2].visibleOnly, false);
 
     // ── 팝업: 기간·크기 검사 ──

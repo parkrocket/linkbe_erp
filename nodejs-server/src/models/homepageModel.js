@@ -4,40 +4,96 @@ const pool = require('../config/dbPromise');
 // 공개 조회(visibleOnly)는 숨김 글을 절대 내보내지 않음. 모든 값은 바인딩
 const Homepage = {};
 
-const POST_LIST_COLUMNS = 'id, board, title, thumbnail_file_id, client, category, site_url, show_on_main, sort_order, is_visible, created_at, updated_at';
-const POST_COLUMNS = `${POST_LIST_COLUMNS}, body_html`;
+const POST_LIST_COLUMNS =
+    'id, board, title, thumbnail_file_id, client, category, site_url, show_on_main, sort_order, is_visible, is_pinned, show_new, publish_at, view_count, created_at, updated_at';
+const POST_COLUMNS = `${POST_LIST_COLUMNS}, body_html, seo_title, seo_desc`;
+// 공개 = 보이기 + 게시 시각이 지남(예약 게시 전에는 숨김 — 시안 46-1)
+const PUBLISHED = 'is_visible = 1 AND (publish_at IS NULL OR publish_at <= NOW())';
+// 관리 목록 상태 거르기 — 예약 = 보이기인데 게시 시각 전
+const STATUS_WHERE = { visible: PUBLISHED, hidden: 'is_visible = 0', scheduled: 'is_visible = 1 AND publish_at > NOW()' };
+Homepage.POST_STATUSES = Object.keys(STATUS_WHERE);
 
 // ── 글(공지·포트폴리오) ──
-Homepage.listPosts = async (board, { visibleOnly = true, mainOnly = false, page = 1, size = 20 } = {}) => {
-    const where = ['board = ?', ...(visibleOnly ? ['is_visible = 1'] : []), ...(mainOnly ? ['show_on_main = 1'] : [])].join(' AND ');
+// 정렬: 상단 고정 → 순서값(포트폴리오) → 게시일 최신
+Homepage.listPosts = async (board, { visibleOnly = true, mainOnly = false, category = null, status = null, page = 1, size = 20 } = {}) => {
+    const where = ['board = ?', ...(visibleOnly ? [PUBLISHED] : []), ...(mainOnly ? ['show_on_main = 1'] : []), ...(status ? [STATUS_WHERE[status]] : [])];
+    const params = [board];
+    // 분류: 'notice'는 비어 있는 예전 글도 공지로 셈
+    if (category === 'notice') where.push("(category IS NULL OR category IN ('', 'notice'))");
+    else if (category) {
+        where.push('category = ?');
+        params.push(category);
+    }
+    const w = where.join(' AND ');
     const [rows] = await pool.query(
-        `SELECT ${POST_LIST_COLUMNS} FROM hp_post WHERE ${where} ORDER BY sort_order DESC, id DESC LIMIT ? OFFSET ?`,
-        [board, size, (page - 1) * size],
+        `SELECT ${POST_LIST_COLUMNS} FROM hp_post WHERE ${w} ORDER BY is_pinned DESC, sort_order DESC, COALESCE(publish_at, created_at) DESC, id DESC LIMIT ? OFFSET ?`,
+        [...params, size, (page - 1) * size],
     );
-    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_post WHERE ${where}`, [board]);
+    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_post WHERE ${w}`, params);
     return { rows, total: Number(n) };
 };
 
-Homepage.findPost = async (board, id, { visibleOnly = true } = {}) => {
+// 관리 목록 분류별 건수(시안 46 '전체 4 · 공지 2 …') — 빈 분류는 공지
+Homepage.countPostsByCategory = async board => {
     const [rows] = await pool.query(
-        `SELECT ${POST_COLUMNS} FROM hp_post WHERE board = ? AND id = ?${visibleOnly ? ' AND is_visible = 1' : ''}`,
-        [board, id],
+        "SELECT CASE WHEN category IS NULL OR category = '' THEN 'notice' ELSE category END AS c, COUNT(*) AS n FROM hp_post WHERE board = ? GROUP BY c",
+        [board],
     );
+    return Object.fromEntries(rows.map(r => [r.c, Number(r.n)]));
+};
+
+Homepage.findPost = async (board, id, { visibleOnly = true } = {}) => {
+    const [rows] = await pool.query(`SELECT ${POST_COLUMNS} FROM hp_post WHERE board = ? AND id = ?${visibleOnly ? ` AND ${PUBLISHED}` : ''}`, [board, id]);
     return rows[0];
 };
 
-// fields: { title, bodyHtml(정제됨), thumbnailFileId, client, category, siteUrl, showOnMain, sortOrder, isVisible }
+// 공개 화면에서 글을 열 때 조회수 +1(게시된 글만)
+Homepage.addView = (board, id) => pool.query(`UPDATE hp_post SET view_count = view_count + 1 WHERE board = ? AND id = ? AND ${PUBLISHED}`, [board, id]);
+
+// 목록 체크 일괄 공개·비공개·삭제(시안 46). 삭제한 글의 첨부는 주인 없음으로(파일은 남김)
+Homepage.bulkPosts = async (board, ids, action) => {
+    if (action === 'delete') {
+        const [own] = await pool.query('SELECT id FROM hp_post WHERE board = ? AND id IN (?)', [board, ids]);
+        if (!own.length) return 0;
+        const mine = own.map(r => r.id);
+        await pool.query("UPDATE hp_file SET owner_type = NULL, owner_id = NULL WHERE owner_type = 'post' AND owner_id IN (?)", [mine]);
+        const [r] = await pool.query('DELETE FROM hp_post WHERE board = ? AND id IN (?)', [board, mine]);
+        return r.affectedRows;
+    }
+    const [r] = await pool.query('UPDATE hp_post SET is_visible = ? WHERE board = ? AND id IN (?)', [action === 'show' ? 1 : 0, board, ids]);
+    return r.affectedRows;
+};
+
+Homepage.setPinned = async (board, id, pinned) => {
+    const [r] = await pool.query('UPDATE hp_post SET is_pinned = ? WHERE board = ? AND id = ?', [pinned, board, id]);
+    return r.affectedRows > 0;
+};
+
+// 글 첨부 — 주인 없는 공개 파일이나 이 글의 파일만 붙이고, 목록에서 뺀 파일은 떼어 냄
+Homepage.setPostFiles = async (postId, fileIds) => {
+    if (fileIds.length) {
+        await pool.query("UPDATE hp_file SET owner_type = NULL, owner_id = NULL WHERE owner_type = 'post' AND owner_id = ? AND id NOT IN (?)", [postId, fileIds]);
+        await pool.query(
+            "UPDATE hp_file SET owner_type = 'post', owner_id = ? WHERE id IN (?) AND visibility = 'public' AND (owner_type IS NULL OR (owner_type = 'post' AND owner_id = ?))",
+            [postId, fileIds, postId],
+        );
+    } else {
+        await pool.query("UPDATE hp_file SET owner_type = NULL, owner_id = NULL WHERE owner_type = 'post' AND owner_id = ?", [postId]);
+    }
+};
+
+// fields: { title, bodyHtml(정제됨), thumbnailFileId, client, category, siteUrl, showOnMain, sortOrder, isVisible, isPinned, showNew, publishAt, seoTitle, seoDesc }
 Homepage.savePost = async (board, id, f, mbNo) => {
-    const values = [f.title, f.bodyHtml, f.thumbnailFileId, f.client, f.category, f.siteUrl, f.showOnMain, f.sortOrder, f.isVisible];
+    const values = [f.title, f.bodyHtml, f.thumbnailFileId, f.client, f.category, f.siteUrl, f.showOnMain, f.sortOrder, f.isVisible, f.isPinned, f.showNew, f.publishAt, f.seoTitle, f.seoDesc];
     if (!id) {
         const [result] = await pool.query(
-            'INSERT INTO hp_post (title, body_html, thumbnail_file_id, client, category, site_url, show_on_main, sort_order, is_visible, board, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO hp_post (title, body_html, thumbnail_file_id, client, category, site_url, show_on_main, sort_order, is_visible, is_pinned, show_new, publish_at, seo_title, seo_desc, board, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [...values, board, mbNo],
         );
         return result.insertId;
     }
     await pool.query(
-        'UPDATE hp_post SET title = ?, body_html = ?, thumbnail_file_id = ?, client = ?, category = ?, site_url = ?, show_on_main = ?, sort_order = ?, is_visible = ? WHERE id = ? AND board = ?',
+        'UPDATE hp_post SET title = ?, body_html = ?, thumbnail_file_id = ?, client = ?, category = ?, site_url = ?, show_on_main = ?, sort_order = ?, is_visible = ?, is_pinned = ?, show_new = ?, publish_at = ?, seo_title = ?, seo_desc = ? WHERE id = ? AND board = ?',
         [...values, id, board],
     );
     return id;
@@ -46,22 +102,31 @@ Homepage.savePost = async (board, id, f, mbNo) => {
 Homepage.deletePost = (board, id) => pool.query('DELETE FROM hp_post WHERE id = ? AND board = ?', [id, board]);
 
 // ── FAQ ──
-Homepage.listFaqs = async ({ visibleOnly = true } = {}) => {
+Homepage.MAX_MAIN_FAQS = 5; // 메인 페이지 노출 최대(시안 46-2)
+
+Homepage.listFaqs = async ({ visibleOnly = true, mainOnly = false } = {}) => {
+    const where = [...(visibleOnly ? ['is_visible = 1'] : []), ...(mainOnly ? ['show_on_main = 1'] : [])];
     const [rows] = await pool.query(
-        `SELECT id, question, answer_html, sort_order, is_visible FROM hp_faq${visibleOnly ? ' WHERE is_visible = 1' : ''} ORDER BY sort_order, id`,
+        `SELECT id, question, answer_html, category, show_on_main, sort_order, is_visible FROM hp_faq${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY sort_order, id${mainOnly ? ` LIMIT ${Homepage.MAX_MAIN_FAQS}` : ''}`,
     );
     return rows;
 };
 
-Homepage.saveFaq = async (id, { question, answerHtml, isVisible }) => {
+// 메인 노출 중인 다른 질문 수(이 질문 제외)
+Homepage.countMainFaqs = async excludeId => {
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM hp_faq WHERE show_on_main = 1 AND id <> ?', [excludeId ?? 0]);
+    return Number(n);
+};
+
+Homepage.saveFaq = async (id, { question, answerHtml, isVisible, category = null, showOnMain = 0 }) => {
     if (!id) {
         const [result] = await pool.query(
-            'INSERT INTO hp_faq (question, answer_html, is_visible, sort_order) SELECT ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM hp_faq',
-            [question, answerHtml, isVisible],
+            'INSERT INTO hp_faq (question, answer_html, is_visible, category, show_on_main, sort_order) SELECT ?, ?, ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM hp_faq',
+            [question, answerHtml, isVisible, category, showOnMain],
         );
         return result.insertId;
     }
-    await pool.query('UPDATE hp_faq SET question = ?, answer_html = ?, is_visible = ? WHERE id = ?', [question, answerHtml, isVisible, id]);
+    await pool.query('UPDATE hp_faq SET question = ?, answer_html = ?, is_visible = ?, category = ?, show_on_main = ? WHERE id = ?', [question, answerHtml, isVisible, category, showOnMain, id]);
     return id;
 };
 
@@ -123,20 +188,52 @@ Homepage.deletePopup = id => pool.query('DELETE FROM hp_popup WHERE id = ?', [id
 
 // ── 안내 페이지 ──
 Homepage.listPages = async () => {
-    const [rows] = await pool.query('SELECT slug, title, updated_at FROM hp_page ORDER BY slug');
+    const [rows] = await pool.query("SELECT slug, title, DATE_FORMAT(effective_date, '%Y-%m-%d') AS effective_date, version, updated_at FROM hp_page ORDER BY slug");
     return rows;
 };
 
 Homepage.getPage = async slug => {
-    const [rows] = await pool.query('SELECT slug, title, body_html, updated_at FROM hp_page WHERE slug = ?', [slug]);
+    const [rows] = await pool.query("SELECT slug, title, body_html, DATE_FORMAT(effective_date, '%Y-%m-%d') AS effective_date, version, updated_at FROM hp_page WHERE slug = ?", [slug]);
     return rows[0];
 };
 
-Homepage.savePage = (slug, title, bodyHtml, mbNo) =>
-    pool.query(
-        'INSERT INTO hp_page (slug, title, body_html, updated_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE title = VALUES(title), body_html = VALUES(body_html), updated_by = VALUES(updated_by)',
-        [slug, title, bodyHtml, mbNo],
+// 저장 = 지금 본문을 버전 기록(hp_page_version)에 옮기고 새 본문·버전+1(시안 19 '바꾸기 전 버전도 남아요')
+Homepage.savePage = async (slug, title, bodyHtml, mbNo, effectiveDate = null) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const [[cur]] = await conn.query('SELECT title, body_html, effective_date, version, updated_by, updated_at FROM hp_page WHERE slug = ? FOR UPDATE', [slug]);
+        if (cur) {
+            await conn.query(
+                'INSERT INTO hp_page_version (slug, version, title, body_html, effective_date, saved_by, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [slug, cur.version, cur.title, cur.body_html, cur.effective_date, cur.updated_by, cur.updated_at],
+            );
+            await conn.query('UPDATE hp_page SET title = ?, body_html = ?, effective_date = ?, version = version + 1, updated_by = ? WHERE slug = ?', [title, bodyHtml, effectiveDate, mbNo, slug]);
+        } else {
+            await conn.query('INSERT INTO hp_page (slug, title, body_html, effective_date, version, updated_by) VALUES (?, ?, ?, ?, 1, ?)', [slug, title, bodyHtml, effectiveDate, mbNo]);
+        }
+        await conn.commit();
+    } catch (error) {
+        await conn.rollback();
+        throw error;
+    } finally {
+        conn.release();
+    }
+};
+
+Homepage.listPageVersions = async slug => {
+    const [rows] = await pool.query(
+        `SELECT v.id, v.version, v.title, DATE_FORMAT(v.effective_date, '%Y-%m-%d') AS effective_date, v.saved_at, u.user_name AS saved_by_name
+         FROM hp_page_version v LEFT JOIN lk_user u ON u.mb_no = v.saved_by WHERE v.slug = ? ORDER BY v.version DESC LIMIT 50`,
+        [slug],
     );
+    return rows;
+};
+
+Homepage.getPageVersion = async (slug, id) => {
+    const [rows] = await pool.query("SELECT id, version, title, body_html, DATE_FORMAT(effective_date, '%Y-%m-%d') AS effective_date FROM hp_page_version WHERE slug = ? AND id = ?", [slug, id]);
+    return rows[0];
+};
 
 // ── 문의 ──
 const INQUIRY_COLUMNS = 'id, kind, name, phone, company, email, category, contact_method, body, status, admin_memo, created_at';

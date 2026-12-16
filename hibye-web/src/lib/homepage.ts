@@ -24,7 +24,8 @@ export type PostRow = {
     is_visible: number;
     created_at: string;
 };
-export type FaqRow = { id: number; question: string; answer_html: string; sort_order: number; is_visible: number };
+export type FaqRow = { id: number; question: string; answer_html: string; category: string | null; show_on_main: number; sort_order: number; is_visible: number };
+export const MAX_MAIN_FAQS = 5; // 메인 페이지 노출 최대(서버와 같음)
 export type PopupRow = {
     id: number;
     title: string;
@@ -37,7 +38,9 @@ export type PopupRow = {
     width: number;
     is_visible: number;
 };
-export type PageRow = { slug: string; title: string; body_html?: string; updated_at: string };
+export type PageRow = { slug: string; title: string; body_html?: string; updated_at: string; effective_date?: string | null; version?: number };
+// 안내 페이지 이전 버전(저장할 때마다 보관 — 시안 19)
+export type PageVersion = { id: number; version: number; title: string; effective_date: string | null; saved_at: string | null; saved_by_name: string | null };
 export type InquiryRow = {
     id: number;
     kind: keyof typeof INQUIRY_KIND_LABEL;

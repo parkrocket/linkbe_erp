@@ -12,6 +12,8 @@ const attachments = (req, res, next) =>
 // /api/public/homepage/* — 로그인 없음 (requireAuth의 PUBLIC_PREFIXES '/public/')
 router.get('/posts/:board', ctrl.listPosts);
 router.get('/posts/:board/:id', ctrl.getPost);
+router.post('/posts/:board/:id/view', ctrl.addView);
+router.get('/posts/:board/:id/files/:fileId', ctrl.getPostFile);
 router.get('/faqs', ctrl.listFaqs);
 router.get('/popups', ctrl.listPopups);
 router.get('/pages/:slug', ctrl.getPage);
