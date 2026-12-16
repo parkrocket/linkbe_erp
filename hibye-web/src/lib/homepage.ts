@@ -4,7 +4,7 @@ import { kstDate, kstTime } from './schedule';
 export type Board = 'notice' | 'portfolio';
 export const BOARD_LABEL: Record<Board, string> = { notice: '공지사항', portfolio: '포트폴리오' };
 
-export const INQUIRY_KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청' } as const;
+export const INQUIRY_KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담' } as const; // quick: linkbe.kr 새 디자인 '빠른 상담'(12-16)
 export const INQUIRY_STATUS_LABEL = { new: '신규', in_progress: '처리 중', done: '완료' } as const;
 export const INQUIRY_CATEGORY_LABEL: Record<string, string> = { homepage: '홈페이지', design: '디자인', blog: '블로그 디자인' };
 export const CONTACT_METHOD_LABEL: Record<string, string> = { email: '이메일 회신', phone: '전화 연락' };

@@ -2,7 +2,7 @@
 const Search = require('../models/searchModel');
 const { can } = require('../utils/permissions');
 
-const INQUIRY_KIND = { qna: '1:1 문의', estimate: '견적 요청' };
+const INQUIRY_KIND = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담' };
 const INQUIRY_STATUS = { new: '신규', in_progress: '처리 중', done: '완료' };
 const ORDER_STATUS = { pending: '결제 대기', awaiting_deposit: '입금 대기', paid: '입금 완료', completed: '완료', cancelled: '취소' };
 const CLIENT_KIND = { client: '업체', own: '링크비' };

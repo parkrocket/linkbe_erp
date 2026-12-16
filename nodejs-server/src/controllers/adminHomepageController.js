@@ -279,7 +279,7 @@ exports.restorePageVersion = handle(async (req, res) => {
 exports.summary = handle(async (req, res) => res.json({ newInquiries: await Homepage.newInquiryCount() }));
 
 exports.listInquiries = handle(async (req, res) => {
-    const kind = ['qna', 'estimate'].includes(req.query.kind) ? req.query.kind : null;
+    const kind = ['qna', 'estimate', 'quick'].includes(req.query.kind) ? req.query.kind : null;
     const status = STATUSES.includes(req.query.status) ? req.query.status : null;
     // 담당자: 'none' 미배정 · 'me' 나 · 직원 번호 / 기간: 7·30·90일(없으면 전체)
     const me = req.query.assignee === 'me' ? await actorNo(req) : null;

@@ -1,5 +1,6 @@
 // 홈페이지 1:1 문의·견적 요청 검증 — 공개 양식이라 서버에서 최종 확인 (화면 검사와 같은 규칙)
-const KINDS = ['qna', 'estimate'];
+// quick: 새 linkbe.kr '온라인 빠른 상담'(12-16) — 이메일 선택, 프로젝트 유형·예산은 화면이 본문 앞에 적어 보냄
+const KINDS = ['qna', 'estimate', 'quick'];
 const CATEGORIES = ['homepage', 'design', 'blog']; // 현재 견적 양식의 제작 분류(홈페이지·디자인·블로그 디자인)
 const CONTACT_METHODS = ['email', 'phone'];
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

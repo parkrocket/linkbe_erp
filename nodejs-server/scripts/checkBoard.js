@@ -150,6 +150,12 @@ const notice = { title: '오픈 안내', bodyHtml: '<p>x</p>' };
     assert.strictEqual((await call(ctrl.addInquiryMessage, { params: { id: '5' }, body: { kind: 'sms', body: 'x' } })).code, 400);
     assert.deepStrictEqual(statuses, ['in_progress', 'done']);
 
+    // 빠른 상담(quick, 새 linkbe.kr 12-16): 이메일 선택·분류 없음, 쓰면 형식 검사
+    const { validateInquiry } = require('../src/utils/inquiryValidation');
+    const quick = { name: '홍', phone: '010-1234-5678', company: '링크비', body: '[프로젝트 유형] 리뉴얼', agree: true };
+    assert.deepStrictEqual([validateInquiry(quick, 'quick').value.email, validateInquiry(quick, 'quick').value.category], ['', null]);
+    assert.strictEqual(validateInquiry({ ...quick, email: 'x' }, 'quick').error, 'Invalid email');
+
     console.log('checkBoard: 모든 점검 통과');
     process.exit(0);
 })().catch(e => {
