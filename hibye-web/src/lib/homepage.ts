@@ -4,7 +4,8 @@ import { kstDate, kstTime } from './schedule';
 export type Board = 'notice' | 'portfolio';
 export const BOARD_LABEL: Record<Board, string> = { notice: '공지사항', portfolio: '포트폴리오' };
 
-export const INQUIRY_KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담', report: '개선안 리포트' } as const; // quick: linkbe.kr 새 디자인 '빠른 상담'(12-16)
+// quick: linkbe.kr 새 디자인 '빠른 상담'(12-16), check: 무료 점검 결과 화면에서 낸 상담(점검 결과가 함께 옴 — 시안 15-3)
+export const INQUIRY_KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담', report: '개선안 리포트', check: '무료 점검' } as const;
 export const INQUIRY_STATUS_LABEL = { new: '신규', in_progress: '처리 중', done: '완료' } as const;
 export const INQUIRY_CATEGORY_LABEL: Record<string, string> = { homepage: '홈페이지', design: '디자인', blog: '블로그 디자인' };
 export const CONTACT_METHOD_LABEL: Record<string, string> = { email: '이메일 회신', phone: '전화 연락' };
@@ -56,6 +57,24 @@ export type InquiryRow = {
     admin_memo?: string | null;
     assignee?: number | null; // 담당자 직원 번호(시안 15)
     assignee_name?: string | null;
+    check_urgent?: number | null; // 목록: 무료 점검 '시급'(미흡) 항목 수
+    check?: InquiryCheck | null; // 상세: 무료 점검 결과 요약
+};
+// 무료 점검 결과 요약(서버 sanitizeCheck와 같은 모양) — 고객 브라우저가 보낸 값이라 글자로만 표시
+export type InquiryCheckStatus = 'good' | 'warn' | 'bad';
+export type InquiryCheck = {
+    url: string;
+    host: string;
+    total: number;
+    grade: 'A' | 'B' | 'C' | 'D' | 'F';
+    scores: { seo: number | null; aeo: number | null; geo: number | null; entity: number | null; speed: number | null };
+    counts: Record<InquiryCheckStatus, number>;
+    blocking: number;
+    via: string | null;
+    checkedAt: string | null;
+    top: string[];
+    bots: { name: string; company: string; allowed: boolean; scored: boolean }[];
+    items: { label: string; status: InquiryCheckStatus }[];
 };
 export type InquiryFile = { id: number; name: string; mime: string; size: number };
 

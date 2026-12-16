@@ -12,12 +12,16 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FIELD, PillTabs, TABLE_CARD, TBODY, THEAD } from '@/components/ui/ListParts';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CONTACT_METHOD_LABEL, INQUIRY_CATEGORY_LABEL, INQUIRY_KIND_LABEL, INQUIRY_STATUS_LABEL, type InquiryFile, type InquiryRow, type InquiryStatus } from '@/lib/homepage';
+import { InquiryCheckPanel } from './InquiryCheckPanel';
 import { useOpenParam } from './useOpenParam';
 import { Pager } from './Pager';
 import { useCanEdit } from '@/components/ui/CanEdit';
 import { toast } from '@/components/ui/Feedback';
 import { apiFetch, ApiError } from '@/lib/api';
 import { homepageErrorMessage, inquiryFileUrl } from './homepageApi';
+
+// 종류 배지 색(시안 15-3: 무료 점검 초록·프로젝트 상담 파랑, 나머지는 글자만)
+const KIND_TONE: Partial<Record<InquiryRow['kind'], BadgeTone>> = { check: 'approved', quick: 'info' };
 
 const STATUS_TONE: Record<InquiryStatus, BadgeTone> = {
     new: 'info',
@@ -128,7 +132,7 @@ export function InquiriesPanel() {
                                             <td className="w-20">
                                                 <Badge tone={STATUS_TONE[r.status]}>{INQUIRY_STATUS_LABEL[r.status]}</Badge>
                                             </td>
-                                            <td className="w-28 whitespace-nowrap text-muted">{INQUIRY_KIND_LABEL[r.kind]}</td>
+                                            <td className="w-28 whitespace-nowrap text-muted">{KIND_TONE[r.kind] ? <Badge tone={KIND_TONE[r.kind]!}>{INQUIRY_KIND_LABEL[r.kind]}</Badge> : INQUIRY_KIND_LABEL[r.kind]}</td>
                                             <td>
                                                 <button
                                                     type="button"
@@ -138,6 +142,8 @@ export function InquiriesPanel() {
                                                     {r.company} / {r.name}
                                                 </button>
                                                 {r.category && <span className="ml-2 text-xs text-faint">{INQUIRY_CATEGORY_LABEL[r.category] ?? r.category}</span>}
+                                                {/* 무료 점검 결과의 '시급'(미흡) 항목 수 — 시안 15-3 */}
+                                                {!!r.check_urgent && <span className="ml-2 text-xs font-semibold text-rejected-fg">시급 {r.check_urgent}</span>}
                                             </td>
                                             <td className="w-24 whitespace-nowrap text-muted">{r.assignee_name ?? '—'}</td>
                                             <td className="w-36 whitespace-nowrap tabular-nums text-muted">{WHEN.format(new Date(r.created_at))}</td>
@@ -235,6 +241,12 @@ function InquiryDetail({ inquiry, users, files, messages, onSaved }: { inquiry: 
                   ['연락 수단', CONTACT_METHOD_LABEL[inquiry.contact_method ?? ''] ?? '-'],
               ] as [string, React.ReactNode][])
             : []),
+        ...(inquiry.check
+            ? ([
+                  ['사이트', inquiry.check.url],
+                  ['동의', '개인정보 수집 · 이용(점검 결과 함께 전달)'],
+              ] as [string, React.ReactNode][])
+            : []),
     ];
 
     return (
@@ -247,7 +259,10 @@ function InquiryDetail({ inquiry, users, files, messages, onSaved }: { inquiry: 
                 <p className="mt-2 text-xl font-bold break-words">
                     {inquiry.company} / {inquiry.name}
                 </p>
-                <p className="mt-1 text-xs text-faint">{new Date(inquiry.created_at).toLocaleString('ko-KR')}</p>
+                <p className="mt-1 text-xs text-faint">
+                    {new Date(inquiry.created_at).toLocaleString('ko-KR')}
+                    {inquiry.check?.via && ` · 무료 점검 결과 → '${inquiry.check.via}'`}
+                </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 font-medium">
@@ -280,6 +295,8 @@ function InquiryDetail({ inquiry, users, files, messages, onSaved }: { inquiry: 
                     </div>
                 ))}
             </dl>
+
+            {inquiry.check && <InquiryCheckPanel check={inquiry.check} />}
 
             <section aria-label="대화" className="flex flex-col gap-2">
                 <p className="text-muted">대화</p>

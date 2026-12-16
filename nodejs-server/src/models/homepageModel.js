@@ -236,13 +236,14 @@ Homepage.getPageVersion = async (slug, id) => {
 };
 
 // ── 문의 ──
-const INQUIRY_COLUMNS = 'id, kind, name, phone, company, email, category, contact_method, body, status, admin_memo, assignee, created_at';
+const INQUIRY_COLUMNS = 'id, kind, name, phone, company, email, category, contact_method, body, check_json, status, admin_memo, assignee, created_at';
 
 // conn: 첨부와 함께 저장하는 트랜잭션 연결(없으면 pool)
-Homepage.createInquiry = async ({ kind, name, phone, company, email, category, contactMethod, body, ip }, conn = pool) => {
+// check: 무료 점검 결과 요약(검사·정리된 객체, kind 'check'만) → check_json
+Homepage.createInquiry = async ({ kind, name, phone, company, email, category, contactMethod, body, check = null, ip }, conn = pool) => {
     const [result] = await conn.query(
-        'INSERT INTO hp_inquiry (kind, name, phone, company, email, category, contact_method, body, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [kind, name, phone, company, email, category, contactMethod, body, ip],
+        'INSERT INTO hp_inquiry (kind, name, phone, company, email, category, contact_method, body, check_json, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [kind, name, phone, company, email, category, contactMethod, body, check ? JSON.stringify(check) : null, ip],
     );
     return result.insertId;
 };
@@ -307,7 +308,8 @@ Homepage.listInquiries = async ({ kind = null, status = null, assignee = null, d
     const params = [...(kind ? [kind] : []), ...(status ? [status] : []), ...(assignee && assignee !== 'none' ? [assignee] : []), ...(days ? [days] : [])];
     // 목록은 본문 제외 (개인정보 최소)
     const [rows] = await pool.query(
-        `SELECT i.id, i.kind, i.name, i.company, i.category, i.status, i.created_at, i.assignee, u.user_name AS assignee_name
+        `SELECT i.id, i.kind, i.name, i.company, i.category, i.status, i.created_at, i.assignee, u.user_name AS assignee_name,
+                CAST(JSON_EXTRACT(i.check_json, '$.counts.bad') AS UNSIGNED) AS check_urgent
          FROM hp_inquiry i LEFT JOIN lk_user u ON u.mb_no = i.assignee${where} ORDER BY i.id DESC LIMIT ? OFFSET ?`,
         [...params, size, (page - 1) * size],
     );

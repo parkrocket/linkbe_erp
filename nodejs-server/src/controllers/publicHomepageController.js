@@ -12,7 +12,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MIN_FILL_MS = 3000; // 이보다 빨리 제출하면 봇으로 봄
 const RATE_WINDOW_MIN = 10;
 const RATE_MAX = 5;
-const KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담', report: '개선안 리포트' };
+const KIND_LABEL = { qna: '1:1 문의', estimate: '견적 요청', quick: '프로젝트 상담', report: '개선안 리포트', check: '무료 점검' };
 
 // 회사 홈페이지(linkbe.kr) 공개 API — 로그인 없음, 읽기 전용(+ 문의 접수)
 // 숨김 글·기간 밖 팝업·비공개 파일은 절대 내보내지 않음

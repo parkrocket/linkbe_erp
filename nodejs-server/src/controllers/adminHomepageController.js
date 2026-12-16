@@ -279,7 +279,7 @@ exports.restorePageVersion = handle(async (req, res) => {
 exports.summary = handle(async (req, res) => res.json({ newInquiries: await Homepage.newInquiryCount() }));
 
 exports.listInquiries = handle(async (req, res) => {
-    const kind = ['qna', 'estimate', 'quick', 'report'].includes(req.query.kind) ? req.query.kind : null;
+    const kind = ['qna', 'estimate', 'quick', 'report', 'check'].includes(req.query.kind) ? req.query.kind : null;
     const status = STATUSES.includes(req.query.status) ? req.query.status : null;
     // 담당자: 'none' 미배정 · 'me' 나 · 직원 번호 / 기간: 7·30·90일(없으면 전체)
     const me = req.query.assignee === 'me' ? await actorNo(req) : null;
@@ -312,7 +312,15 @@ exports.getInquiry = handle(async (req, res) => {
     if (!inquiry) return fail(res, 404, 'Not found');
     const files = await Homepage.listFiles('inquiry', id);
     const messages = await Homepage.listMessages(id);
-    res.json({ inquiry, messages, files: files.map(f => ({ id: f.id, name: f.original_name, mime: f.mime, size: f.size })) });
+    // 무료 점검 결과(시안 15-3) — 저장 때 검사·정리한 JSON. 깨져 있으면 없는 것으로
+    const { check_json: checkJson, ...rest } = inquiry;
+    let check = null;
+    try {
+        check = checkJson ? JSON.parse(checkJson) : null;
+    } catch {
+        check = null;
+    }
+    res.json({ inquiry: { ...rest, check }, messages, files: files.map(f => ({ id: f.id, name: f.original_name, mime: f.mime, size: f.size })) });
 });
 
 // 답변·내부 메모(시안 15-1) — 답변은 고객 이메일로 먼저 보내고, 보낸 뒤에만 기록(못 보내면 502 — 기록 없음)

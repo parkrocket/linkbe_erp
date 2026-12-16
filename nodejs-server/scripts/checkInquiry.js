@@ -52,7 +52,34 @@ const reset = () => ((saved = undefined), (notices = []), (recent = 0), (failSav
         category: null,
         contactMethod: null,
         body: '문의합니다',
+        check: null,
     });
+
+    // ── 무료 점검 결과로 상담(check) — 점검 요약을 정해진 칸만 남겨 저장, 없거나 깨지면 거절 ──
+    const snap = {
+        url: 'https://example.co.kr/',
+        host: 'example.co.kr',
+        total: 57,
+        grade: 'C',
+        scores: { seo: 78, aeo: 34, geo: 58, entity: 41, speed: 90 },
+        counts: { good: 30, warn: 6, bad: 2 },
+        blocking: 4,
+        via: 'AI 운영 상담',
+        top: ['AI 로봇 차단 해제'],
+        bots: [{ name: 'GPTBot', company: 'OpenAI', allowed: false, scored: true, evil: '<b>' }],
+        items: [{ label: '첫 화면 속도', status: 'bad' }, { label: 'x', status: 'weird' }],
+        extra: 'drop me',
+    };
+    const ok = validateInquiry({ ...qna, check: JSON.stringify(snap) }, 'check').value.check;
+    assert.strictEqual(ok.total, 57);
+    assert.strictEqual(ok.extra, undefined, '모르는 칸은 버림');
+    assert.deepStrictEqual(ok.bots, [{ name: 'GPTBot', company: 'OpenAI', allowed: false, scored: true }]);
+    assert.deepStrictEqual(ok.items, [{ label: '첫 화면 속도', status: 'bad' }], '모르는 상태는 버림');
+    assert.deepStrictEqual(validateInquiry(qna, 'check'), { error: 'Invalid check' }, '점검 결과 없으면 거절');
+    assert.deepStrictEqual(validateInquiry({ ...qna, check: '{broken' }, 'check'), { error: 'Invalid check' });
+    assert.deepStrictEqual(validateInquiry({ ...qna, check: JSON.stringify({ ...snap, url: 'javascript:alert(1)' }) }, 'check'), { error: 'Invalid check' });
+    assert.deepStrictEqual(validateInquiry({ ...qna, check: JSON.stringify({ ...snap, total: 101 }) }, 'check'), { error: 'Invalid check' });
+    assert.deepStrictEqual(validateInquiry({ ...qna, check: 'a'.repeat(17000) }, 'check'), { error: 'Invalid check' }, '16KB 넘으면 거절');
     // 견적: 이메일 선택, 분류 필수, 연락 수단 선택
     // 줄바꿈: 브라우저는 CRLF로 보냄 → LF로 세서 화면(5000자)과 같은 기준, 저장도 LF
     const lines = ('a'.repeat(99) + '\r\n').repeat(49) + 'a'.repeat(99); // LF 기준 4999자, CRLF 기준 5048자
