@@ -3,7 +3,7 @@
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApiData } from '@/components/dashboard/useApiData';
 import { Button } from '@/components/ui/Button';
 import { useCanEdit } from '@/components/ui/CanEdit';
@@ -103,10 +103,11 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
     };
 
     // 다시 진단 — 지금 사이트를 새로 점검. 이미 고친 수정안이 있으면 덮어쓸지 물음
-    const diagnose = async () => {
-        if (dirty && !(await confirmDelete({ title: '저장하지 않은 내용이 있어요. 다시 진단할까요?', note: '진단 뒤 화면을 새로 불러와 저장 안 한 내용은 사라져요.', okLabel: '다시 진단', tone: 'primary' }))) return;
+    // auto: 초안이 없는 리포트를 열었을 때 화면이 알아서 — 확인 없이
+    const diagnose = async (auto = false) => {
+        if (!auto && dirty && !(await confirmDelete({ title: '저장하지 않은 내용이 있어요. 다시 진단할까요?', note: '진단 뒤 화면을 새로 불러와 저장 안 한 내용은 사라져요.', okLabel: '다시 진단', tone: 'primary' }))) return;
         const hasItems = form.draft.items.length > 0;
-        const replace = !hasItems || (await confirmDelete({ title: '수정안도 새 진단으로 다시 만들까요?', note: '취소하면 진단 결과만 바꾸고 지금 수정안은 그대로 둬요.', okLabel: '다시 만들기', tone: 'primary' }));
+        const replace = auto || !hasItems || (await confirmDelete({ title: '수정안도 새 진단으로 다시 만들까요?', note: '취소하면 진단 결과만 바꾸고 지금 수정안은 그대로 둬요.', okLabel: '다시 만들기', tone: 'primary' }));
         setBusy('diagnose');
         setError('');
         try {
@@ -119,13 +120,22 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
             const f = { ...toForm(next), assignee: form.assignee, reviewer: form.reviewer };
             setForm(f);
             setSaved(JSON.stringify(toForm(next)));
-            toast('다시 진단했어요.');
+            toast(auto ? '진단 결과로 수정안 초안을 채웠어요.' : '다시 진단했어요.');
             router.refresh();
         } catch (e) {
             setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
         }
         setBusy('');
     };
+
+    // 초안이 아직 없으면(신청 직후 자동 초안이 실패했거나 예전 신청) 열자마자 한 번 진단해 채움
+    const autoRan = useRef(false);
+    useEffect(() => {
+        if (autoRan.current || report.draft || !canEdit) return;
+        autoRan.current = true;
+        void diagnose(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면을 열 때 한 번만
+    }, []);
 
     // PDF 미리보기 — 고객이 받을 화면(linkbe.kr/report/<토큰>)을 새 창으로. 팝업 차단을 피하려고 창을 먼저 열고 주소를 넣음
     const preview = async () => {
@@ -265,7 +275,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                                 무료 진단 결과 {c?.via === '다시 진단' ? '(다시 진단)' : '(자동 불러옴)'}
                             </h2>
                             {canEdit && (
-                                <button type="button" onClick={diagnose} disabled={busy !== ''} className="text-[13px] font-semibold text-primary hover:underline disabled:opacity-50">
+                                <button type="button" onClick={() => diagnose()} disabled={busy !== ''} className="text-[13px] font-semibold text-primary hover:underline disabled:opacity-50">
                                     {busy === 'diagnose' ? '진단 중… (최대 40초)' : '다시 진단'}
                                 </button>
                             )}
@@ -299,7 +309,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                             )}
                         </div>
                         {items.length === 0 ? (
-                            <p className="mt-3 text-sm text-muted">아직 수정안이 없어요.</p>
+                            <p className="mt-3 text-sm text-muted">{busy === 'diagnose' ? '사이트를 진단해 수정안 초안을 만드는 중이에요… (최대 40초)' : '아직 수정안이 없어요. 위의 다시 진단을 누르면 만들어요.'}</p>
                         ) : (
                             <div className="mt-4 overflow-x-auto">
                                 <table className="w-full min-w-[60rem] text-[13px]">

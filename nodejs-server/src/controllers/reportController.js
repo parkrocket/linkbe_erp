@@ -56,6 +56,7 @@ exports.create = handle(async (req, res) => {
         console.error('report slack notice failed:', error.message);
     }
     res.json({ ok: true });
+    autoDraft(id); // 기다리지 않음(안에서 오류를 모두 잡음)
 });
 
 // ── 관리 ──
@@ -125,33 +126,55 @@ exports.update = handle(async (req, res) => {
 
 // 다시 진단 — linkbe.kr 내부 경로로 점검 + 자동 초안. 결과·초안을 저장하고 돌려줌
 // keepDraft=1이면 초안은 그대로 두고 진단 결과만 바꿈(직원이 고친 내용 보호)
-exports.diagnose = handle(async (req, res) => {
-    const id = positiveInt(req.params.id);
-    const row = id && (await Report.find(id));
-    if (!row) return fail(res, 404, 'Not found');
+// 진단 실행 → { check, draft } 또는 { code, error }(422 사이트 못 읽음 · 502 진단 서버 연결 안 됨)
+const fetchDraft = async siteUrl => {
     let data;
     try {
         const r = await fetch(`${LINKBE_INTERNAL_URL}/api/report-draft`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: row.site_url }),
+            body: JSON.stringify({ url: siteUrl }),
             signal: AbortSignal.timeout(DRAFT_TIMEOUT_MS),
         });
         data = await r.json().catch(() => null);
-        if (!r.ok) return fail(res, 422, data?.error || 'Diagnose failed');
+        if (!r.ok) return { code: 422, error: data?.error || 'Diagnose failed' };
     } catch (error) {
         console.error('report diagnose failed:', error.message);
-        return fail(res, 502, 'Diagnose unavailable');
+        return { code: 502, error: 'Diagnose unavailable' };
     }
     const check = sanitizeCheck(JSON.stringify(data?.check ?? null));
     const draft = sanitizeDraft(data?.draft);
-    if (!check || !draft) return fail(res, 502, 'Diagnose unavailable');
+    return check && draft ? { check, draft } : { code: 502, error: 'Diagnose unavailable' };
+};
+exports.fetchDraft = fetchDraft;
+
+exports.diagnose = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const row = id && (await Report.find(id));
+    if (!row) return fail(res, 404, 'Not found');
+    const out = await exports.fetchDraft(row.site_url);
+    if (out.error) return fail(res, out.code, out.error);
+    const { check, draft } = out;
     const keep = req.body?.keepDraft === true && row.draft_json;
     const patch = { check, ...(keep ? {} : { draft }), ...(row.status === 'received' || row.status === 'diagnosing' ? { status: 'writing' } : {}) };
     await Report.update(id, patch);
     const fresh = await Report.find(id);
     res.json({ check, draft: keep ? parse(fresh.draft_json) : draft, status: fresh.status, updatedAt: fresh.updated_at });
 });
+
+// 신청 직후 자동 초안 — 응답을 보낸 뒤 뒤에서(고객은 기다리지 않음). 상태는 '접수' 그대로(담당자가 아직 안 봄)
+// 실패해도 그만 — 담당자가 작성 화면을 열면 초안이 없을 때 화면이 다시 진단함
+const autoDraft = async id => {
+    try {
+        const row = await Report.find(id);
+        if (!row || row.draft_json) return;
+        const out = await exports.fetchDraft(row.site_url);
+        if (out.error) return console.error(`report ${id} auto draft: ${out.error}`);
+        await Report.update(id, { check: out.check, draft: out.draft });
+    } catch (error) {
+        console.error(`report ${id} auto draft failed:`, error.message);
+    }
+};
 
 // 사이드바 배지(접수 건수)
 exports.summary = handle(async (req, res) => res.json({ received: await Report.receivedCount() }));

@@ -88,6 +88,24 @@ const form = { site: 'Example.co.kr/path', name: ' 홍길동 ', phone: '010-1234
     res = await call(ctrl.create, { body: { ...form, email: 'x' } });
     assert.deepStrictEqual([res.code, res.body], [400, { error: 'Invalid email' }]);
 
+    // ── 신청 직후 자동 초안(뒤에서) — 초안이 없을 때만, 상태는 접수 그대로 ──
+    const realFind = Report.find;
+    const realUpdate = Report.update;
+    let autoPatch = null;
+    Report.find = async () => ({ id: 9, site_url: 'https://example.co.kr/path', draft_json: null, status: 'received' });
+    Report.update = async (id, patch) => ((autoPatch = patch), true);
+    ctrl.fetchDraft = async url => (url === 'https://example.co.kr/path' ? { check: { total: 57 }, draft: { items: [{ label: 'a' }] } } : { code: 422, error: 'x' });
+    res = await call(ctrl.create, { body: form });
+    await new Promise(r => setTimeout(r, 20));
+    assert.deepStrictEqual(Object.keys(autoPatch).sort(), ['check', 'draft'], '초안·진단만 저장(상태 안 바꿈)');
+    autoPatch = null;
+    Report.find = async () => ({ id: 9, site_url: 'x', draft_json: '{}', status: 'writing' });
+    res = await call(ctrl.create, { body: form });
+    await new Promise(r => setTimeout(r, 20));
+    assert.strictEqual(autoPatch, null, '이미 초안 있으면 안 건드림');
+    Report.find = realFind;
+    Report.update = realUpdate;
+
     // ── 초안: 요약·채점 칸 ──
     const d2 = sanitizeDraft({ items: [], summary: { good: '잘함', leak: 5 }, scoring: { seo: 'x'.repeat(500) } });
     assert.deepStrictEqual(d2.summary, { good: '잘함', leak: '', risk: '' });
