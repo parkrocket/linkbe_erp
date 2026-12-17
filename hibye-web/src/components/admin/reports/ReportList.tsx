@@ -87,16 +87,16 @@ export function ReportList({ today }: { today: string }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight lg:text-[28px]">개선안 리포트</h1>
-                    <p className="mt-1.5 text-sm text-muted">무료 개선안 리포트 신청을 모아 보고 작성 · 발송을 관리해요. 신청하면 바로 접수되고, 신청자 정보는 고객 DB에 함께 쌓여요.</p>
+                    <p className="mt-1.5 hidden text-sm text-muted lg:block">무료 개선안 리포트 신청을 모아 보고 작성 · 발송을 관리해요. 신청하면 바로 접수되고, 신청자 정보는 고객 DB에 함께 쌓여요.</p>
                 </div>
-                <Button variant="secondary" onClick={download} disabled={downloading}>
+                <Button variant="secondary" className="max-lg:hidden" onClick={download} disabled={downloading}>
                     {downloading ? '준비 중…' : '엑셀 다운로드'}
                 </Button>
             </div>
 
             <PillTabs label="상태" items={tabs} value={tab} onChange={change(setTab)} />
 
-            <div className="flex flex-wrap gap-2">
+            <div className="hidden flex-wrap gap-2 lg:flex">
                 <input type="search" aria-label="검색" placeholder="사이트 · 회사명 · 신청번호 검색" className={`${PILL} w-full sm:w-56`} value={qInput} onChange={e => setQInput(e.target.value)} />
                 <select aria-label="담당자" className={PILL} value={assignee} onChange={e => change(setAssignee)(e.target.value)}>
                     <option value="">담당자: 전체</option>
@@ -121,7 +121,33 @@ export function ReportList({ today }: { today: string }) {
                 </select>
             </div>
 
-            <div className={TABLE_CARD}>
+            {/* 모바일(시안 관리자모바일 — 개선안 리포트): 카드 목록. 표는 PC에서만 */}
+            {data && data.rows.length > 0 && (
+                <ul className="flex flex-col gap-3 lg:hidden">
+                    {data.rows.map(r => {
+                        const dl = deadlineCell(r, today);
+                        return (
+                            <li key={r.id}>
+                                <Link href={`/admin/reports/${r.id}`} className="block rounded-(--radius-card) border border-transparent bg-white p-4 hover:border-primary focus-visible:border-primary focus-visible:outline-none">
+                                    <span className="flex items-center justify-between gap-2">
+                                        <b className="truncate text-base">{r.host}</b>
+                                        <Badge tone={REPORT_STATUS_TONE[r.status]}>{REPORT_STATUS_LABEL[r.status]}</Badge>
+                                    </span>
+                                    <span className="mt-1 block truncate text-[13px] text-muted">
+                                        {who(r)} · {r.code}
+                                    </span>
+                                    <span className="mt-2 flex items-center justify-between text-[13px]">
+                                        <span>담당 {r.assignee_name ?? '미배정'}</span>
+                                        <b className={`tabular-nums ${dl.urgent ? 'text-error' : ''}`}>{DONE.includes(r.status) ? dl.text : dl.text.replace(/^.*\((.*)\)$/, '$1')}</b>
+                                    </span>
+                                </Link>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            <div className={`${TABLE_CARD} ${data?.rows.length ? 'hidden lg:block' : ''}`}>
                 {state.status === 'loading' && <Skeleton className="h-48 w-full" />}
                 {state.status === 'error' && <ErrorState onRetry={reload} />}
                 {data &&
@@ -192,7 +218,7 @@ export function ReportList({ today }: { today: string }) {
                 </div>
             )}
 
-            <p className="self-start rounded-xl bg-pending-bg px-4 py-3 text-[13px] text-pending-fg">발송 마감은 신청일로부터 영업일 5일이에요. 마감 하루 전에는 담당자에게 Slack 알림이 가요.</p>
+            <p className="hidden self-start rounded-xl bg-pending-bg px-4 py-3 text-[13px] text-pending-fg lg:block">발송 마감은 신청일로부터 영업일로 세요(기본 5일, 사이트 설정 › 무료 점검 · 리포트에서 바꿔요). 마감 하루 전에는 담당자에게 Slack 알림이 가요.</p>
         </div>
     );
 }

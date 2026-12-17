@@ -147,7 +147,7 @@ function UserCard({ name, sub }: { name: string; sub: string }) {
 export function TopBar({ slack }: { slack?: ReactNode }) {
     const { open, setOpen } = useContext(DrawerContext);
     return (
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white px-4 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-white px-4 sm:gap-3 lg:px-8">
             <button
                 type="button"
                 aria-label="메뉴 열기"
@@ -167,7 +167,7 @@ export function TopBar({ slack }: { slack?: ReactNode }) {
             </Suspense>
             <div className="flex-1" />
             {slack}
-            <Link href="/vaca" className="rounded-full bg-primary px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <Link href="/vaca" className="shrink-0 rounded-full bg-primary px-3 py-2 text-sm whitespace-nowrap sm:px-3.5 lg:px-[18px] lg:py-2.5 font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 근태 신청
             </Link>
             {/* 알림 버튼은 화면 이동 때 건수를 다시 받으려고 usePathname → Suspense 안 */}

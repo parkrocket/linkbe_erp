@@ -83,7 +83,7 @@ export function navFor(p: Perms): NavGroup[] {
         {
             title: '설정',
             items: pick([
-                [can(p, 'site'), { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/site/integrations', label: '연동' }, { href: '/admin/blocked-ips', label: '보안' }] }],
+                [can(p, 'site'), { href: '/admin/site', label: '사이트 설정', tabs: [{ href: '/admin/site', label: '회사 정보·검색 노출' }, { href: '/admin/site/report', label: '무료 점검 · 리포트' }, { href: '/admin/site/integrations', label: '연동' }, { href: '/admin/blocked-ips', label: '보안' }] }],
                 [
                     can(p, 'workSettings'),
                     {

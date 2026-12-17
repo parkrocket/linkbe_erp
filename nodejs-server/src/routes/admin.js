@@ -16,7 +16,7 @@ router.get('/users/:mbNo', staff, admin.getUser);
 router.post('/users/:mbNo/profile', requireMenu('members'), admin.updateProfile);
 router.post('/users/:mbNo/status', requireAnyMenu(['members', 'pending'], 'edit'), admin.changeStatus); // 단계별 확인은 컨트롤러
 router.delete('/users/:mbNo', requireMenu('pending'), admin.deleteApplicant);
-router.use(['/blocked-ips', '/site-settings', '/login-protect', '/integrations'], requireMenu('site'));
+router.use(['/blocked-ips', '/site-settings', '/report-settings', '/login-protect', '/integrations'], requireMenu('site'));
 router.use('/balances', requireMenu('balances'));
 router.use('/leaves', requireMenu('leaves'));
 router.use('/org', requireMenu('org'));
@@ -41,6 +41,8 @@ router.get('/audit', requireAdmin, require('../controllers/auditController').lis
 const siteSetting = require('../controllers/siteSettingController');
 router.get('/site-settings', siteSetting.get);
 router.post('/site-settings', siteSetting.save);
+router.get('/report-settings', siteSetting.getReport); // 무료 점검 · 리포트
+router.post('/report-settings', siteSetting.saveReport);
 // 로그인 보호(실패 자동 차단·새 기기 알림) 설정
 const loginProtect = require('../controllers/loginProtectController');
 router.get('/login-protect', loginProtect.get);

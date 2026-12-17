@@ -35,7 +35,7 @@ export function NotificationBell() {
             알림{count > 0 && <span className="tabular-nums"> {count > 99 ? '99+' : count}</span>}
         </>
     );
-    const cls = `items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary ${
+    const cls = `shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 sm:px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary ${
         count > 0 ? 'border-primary/40 text-primary hover:bg-primary-soft' : 'border-line-strong text-ink hover:bg-surface'
     }`;
 

@@ -178,8 +178,27 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
     const shownItems = allRows ? items : items.slice(0, SHOW_ROWS);
     const c = r.check;
 
+    // 모바일에서 바로 저장(상태·담당자만) — PC에서 고치던 다른 칸은 그대로 둠
+    const quickSave = async (patch: Partial<Pick<Form, 'status' | 'assignee'>>) => {
+        setBusy('save');
+        setError('');
+        try {
+            const res = await apiFetch<{ updatedAt: string }>(`/api/admin/reports/${r.id}`, { method: 'POST', body: { ...patch, updatedAt: r.updated_at } });
+            setR(x => ({ ...x, ...patch, updated_at: res.updatedAt, assignee_name: 'assignee' in patch ? (users.find(u => u.mb_no === patch.assignee)?.user_name ?? null) : x.assignee_name }));
+            setForm(f => ({ ...f, ...patch }));
+            setSaved(prev => JSON.stringify({ ...JSON.parse(prev), ...patch }));
+            toast('저장했어요.');
+            router.refresh();
+        } catch (e) {
+            setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
+        }
+        setBusy('');
+    };
+
     return (
-        <div className="flex flex-col gap-4 lg:gap-5">
+        <>
+            <MobileReport r={r} form={form} users={users} late={late} deadlineText={deadlineText} canEdit={canEdit} busy={busy !== ''} error={error} onSave={quickSave} />
+        <div className="hidden flex-col gap-4 lg:flex lg:gap-5">
             <Link href="/admin/reports" className="inline-flex items-center gap-1 self-start text-[13px] text-muted hover:text-ink">
                 <ArrowLeft aria-hidden className="size-3.5" />
                 개선안 리포트
@@ -492,6 +511,127 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                 </div>
             </div>
         </div>
+        </>
+    );
+}
+
+// 모바일 상세(시안 관리자모바일 — 개선안 리포트 상세): 상태 확인·담당자 지정만. 작성·검수·발송은 PC
+function MobileReport({
+    r,
+    form,
+    users,
+    late,
+    deadlineText,
+    canEdit,
+    busy,
+    error,
+    onSave,
+}: {
+    r: ReportDetail;
+    form: Form;
+    users: User[];
+    late: boolean;
+    deadlineText: string;
+    canEdit: boolean;
+    busy: boolean;
+    error: string;
+    onSave: (patch: Partial<Pick<Form, 'status' | 'assignee'>>) => void;
+}) {
+    const [picking, setPicking] = useState(false);
+    const current = REPORT_STEPS.findIndex(s => s.status === form.status);
+    const openAssignee = () => {
+        const el = document.getElementById('rpm-assignee') as HTMLSelectElement | null;
+        el?.focus();
+        try {
+            el?.showPicker();
+        } catch {
+            // 지원하지 않으면 초점만
+        }
+    };
+    const CARD_M = 'rounded-(--radius-card) bg-white p-4';
+    return (
+        <div className="flex flex-col gap-3 lg:hidden">
+            {/* 담당자 지정 — 선택 칸 목록을 바로 엶(못 여는 브라우저면 선택 칸으로 이동) */}
+            <Link href="/admin/reports" className="inline-flex items-center gap-1.5 self-start text-lg font-bold">
+                <ArrowLeft aria-hidden className="size-5" />
+                {r.code}
+            </Link>
+            {error && (
+                <p role="alert" className="rounded-lg bg-rejected-bg px-3 py-2.5 text-sm text-rejected-fg">
+                    {error}
+                </p>
+            )}
+            <section className={CARD_M}>
+                <h2 className="text-lg font-bold break-all">{r.host}</h2>
+                <dl className="mt-3 flex flex-col gap-2.5 text-[13px]">
+                    <Row label="고객">{[r.company, r.name].filter(Boolean).join(' · ')}</Row>
+                    <Row label="신청 구분">무료 신청 · 마케팅 {r.marketing ? '동의' : '미동의'}</Row>
+                    <Row label="발송 마감">
+                        <span className={late ? 'text-rejected-fg' : ''}>{deadlineText}</span>
+                    </Row>
+                    <Row label="담당자">
+                        <UserSelect id="rpm-assignee" label="담당자" users={users} value={form.assignee} disabled={!canEdit || busy} onChange={v => onSave({ assignee: v })} />
+                    </Row>
+                </dl>
+            </section>
+            <section className={CARD_M} aria-labelledby="rpm-status">
+                <h2 id="rpm-status" className="text-[13px] font-semibold text-muted">
+                    진행 상태
+                </h2>
+                <ol className="mt-3 flex flex-col gap-2.5">
+                    {REPORT_STEPS.map((s, i) => {
+                        const done = i <= current;
+                        const dot = <span aria-hidden className={`size-3 shrink-0 rounded-full ${done ? 'bg-primary' : 'border-[1.5px] border-line-strong'}`} />;
+                        const body = (
+                            <>
+                                {dot}
+                                <span className={done ? 'font-semibold' : 'text-muted'}>{s.label}</span>
+                                {i === current && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">진행 중</span>}
+                            </>
+                        );
+                        return (
+                            <li key={s.status}>
+                                {picking ? (
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        aria-current={i === current ? 'step' : undefined}
+                                        onClick={() => (setPicking(false), i !== current && onSave({ status: s.status }))}
+                                        className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1 text-left text-sm hover:bg-surface"
+                                    >
+                                        {body}
+                                    </button>
+                                ) : (
+                                    <span aria-current={i === current ? 'step' : undefined} className="flex items-center gap-2.5 px-1 py-1 text-sm">
+                                        {body}
+                                    </span>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+                {picking && <p className="mt-2 text-xs text-muted">바꿀 단계를 눌러 주세요.</p>}
+            </section>
+            <section className={CARD_M} aria-labelledby="rpm-consult">
+                <h2 id="rpm-consult" className="text-[13px] font-semibold text-muted">
+                    상담 연결
+                </h2>
+                <dl className="mt-3 flex flex-col gap-2.5 text-[13px]">
+                    <Row label="일정">{r.consulted_at ? `${mmddTime(r.consulted_at)} 완료` : '고객 선택 대기'}</Row>
+                </dl>
+            </section>
+            <p className="px-1 text-xs text-muted">리포트 작성 · 검수 · 발송은 PC에서 해요. 모바일에서는 상태 확인과 담당자 지정만 할 수 있어요.</p>
+            {canEdit && (
+                <div className="grid grid-cols-2 gap-2">
+                    <Button variant="secondary" disabled={busy} onClick={() => setPicking(v => !v)}>
+                        {picking ? '취소' : '상태 바꾸기'}
+                    </Button>
+                    <Button disabled={busy} onClick={openAssignee}>
+                        담당자 지정
+                    </Button>
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -515,9 +655,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function UserSelect({ label, users, value, disabled, onChange }: { label: string; users: User[]; value: number | null; disabled: boolean; onChange: (v: number | null) => void }) {
+function UserSelect({ id, label, users, value, disabled, onChange }: { id?: string; label: string; users: User[]; value: number | null; disabled: boolean; onChange: (v: number | null) => void }) {
     return (
-        <select aria-label={label} disabled={disabled} className="rounded-lg border-0 bg-transparent py-0.5 text-right text-[13px] font-semibold text-primary" value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>
+        <select id={id} aria-label={label} disabled={disabled} className="rounded-lg border-0 bg-transparent py-0.5 text-right text-[13px] font-semibold text-primary" value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>
             <option value="">미배정</option>
             {users.map(u => (
                 <option key={u.mb_no} value={u.mb_no}>

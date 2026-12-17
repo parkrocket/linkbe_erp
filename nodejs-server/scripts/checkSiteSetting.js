@@ -79,7 +79,7 @@ const COMPANY = { name: ' 링크비 ', ceo: '조인호', bizNo: '347-47-00369', 
     // 깨진 JSON이 있어도 공개 API는 빈 값으로(사이트가 깨지지 않게)
     answer = async () => [[{ skey: 'company', value: '{broken' }]];
     res = await call(ctrl.publicSite, {});
-    assert.deepStrictEqual(res.body, { company: {}, seo: {} });
+    assert.deepStrictEqual(res.body, { company: {}, check: { reportOn: true, deadlineDays: 5, perDay: 30, cacheHours: 0 }, seo: {} });
 
     console.log('checkSiteSetting: 모든 점검 통과');
 })().catch(e => {

@@ -17,6 +17,9 @@ let recent = 0;
 Report.countRecentByIp = async () => recent;
 Report.create = async v => ((created = v), { id: 9, code: 'LB-RPT-20261217-0001', deadline: '2026-12-24' });
 const ctrl = require('../src/controllers/reportController');
+const RS = require('../src/utils/reportSettings');
+let rs = { ...RS.DEFAULTS };
+RS.get = async () => rs;
 
 const call = async (fn, req) => {
     const res = { code: 200, body: null, headersSent: false };
@@ -135,10 +138,42 @@ const form = { site: 'Example.co.kr/path', name: ' 홍길동 ', phone: '010-1234
         return r2;
     };
     res = await pub(TOK);
-    assert.deepStrictEqual(Object.keys(res.body.report).sort(), ['check', 'code', 'company', 'draft', 'host', 'sentAt', 'siteUrl'], '연락처·메모 없음');
+    assert.deepStrictEqual(Object.keys(res.body.report).sort(), ['check', 'code', 'company', 'contact', 'draft', 'host', 'sentAt', 'siteUrl'], '고객 연락처·메모 없음');
+    assert.deepStrictEqual(res.body.report.contact, { label: '링크비', lines: ['lkb@linkbe.kr', '02-1111-2222'] }, '대표 연락처(회사 정보 전화)');
     assert.strictEqual(res.headers['X-Robots-Tag'], 'noindex');
     assert.strictEqual((await pub('b'.repeat(32))).code, 404);
     assert.strictEqual((await pub('../x')).code, 404);
+
+    // ── 사이트 설정 › 무료 점검 · 리포트 ──
+    const good = { ...RS.DEFAULTS, show: { ...RS.DEFAULTS.show } };
+    assert.ok(RS.validate(good).value);
+    for (const bad of [{ contactMode: 'x' }, { email: 'nope' }, { senderName: 'a"<b>' }, { deadlineDays: 0 }, { checkPerDay: 0 }, { checkCacheHours: 200 }, { show: { name: true } }, { requestOn: 'yes' }])
+        assert.ok(RS.validate({ ...good, ...bad }).error, JSON.stringify(bad));
+    const company = { name: '링크비', email: 'lkb@linkbe.kr', tel: '02-1' };
+    const person = { user_name: '박지훈', user_id: 'park@linkbe.kr', user_phone: '010-9', position: '팀장' };
+    assert.deepStrictEqual(RS.contactFor(good, company, person), { label: '링크비', lines: ['lkb@linkbe.kr', '02-1'], email: 'lkb@linkbe.kr' }, '대표 모드');
+    const asg = { ...good, contactMode: 'assignee', show: { name: true, title: true, email: true, tel: false, mobile: true } };
+    assert.deepStrictEqual(RS.contactFor(asg, company, person), { label: '박지훈 팀장', lines: ['park@linkbe.kr', '010-9'], email: 'park@linkbe.kr' }, '담당자 모드');
+    assert.strictEqual(RS.contactFor(asg, company, null).label, '링크비', '담당자 없으면 대표');
+    // 신청 받기 끄면 403, 발송 기한은 설정값으로
+    rs = { ...RS.DEFAULTS, requestOn: false };
+    res = await call(ctrl.create, { body: form });
+    assert.deepStrictEqual([res.code, res.body], [403, { error: 'Report closed' }]);
+    rs = { ...RS.DEFAULTS, deadlineDays: 3 };
+    created = null;
+    res = await call(ctrl.create, { body: form });
+    assert.strictEqual(created.deadlineDays, 3);
+    // 담당자 모드 발송 — 보내는 이름·답장 주소·서명
+    rs = { ...asg, senderName: '링크비 AI팀' };
+    Report.contactPerson = async () => person;
+    mailer.sendMail = async m => mails.push(m);
+    mails.length = 0;
+    row = { ...row, assignee: 7 };
+    res = await call(ctrl.send, { ...adminReq, body: { updatedAt: row.updated_at } });
+    assert.strictEqual(res.code, 200);
+    assert.deepStrictEqual([mails[0].fromName, mails[0].replyTo], ['링크비 AI팀', 'park@linkbe.kr']);
+    assert.ok(mails[0].html.includes('링크비 AI팀') && mails[0].html.includes('park@linkbe.kr · 010-9'), '서명·담당자 연락처');
+    rs = { ...RS.DEFAULTS };
 
     // ── 마감 하루 전 알림 ──
     const { remindDeadlines } = require('../src/controllers/reportCron');

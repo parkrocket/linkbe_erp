@@ -18,11 +18,12 @@ const DETAIL_COLUMNS = `${LIST_COLUMNS}, r.phone, r.email, r.check_json, r.draft
 const FROM = 'FROM hp_report r LEFT JOIN lk_user ua ON ua.mb_no = r.assignee LEFT JOIN lk_user ur ON ur.mb_no = r.reviewer';
 
 // 신청번호 LB-RPT-YYYYMMDD-NNNN(그날 몇 번째) — 같은 번호가 나면(동시 신청) 다음 번호로 다시
-Report.create = async ({ siteUrl, host, name, phone, email, marketing, check, ip }) => {
+// deadlineDays: 사이트 설정 발송 기한(영업일, 기본 5)
+Report.create = async ({ siteUrl, host, name, phone, email, marketing, check, ip, deadlineDays = DEADLINE_DAYS }) => {
     const today = kstToday();
     const year = Number(today.slice(0, 4));
     const holidays = new Set((await Holiday.list(`${year}-01-01`, `${year + 1}-12-31`)).map(h => h.date));
-    const deadline = addBusinessDays(today, DEADLINE_DAYS, holidays);
+    const deadline = addBusinessDays(today, deadlineDays, holidays);
     const day = today.replaceAll('-', '');
     for (let attempt = 0; attempt < 5; attempt++) {
         const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM hp_report WHERE code LIKE ?', [`LB-RPT-${day}-%`]);
@@ -94,6 +95,13 @@ Report.update = async (id, patch, expectedUpdatedAt = null) => {
 // 발송 완료 — 다시 보내면 발송 시각만 새로(상담 연결 상태는 그대로)
 Report.markSent = async id => {
     await pool.query("UPDATE hp_report SET status = IF(status = 'consulted', 'consulted', 'sent'), sent_at = NOW() WHERE id = ?", [id]);
+};
+
+// 리포트·메일 연락처용 담당자(담당자 연락처 표시일 때) — 이름·이메일(아이디)·휴대폰·직급 이름
+Report.contactPerson = async mbNo => {
+    if (!mbNo) return null;
+    const [rows] = await pool.query("SELECT u.user_name, u.user_id, u.user_phone, p.name AS position FROM lk_user u LEFT JOIN lk_position p ON p.id = u.position_id WHERE u.mb_no = ? AND u.user_status = 'approved'", [mbNo]);
+    return rows[0] ?? null;
 };
 
 // 고객 보기 링크

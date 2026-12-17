@@ -5,7 +5,8 @@ const esc = v =>
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 
-// r = { name, host, total, potential, count, viewUrl, consultUrl, company: { name, ceo, bizNo, address, tel, email } }
+// r = { name, host, total, potential, count, viewUrl, consultUrl, company: { name, ceo, bizNo, address, tel, email },
+//       contact: { label, lines }(사이트 설정 — 대표 또는 담당자 연락처), senderName(서명·보내는 이름) }
 exports.reportMail = r => {
     const c = r.company;
     const subject = `[링크비] ${r.host} 개선안 리포트가 도착했어요`;
@@ -31,8 +32,8 @@ ${stat('지금 점수', r.total ?? '-')}${stat('모두 적용하면', r.potentia
 </div>
 <p style="margin:20px 0 0;font-size:13px;color:#71717A">리포트는 링크에서 언제든 다시 보고 PDF로 저장할 수 있어요.</p>
 <div style="margin-top:20px;padding-top:20px;border-top:1px solid #E4E4E7">
-<div style="font-size:14px;font-weight:700">링크비 AI 최적화팀</div>
-<div style="margin-top:4px;font-size:12px;color:#71717A">${esc(c.email)} · ${esc(c.tel)} · 이 메일에 답장하면 링크비로 바로 가요.</div>
+<div style="font-size:14px;font-weight:700">${esc(r.senderName)}</div>
+<div style="margin-top:4px;font-size:12px;color:#71717A">${r.contact.lines.map(esc).join(' · ')} · 이 메일에 답장하면 ${esc(c.name)}로 바로 가요.</div>
 </div>
 </td></tr>
 <tr><td style="background:#F4F4F2;padding:24px 40px;font-size:12px;line-height:1.7;color:#71717A">문의는 ${esc(c.tel)} 또는 ${esc(c.email)}로 연락해 주세요.<br><span style="font-size:11px;color:#A1A1AA">${esc(c.name)} · 대표 ${esc(c.ceo)} · 사업자등록번호 ${esc(c.bizNo)} · ${esc(c.address)}</span></td></tr>
@@ -46,8 +47,8 @@ ${stat('지금 점수', r.total ?? '-')}${stat('모두 적용하면', r.potentia
         `▶ 리포트 보기(PDF 저장 가능): ${r.viewUrl}`,
         `▶ 고치는 것까지 맡기고 싶다면 프로젝트 상담 신청: ${r.consultUrl}`,
         '',
-        '링크비 AI 최적화팀',
-        `${c.email} · ${c.tel} · 이 메일에 답장하면 링크비로 바로 가요.`,
+        r.senderName,
+        `${r.contact.lines.join(' · ')} · 이 메일에 답장하면 ${c.name}로 바로 가요.`,
     ].join('\n');
     return { subject, html, text };
 };

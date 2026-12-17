@@ -5,6 +5,7 @@ const { publicFileUrl } = require('../utils/uploads');
 const slack = require('../utils/slack'); // 호출 시점 참조(점검에서 가짜 교체)
 const User = require('../models/userModel');
 const { escapeSlack } = require('../utils/slackEscape');
+const ReportSettings = require('../utils/reportSettings'); // 무료 점검 · 리포트(34-2)
 
 const handle = fn => async (req, res) => {
     try {
@@ -38,12 +39,32 @@ exports.save = handle(async (req, res) => {
 
 // linkbe.kr용 — 빈 값은 빼고 이미지 id는 주소로. 바꾼 사람·시각은 내보내지 않음
 exports.publicSite = handle(async (req, res) => {
-    const { company, seo } = await SiteSetting.getAll();
+    const [{ company, seo }, report] = await Promise.all([SiteSetting.getAll(), ReportSettings.get()]);
     const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string' && v));
     res.json({
         company: pick(company),
+        // 무료 점검(linkbe-web api/check)·리포트 신청 버튼 — 숫자·켜짐만
+        check: { reportOn: report.requestOn, deadlineDays: report.deadlineDays, perDay: report.checkPerDay, cacheHours: report.checkCacheHours },
         seo: Object.fromEntries(
             Object.entries(seo).map(([page, p]) => [page, { ...pick({ title: p.title, description: p.description }), ...(p.imageFileId ? { imageUrl: publicFileUrl(p.imageFileId) } : {}) }]),
         ),
     });
+});
+
+// ── 무료 점검 · 리포트(시안 34-2) — GET/POST /api/admin/report-settings(사이트 설정 권한) ──
+// 화면 미리보기용으로 회사 정보(이름·이메일·전화)를 같이 줌
+exports.getReport = handle(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { company } = await SiteSetting.getAll();
+    res.json({ settings: await ReportSettings.get(), defaults: ReportSettings.DEFAULTS, company: { name: company.name || '링크비', email: company.email || 'lkb@linkbe.kr', tel: company.tel || '02-6925-1774' } });
+});
+exports.saveReport = handle(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const checked = ReportSettings.validate(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    await SiteSetting.save('report', checked.value, req.userId);
+    ReportSettings.clear();
+    res.json({ ok: true, settings: checked.value });
+    const who = await User.findByEmailAsync(req.userId).catch(() => null);
+    await slack.sendSlackMessage('#hibye-관리', `${escapeSlack(who?.user_name || '관리자')}님이 사이트 설정(무료 점검 · 리포트)을 바꿨어요`).catch(() => {});
 });

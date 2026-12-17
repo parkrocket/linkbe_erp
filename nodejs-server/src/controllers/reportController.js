@@ -6,6 +6,7 @@ const { sanitizeCheck } = require('../utils/inquiryValidation');
 const { escapeSlack } = require('../utils/slackEscape');
 const slack = require('../utils/slack'); // 호출 시점 참조(점검 스크립트에서 가짜 교체)
 const { notify } = require('../utils/notify'); // 웹 알림(실패해도 throw 없음)
+const ReportSettings = require('../utils/reportSettings'); // 사이트 설정 › 무료 점검 · 리포트
 
 // 개선안 리포트 — 공개 신청(linkbe.kr) · 관리(시안 15-4 목록 · 15-5 작성)
 // 관리 권한은 '문의' 메뉴와 같음(routes에서 requireMenu('inquiries'))
@@ -39,10 +40,13 @@ exports.create = handle(async (req, res) => {
     const startedAt = Number(body.startedAt);
     const tooFast = !body.startedAt || !Number.isFinite(startedAt) || Date.now() - startedAt < MIN_FILL_MS;
     if (body.website || tooFast || (await Report.countRecentByIp(ip, RATE_WINDOW_MIN)) >= RATE_MAX) return res.json({ ok: true });
+    // 사이트 설정에서 신청 받기를 끄면 linkbe.kr 버튼이 숨고, 남은 화면에서 내도 받지 않음
+    const settings = await ReportSettings.get();
+    if (!settings.requestOn) return fail(res, 403, 'Report closed');
     const input = validateReportRequest(body);
     if (input.error) return fail(res, 400, input.error);
     const v = input.value;
-    const { id, code } = await Report.create({ ...v, ip });
+    const { id, code } = await Report.create({ ...v, ip, deadlineDays: settings.deadlineDays });
 
     // 알림 — 연락처는 넣지 않음(개인정보). 실패해도 신청은 성공
     await notify({ cpId: null, audience: 'inquiries', category: 'inquiry', title: `새 개선안 리포트 신청 · ${v.host}`, body: `${v.name}님 · ${code}`, href: `/admin/reports/${id}` });
@@ -165,6 +169,12 @@ const companyInfo = async () => {
     const pick = Object.fromEntries(Object.entries(company).filter(([, v]) => typeof v === 'string' && v));
     return { ...DEFAULT_COMPANY, ...pick };
 };
+// 리포트·메일 연락처(사이트 설정 › 무료 점검 · 리포트 — 대표 또는 담당자)
+const contactOf = async row => {
+    const [settings, company] = await Promise.all([ReportSettings.get(), companyInfo()]);
+    const person = settings.contactMode === 'assignee' ? await Report.contactPerson(row.assignee) : null;
+    return { settings, company, contact: ReportSettings.contactFor(settings, company, person) };
+};
 
 // PDF 미리보기 — 보기 링크 토큰을 만들고(한 번 만들면 그대로) 주소를 돌려줌. 보내기 전 담당자 확인용
 exports.preview = handle(async (req, res) => {
@@ -186,11 +196,11 @@ exports.send = handle(async (req, res) => {
     const check = parse(row.check_json);
     if (!draft?.items?.length || !check) return fail(res, 400, 'Report not ready');
     const token = await Report.ensureToken(id);
-    const company = await companyInfo();
+    const { company, contact, settings } = await contactOf(row);
     const base = linkbeBase();
-    const mail = reportMail({ name: row.name, host: row.host, total: check.total, potential: draft.potential, count: draft.items.length, viewUrl: `${base}/report/${token}`, consultUrl: `${base}/contact`, company });
+    const mail = reportMail({ name: row.name, host: row.host, total: check.total, potential: draft.potential, count: draft.items.length, viewUrl: `${base}/report/${token}`, consultUrl: `${base}/contact`, company, contact, senderName: settings.senderName });
     try {
-        await mailer.sendMail({ to: row.email, ...mail });
+        await mailer.sendMail({ to: row.email, ...mail, fromName: settings.senderName, replyTo: contact.email });
     } catch (error) {
         console.error('report send mail failed:', error.code || error.name);
         return fail(res, 502, 'Mail failed');
@@ -209,7 +219,8 @@ exports.publicView = handle(async (req, res) => {
     const token = String(req.params.token || '');
     const row = TOKEN.test(token) && (await Report.findByToken(token));
     if (!row) return fail(res, 404, 'Not found');
+    const { contact } = await contactOf(row);
     res.json({
-        report: { code: row.code, host: row.host, siteUrl: row.site_url, company: row.company, sentAt: row.sent_at, check: parse(row.check_json), draft: parse(row.draft_json) },
+        report: { code: row.code, host: row.host, siteUrl: row.site_url, company: row.company, sentAt: row.sent_at, check: parse(row.check_json), draft: parse(row.draft_json), contact: { label: contact.label, lines: contact.lines } },
     });
 });
