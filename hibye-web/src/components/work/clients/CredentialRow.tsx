@@ -12,10 +12,11 @@ type Action = 'view' | 'copy';
 const UNREADABLE = '저장된 값을 읽을 수 없어요. 암호화 키를 확인해 주세요.';
 
 // 표 칸 너비(피그마 '관리자PC_08' 항목 212 · 아이디 202 · 비밀번호 202 · 주소·호스트 185 · 메모 231 · 복사) — 머리줄과 같이 씀
-export const LINE_GRID = 'lg:grid lg:grid-cols-[212fr_202fr_202fr_185fr_231fr_88px] lg:items-center lg:gap-3';
+export const LINE_GRID = 'lg:grid lg:grid-cols-[212fr_162fr_162fr_265fr_265fr_88px] lg:items-start lg:gap-3';
 
 // 표 한 줄(시안 08) — 평문은 '보기' 응답만 React state에 두고 30초 뒤·화면을 떠나거나 탭이 숨겨지면 지움 (저장소·주소·콘솔에 남기지 않음)
-export function CredentialRow({ clientId, line, onEdit, onDelete }: { clientId: number; line: CredentialLine; onEdit: () => void; onDelete: () => void }) {
+// inSet: 세트 보기 카드 안(이름은 '서버 (SFTP)'처럼 짧게, 메모는 카드 머리) · onOpenSet: 전체 보기에서 '세트 · 이름 ↗'을 누르면
+export function CredentialRow({ clientId, line, onEdit, onDelete, inSet = false, onOpenSet }: { clientId: number; line: CredentialLine; onEdit: () => void; onDelete: () => void; inSet?: boolean; onOpenSet?: () => void }) {
     const canEdit = useCanEdit(); // 보기 권한만이면 고치기·삭제 숨김
     const c = line.credential;
     const [plain, setPlain] = useState<string | null>(null);
@@ -88,23 +89,29 @@ export function CredentialRow({ clientId, line, onEdit, onDelete }: { clientId: 
         }
     };
 
-    const memo = line.memo ?? '';
-    const memoLong = memo.includes('\n') || isLongMemo(memo) || memo.length > 30;
+    // 세트 보기에서는 세트 메모를 카드 머리에 두므로 줄에서는 뺌
+    const memo = inSet ? '' : (line.memo ?? '');
+    const memoLong = memo.split('\n').length > 2 || isLongMemo(memo) || memo.length > 80;
+    const name = inSet ? line.part : line.label;
     const canCopy = Boolean(line.field || line.loginId);
 
     return (
-        <li className="group rounded-lg bg-surface/70 px-3.5 py-2.5 text-[13px] lg:min-h-10 lg:py-2">
+        <li className="group rounded-lg bg-surface/70 px-3.5 py-3 text-[13px]">
             <div className={`flex flex-col gap-1 ${LINE_GRID}`}>
-                <div className="flex min-w-0 items-baseline gap-1.5">
+                <div className="flex min-w-0 flex-col items-start">
                     {canEdit ? (
-                        <button type="button" onClick={onEdit} title="고치기" className="min-w-0 truncate text-left text-sm font-bold hover:text-primary hover:underline">
-                            {line.label}
+                        <button type="button" onClick={onEdit} title="고치기" className="max-w-full text-left text-sm font-bold break-words hover:text-primary hover:underline">
+                            {name}
                         </button>
                     ) : (
-                        <p className="min-w-0 truncate text-sm font-bold">{line.label}</p>
+                        <p className="text-sm font-bold break-words">{name}</p>
                     )}
-                    {/* 세트는 서버·사이트 관리자·DB 구분을 이름 옆에(시안처럼 한 줄) */}
-                    {c.kind === 'site' && <span className="shrink-0 text-[11px] text-faint">{line.sub}</span>}
+                    {/* 전체 보기의 세트 줄: 이름 아래 '세트 · 세트 이름 ↗' — 누르면 세트 보기로(시안 카테고리보기) */}
+                    {!inSet && c.kind === 'site' && onOpenSet && (
+                        <button type="button" onClick={onOpenSet} className="mt-1 inline-flex items-center gap-0.5 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/15">
+                            세트 · {c.label || '(이름 없음)'} <span aria-hidden>↗</span>
+                        </button>
+                    )}
                 </div>
                 <Cell name="아이디">{line.loginId || '—'}</Cell>
                 <Cell name="비밀번호">
@@ -133,10 +140,10 @@ export function CredentialRow({ clientId, line, onEdit, onDelete }: { clientId: 
                     ) : memo ? (
                         memoLong ? (
                             <button type="button" aria-expanded={memoOpen} onClick={() => setMemoOpen(v => !v)} title={memoOpen ? '접기' : '펼치기'} className="block max-w-full text-left hover:text-ink">
-                                <span className={memoOpen ? 'whitespace-pre-wrap break-words' : 'block truncate'}>{memoOpen ? memo : memo.split('\n')[0]}</span>
+                                <span className={`whitespace-pre-wrap break-words ${memoOpen ? '' : 'line-clamp-2'}`}>{memo}</span>
                             </button>
                         ) : (
-                            <span className="block truncate">{memo}</span>
+                            <span className="break-words whitespace-pre-wrap">{memo}</span>
                         )
                     ) : (
                         '—'
@@ -145,10 +152,10 @@ export function CredentialRow({ clientId, line, onEdit, onDelete }: { clientId: 
                 <div className="flex items-center justify-end gap-1.5 max-lg:mt-1">
                     {canEdit && (
                         <>
-                            <button type="button" aria-label={`${line.label} 고치기`} onClick={onEdit} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-ink focus-visible:opacity-100 max-lg:opacity-100">
+                            <button type="button" aria-label={`${name} 고치기`} onClick={onEdit} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-ink focus-visible:opacity-100 max-lg:opacity-100">
                                 <Pencil aria-hidden className="size-3.5" />
                             </button>
-                            <button type="button" aria-label={`${line.label} 삭제`} onClick={onDelete} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rejected-fg focus-visible:opacity-100 max-lg:opacity-100">
+                            <button type="button" aria-label={`${name} 삭제`} onClick={onDelete} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rejected-fg focus-visible:opacity-100 max-lg:opacity-100">
                                 <Trash2 aria-hidden className="size-3.5" />
                             </button>
                         </>
@@ -174,7 +181,7 @@ function Cell({ name, children }: { name: string; children: React.ReactNode }) {
     return (
         <div className="flex min-w-0 gap-2 text-ink max-lg:text-[13px]">
             <span className="w-16 shrink-0 text-muted lg:hidden">{name}</span>
-            <div className="min-w-0 flex-1 truncate lg:text-[#3f3f46]">{children}</div>
+            <div className="min-w-0 flex-1 break-all lg:text-[#3f3f46]">{children}</div>
         </div>
     );
 }

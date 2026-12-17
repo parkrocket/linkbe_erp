@@ -10,7 +10,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useClearOnHide } from '@/lib/clearOnHide';
-import { clientErrorText, CLIENT_KIND_LABEL, CREDENTIAL_GROUPS, credentialLines, logText, REVEAL_MS, type ClientDetailData, type Credential, type CredentialLine, type GroupKey } from '@/lib/clients';
+import { clientErrorText, CLIENT_KIND_LABEL, CREDENTIAL_GROUPS, credentialLines, logText, REVEAL_MS, splitServer, type ClientDetailData, type Credential, type CredentialLine, type GroupKey } from '@/lib/clients';
 import { ClientFiles } from './ClientFiles';
 import { ClientFormDialog, useClientListRefresh } from './ClientList';
 import { ClientMemo } from './ClientMemo';
@@ -26,9 +26,9 @@ const byLabel = (a: CredentialLine, b: CredentialLine) => {
     return x ? (y ? x.localeCompare(y, 'ko', { numeric: true }) : -1) : y ? 1 : 0; // 같은 이름(세트의 서버·관리자·DB)은 원래 순서 그대로(안정 정렬)
 };
 // 업체 안 찾기 — 평문 칸(이름·구분·아이디·주소·항목 메모)만. 비밀번호는 화면에 없어 찾지 않음
-const matches = (l: CredentialLine, word: string) => !word || [l.label, l.sub, l.loginId, l.addr, l.memo ?? '', l.credential.url].some(v => v.toLowerCase().includes(word));
+const matches = (l: CredentialLine, word: string) => !word || [l.label, l.part, l.loginId, l.addr, l.memo ?? '', l.credential.url].some(v => v.toLowerCase().includes(word));
 // 탭: 전체·묶음별·메모·첨부·열람·변경 기록(시안 08)
-type Tab = GroupKey | '' | 'memo' | 'log';
+type Tab = GroupKey | '' | 'set' | 'memo' | 'log';
 
 // 업체 상세(피그마 '관리자PC_08' 오른쪽, 12-17 관리자 수정사항 반영) — 제목·항목 추가·⋯ / 업체 안 찾기 / 탭 / 표 머리 / 묶음별 접는 줄
 // 왼쪽 목록·제목은 layout의 ClientsShell. 모바일에서는 이 상세만 보이고 '← 업체 목록'으로 돌아감
@@ -102,7 +102,19 @@ export function ClientDetail({ id }: { id: string }) {
         });
     const lastUpdated = credentials.reduce((max, c) => (c.updatedAt > max ? c.updatedAt : max), '');
     const memoCount = files.length + (client.memo ? 1 : 0) + (client.hasLegacyMemo ? 1 : 0);
-    const listTab = tab !== 'memo' && tab !== 'log';
+    const listTab = tab !== 'memo' && tab !== 'log' && tab !== 'set';
+    // 세트 보기(시안 [확정] 세트보기): 세트마다 카드 — 이름순, 찾기는 세트 안 줄 중 하나라도 맞으면
+    const sets = credentials
+        .filter(c => c.kind === 'site')
+        .map(c => ({ c, lines: credentialLines(c) }))
+        .filter(s => !word || s.lines.some(l => matches(l, word)))
+        .sort((a, b) => (a.c.label || '').localeCompare(b.c.label || '', 'ko', { numeric: true }));
+    const setCount = credentials.filter(c => c.kind === 'site').length;
+    // 전체 보기의 '세트 · 이름 ↗' — 세트 보기로 가서 그 세트 카드로
+    const openSet = (id: number) => {
+        setTab('set');
+        requestAnimationFrame(() => document.getElementById(`client-set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    };
 
     const showLegacy = async () => {
         setLegacyBusy(true);
@@ -198,6 +210,11 @@ export function ClientDetail({ id }: { id: string }) {
                     <button type="button" aria-pressed={tab === ''} onClick={() => setTab('')} className={chip(tab === '')}>
                         전체 {lines.length}
                     </button>
+                    {setCount > 0 && (
+                        <button type="button" aria-pressed={tab === 'set'} onClick={() => setTab(tab === 'set' ? '' : 'set')} className={chip(tab === 'set')}>
+                            세트 {setCount}
+                        </button>
+                    )}
                     {CREDENTIAL_GROUPS.filter(g => counts.get(g.key)).map(g => (
                         <button key={g.key} type="button" aria-pressed={tab === g.key} onClick={() => setTab(tab === g.key ? '' : g.key)} className={chip(tab === g.key)}>
                             {g.tab} {counts.get(g.key)}
@@ -254,15 +271,62 @@ export function ClientDetail({ id }: { id: string }) {
                                                 {open && (
                                                     <ul className="flex flex-col gap-1.5 pb-3">
                                                         {g.items.map(l => (
-                                                            <CredentialRow key={`${l.key}-${l.credential.updatedAt}`} clientId={clientId} line={l} onEdit={() => setDialog(l.credential)} onDelete={() => removeCredential(l.credential)} />
+                                                            <CredentialRow
+                                                                key={`${l.key}-${l.credential.updatedAt}`}
+                                                                clientId={clientId}
+                                                                line={l}
+                                                                onEdit={() => setDialog(l.credential)}
+                                                                onDelete={() => removeCredential(l.credential)}
+                                                                onOpenSet={() => openSet(l.credential.id)}
+                                                            />
                                                         ))}
                                                     </ul>
                                                 )}
                                             </div>
                                         );
                                     })}
+                                    {/* 시안: 맨 아래 '기타 (메모 · 첨부)' — 누르면 메모 · 첨부 탭 */}
+                                    {!tab && memoCount > 0 && (
+                                        <button type="button" onClick={() => setTab('memo')} className="flex w-full items-center gap-2 py-3 text-left text-sm font-bold focus-visible:outline-2 focus-visible:outline-primary">
+                                            <ChevronDown aria-hidden className="size-4 -rotate-90" />
+                                            기타 (메모 · 첨부)
+                                            <span className="rounded-md bg-surface px-1.5 text-[11px] font-semibold text-muted">{memoCount}</span>
+                                            <span className="ml-auto truncate text-xs font-normal text-faint">{[client.memo && '업체 메모', files.length && `첨부 ${files.length}개`, client.hasLegacyMemo && '예전 메모'].filter(Boolean).join(' · ')}</span>
+                                        </button>
+                                    )}
                                 </div>
                             </>
+                        )}
+                    </>
+                )}
+
+                {tab === 'set' && (
+                    <>
+                        <div className="mt-4 flex items-center gap-2 border-b border-line pb-3 text-sm font-bold">
+                            <ChevronDown aria-hidden className="size-4" />
+                            세트
+                            <span className="rounded-md bg-surface px-1.5 text-[11px] font-semibold text-muted">{sets.length}</span>
+                        </div>
+                        {sets.length === 0 ? (
+                            <EmptyState message="찾는 세트가 없어요." />
+                        ) : (
+                            <div className="mt-3 flex flex-col gap-3">
+                                {sets.map(({ c, lines: rows }) => (
+                                    <section key={`${c.id}-${c.updatedAt}`} id={`client-set-${c.id}`} aria-label={`세트 ${c.label}`} className="scroll-mt-24 rounded-xl border border-line p-2">
+                                        <div className="flex flex-wrap items-center gap-2 px-2.5 py-2">
+                                            <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold text-primary">세트</span>
+                                            <b className="text-sm">{c.label || '(이름 없음)'}</b>
+                                            {c.url && <span className="text-xs text-faint">{splitServer(c.url).host}</span>}
+                                            {c.hasMemo && <span className="ml-auto max-w-[50%] truncate text-xs text-faint" title={c.memo ?? ''}>{c.memoUnreadable ? '메모를 읽을 수 없어요' : c.memo}</span>}
+                                        </div>
+                                        <ul className="flex flex-col gap-1.5">
+                                            {rows.map(l => (
+                                                <CredentialRow key={l.key} clientId={clientId} line={l} inSet onEdit={() => setDialog(c)} onDelete={() => removeCredential(c)} />
+                                            ))}
+                                        </ul>
+                                    </section>
+                                ))}
+                            </div>
                         )}
                     </>
                 )}

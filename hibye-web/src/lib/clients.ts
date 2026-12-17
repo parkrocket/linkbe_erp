@@ -283,11 +283,13 @@ export function clientErrorText(e: unknown): string {
 
 export const formatSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 
-// ── 상세 표(피그마 '관리자PC_08' — 12-17 반영): 묶음별 한 줄씩(항목·아이디·비밀번호·주소·호스트·메모) ──
-// 호스팅 세트는 서버·사이트 관리자·DB를 각자 묶음의 줄로 나눠 보여 줌(고치기는 세트 하나로)
-export type GroupKey = 'server' | 'domain' | 'admin' | 'mail' | 'payment' | 'service' | 'etc';
+// ── 상세 표(피그마 '관리자PC_08' — [확정] 카테고리보기·세트보기, 12-17 ver.p): 묶음별 한 줄씩(항목·아이디·비밀번호·주소·호스트·메모) ──
+// 호스팅 세트는 전체 보기에서 서버·DB·사이트 관리자를 각자 묶음의 줄로 나누고 이름 아래 '세트 · 이름 ↗'(누르면 세트 보기),
+// 세트 보기에서는 세트마다 카드 하나에 세 줄. 고치기는 세트 하나로
+export type GroupKey = 'server' | 'db' | 'domain' | 'admin' | 'mail' | 'payment' | 'service' | 'etc';
 export const CREDENTIAL_GROUPS: { key: GroupKey; label: string; tab: string }[] = [
-    { key: 'server', label: '서버 · 호스팅', tab: '서버' },
+    { key: 'server', label: '서버 · 호스팅', tab: '서버 · 호스팅' },
+    { key: 'db', label: 'DB', tab: 'DB' },
     { key: 'domain', label: '도메인 · DNS', tab: '도메인' },
     { key: 'admin', label: '관리자 페이지', tab: '관리자' },
     { key: 'mail', label: '메일', tab: '메일' },
@@ -295,33 +297,34 @@ export const CREDENTIAL_GROUPS: { key: GroupKey; label: string; tab: string }[] 
     { key: 'service', label: '외부 서비스', tab: '외부 서비스' },
     { key: 'etc', label: '기타', tab: '기타' },
 ];
-const GROUP_OF: Record<Exclude<CredentialKind, 'site'>, GroupKey> = { ftp: 'server', hosting: 'server', db: 'server', admin: 'admin', mail: 'mail', domain: 'domain', payment: 'payment', service: 'service', etc: 'etc' };
+const GROUP_OF: Record<Exclude<CredentialKind, 'site'>, GroupKey> = { ftp: 'server', hosting: 'server', db: 'db', admin: 'admin', mail: 'mail', domain: 'domain', payment: 'payment', service: 'service', etc: 'etc' };
 
 export type CredentialLine = {
     key: string;
     group: GroupKey;
     credential: Credential;
-    label: string;
-    sub: string; // 이름 아래 작은 글씨(세트 안 구분·종류)
+    label: string; // 전체 보기 이름(세트는 '운영 서버 (SFTP)'·'운영 서버 DB'·'운영 서버 사이트 관리자')
+    part: string; // 세트 보기 이름('서버 (SFTP)'·'사이트 관리자'·'DB') — 세트가 아니면 label과 같음
     loginId: string;
     field: SecretField | null; // 가린 비밀번호 칸(없으면 null)
     addr: string;
-    memo: string | null; // 세트는 첫 줄에만
+    memo: string | null; // 세트 메모는 서버 줄(전체 보기)·세트 머리(세트 보기)에
 };
 
 export function credentialLines(c: Credential): CredentialLine[] {
     const label = c.label || '(이름 없음)';
     if (c.kind !== 'site') {
-        return [{ key: `${c.id}`, group: GROUP_OF[c.kind], credential: c, label, sub: CREDENTIAL_KIND_LABEL[c.kind], loginId: c.loginId, field: c.hasSecret ? 'secret' : null, addr: c.url, memo: c.hasMemo ? c.memo : null }];
+        return [{ key: `${c.id}`, group: GROUP_OF[c.kind], credential: c, label, part: label, loginId: c.loginId, field: c.hasSecret ? 'secret' : null, addr: c.url, memo: c.hasMemo ? c.memo : null }];
     }
     const server = splitServer(c.url);
+    const proto = c.url ? server.protocol.toUpperCase() : '';
     const lines: CredentialLine[] = [
         {
             key: `${c.id}-s`,
             group: 'server',
             credential: c,
-            label,
-            sub: c.url ? `서버 (${server.protocol.toUpperCase()})` : '서버',
+            label: proto ? `${label} (${proto})` : label,
+            part: proto ? `서버 (${proto})` : '서버',
             loginId: c.loginId,
             field: c.hasSecret ? 'secret' : null,
             addr: [server.host, c.port ? `포트 ${c.port}` : ''].filter(Boolean).join(' · '),
@@ -329,8 +332,8 @@ export function credentialLines(c: Credential): CredentialLine[] {
         },
     ];
     if (c.adminUrl || c.adminId || c.hasAdminSecret)
-        lines.push({ key: `${c.id}-a`, group: 'admin', credential: c, label, sub: '사이트 관리자', loginId: c.adminId, field: c.hasAdminSecret ? 'adminSecret' : null, addr: c.adminUrl, memo: null });
+        lines.push({ key: `${c.id}-a`, group: 'admin', credential: c, label: `${label} 사이트 관리자`, part: '사이트 관리자', loginId: c.adminId, field: c.hasAdminSecret ? 'adminSecret' : null, addr: c.adminUrl, memo: null });
     if (c.dbHost || c.dbName || c.dbId || c.hasDbSecret)
-        lines.push({ key: `${c.id}-d`, group: 'server', credential: c, label, sub: 'DB', loginId: c.dbId, field: c.hasDbSecret ? 'dbSecret' : null, addr: [c.dbHost, c.dbName ? `이름 ${c.dbName}` : ''].filter(Boolean).join(' · '), memo: null });
+        lines.push({ key: `${c.id}-d`, group: 'db', credential: c, label: `${label} DB`, part: 'DB', loginId: c.dbId, field: c.hasDbSecret ? 'dbSecret' : null, addr: [c.dbHost, c.dbName ? `이름 ${c.dbName}` : ''].filter(Boolean).join(' · '), memo: null });
     return lines;
 }

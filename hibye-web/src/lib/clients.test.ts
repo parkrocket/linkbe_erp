@@ -70,15 +70,17 @@ describe('clients', () => {
 describe('credentialLines — 상세 표 줄 나누기', () => {
     const base = { id: 7, label: '운영', url: '', loginId: '', hasSecret: false, port: null, adminUrl: '', adminId: '', hasAdminSecret: false, dbHost: '', dbName: '', dbId: '', hasDbSecret: false, hasMemo: false, memo: null, memoUnreadable: false, sort: 0, updatedAt: '' };
     it('세트는 서버·관리자·DB 줄로(빈 칸은 뺌), 메모는 첫 줄만', () => {
-        const lines = credentialLines({ ...base, kind: 'site', url: 'sftp://1.2.3.4', port: 22, loginId: 'root', hasSecret: true, adminUrl: 'https://a.kr/adm', hasAdminSecret: true, hasMemo: true, memo: '메모' });
-        expect(lines.map(l => [l.group, l.sub, l.field, l.addr, l.memo])).toEqual([
-            ['server', '서버 (SFTP)', 'secret', '1.2.3.4 · 포트 22', '메모'],
-            ['admin', '사이트 관리자', 'adminSecret', 'https://a.kr/adm', null],
+        const lines = credentialLines({ ...base, kind: 'site', url: 'sftp://1.2.3.4', port: 22, loginId: 'root', hasSecret: true, adminUrl: 'https://a.kr/adm', hasAdminSecret: true, dbHost: 'localhost', dbName: 'n', hasMemo: true, memo: '메모' });
+        expect(lines.map(l => [l.group, l.label, l.part, l.field, l.addr, l.memo])).toEqual([
+            ['server', '운영 (SFTP)', '서버 (SFTP)', 'secret', '1.2.3.4 · 포트 22', '메모'],
+            ['admin', '운영 사이트 관리자', '사이트 관리자', 'adminSecret', 'https://a.kr/adm', null],
+            ['db', '운영 DB', 'DB', null, 'localhost · 이름 n', null],
         ]);
     });
     it('종류별 묶음', () => {
         expect(credentialLines({ ...base, kind: 'domain' })[0].group).toBe('domain');
         expect(credentialLines({ ...base, kind: 'ftp' })[0].group).toBe('server');
+        expect(credentialLines({ ...base, kind: 'db' })[0].group).toBe('db');
         expect(credentialLines({ ...base, kind: 'admin', hasSecret: true })[0]).toMatchObject({ group: 'admin', field: 'secret' });
     });
 });
