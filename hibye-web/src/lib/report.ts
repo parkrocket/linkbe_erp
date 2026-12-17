@@ -99,3 +99,11 @@ export function reportErrorText(reason?: string, kind: 'save' | 'diagnose' = 'sa
     // 모르는 사유는 코드도 같이 보여 줌(원인 찾기 쉽게)
     return `${kind === 'diagnose' ? '진단하지 못했어요' : '저장하지 못했어요'}. 잠시 뒤 다시 시도해 주세요.${reason ? ` (${reason})` : ''}`;
 }
+
+// 목록 탭 묶음(사용자 결정 12-17) — 서버 reportModel GROUPS와 같음. '완료'는 전체에서만
+export type ReportGroup = 'active' | 'sent' | 'consulted';
+export const REPORT_GROUPS: { key: ReportGroup; label: string; statuses: ReportStatus[] }[] = [
+    { key: 'active', label: '처리 중', statuses: ['received', 'diagnosing', 'writing', 'review'] },
+    { key: 'sent', label: '발송 완료', statuses: ['sent'] },
+    { key: 'consulted', label: '상담 연결', statuses: ['consulted'] },
+];

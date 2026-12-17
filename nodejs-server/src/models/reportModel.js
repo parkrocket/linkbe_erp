@@ -46,9 +46,12 @@ Report.countRecentByIp = async (ip, minutes) => {
     return Number(n);
 };
 
-// 목록 — 상태 탭·검색(사이트·회사명·신청자·신청번호)·담당자(none·번호)·마감(overdue 지남·soon 3일 안)·기간(일)
+// 목록 탭(사용자 결정 12-17): 전체 · 처리 중(보내기 전, 발송 마감 가까운 순) · 발송 완료(상담 전 — 후속 연락 대상) · 상담 연결
+const GROUPS = { active: ['received', 'diagnosing', 'writing', 'review'], sent: ['sent'], consulted: ['consulted'] };
+Report.GROUPS = GROUPS;
+// 목록 — 탭(group)·검색(사이트·회사명·신청자·신청번호)·담당자(none·번호)·마감(overdue 지남·soon 3일 안)·기간(일)
 const like = q => `%${q.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
-Report.list = async ({ status = null, q = '', assignee = null, deadline = null, days = null, page = 1, size = 30 } = {}) => {
+Report.list = async ({ group = null, q = '', assignee = null, deadline = null, days = null, page = 1, size = 30 } = {}) => {
     const conds = [];
     const params = [];
     if (q) {
@@ -62,9 +65,11 @@ Report.list = async ({ status = null, q = '', assignee = null, deadline = null, 
     if (days) (conds.push('r.created_at >= NOW() - INTERVAL ? DAY'), params.push(days));
     // 상태 탭 건수는 상태 거름만 빼고 같은 조건
     const base = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
-    const where = status ? `${base ? `${base} AND` : ' WHERE'} r.status = ?` : base;
-    const [rows] = await pool.query(`SELECT ${LIST_COLUMNS} ${FROM}${where} ORDER BY r.id DESC LIMIT ? OFFSET ?`, [...params, ...(status ? [status] : []), size, (page - 1) * size]);
-    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_report r${where}`, [...params, ...(status ? [status] : [])]);
+    const only = GROUPS[group] ?? null;
+    const where = only ? `${base ? `${base} AND` : ' WHERE'} r.status IN (?)` : base;
+    const order = group === 'active' ? 'r.deadline ASC, r.id ASC' : 'r.id DESC';
+    const [rows] = await pool.query(`SELECT ${LIST_COLUMNS} ${FROM}${where} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, ...(only ? [only] : []), size, (page - 1) * size]);
+    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_report r${where}`, [...params, ...(only ? [only] : [])]);
     const [counts] = await pool.query(`SELECT r.status, COUNT(*) AS n FROM hp_report r${base} GROUP BY r.status`, params);
     return { rows, total: Number(n), byStatus: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])) };
 };

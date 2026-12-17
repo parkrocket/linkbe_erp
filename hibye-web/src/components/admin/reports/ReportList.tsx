@@ -12,9 +12,9 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { dDay } from '@/lib/recruit';
-import { mmdd, mmddTime, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_STATUSES, type ReportRow, type ReportStatus } from '@/lib/report';
+import { mmdd, mmddTime, REPORT_GROUPS, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, type ReportGroup, type ReportRow, type ReportStatus } from '@/lib/report';
 
-type Tab = ReportStatus | '';
+type Tab = ReportGroup | '';
 type ListRes = { rows: ReportRow[]; total: number; byStatus: Partial<Record<ReportStatus, number>> };
 const SIZE = 30; // 서버 한 페이지 건수와 같음
 const DONE: ReportStatus[] = ['sent', 'consulted', 'done'];
@@ -53,15 +53,15 @@ export function ReportList({ today }: { today: string }) {
             .catch(() => setUsers([]));
     }, []);
 
-    const filters = new URLSearchParams(Object.entries({ status: tab, q, assignee, deadline, days }).filter(([, v]) => v));
+    const filters = new URLSearchParams(Object.entries({ group: tab, q, assignee, deadline, days }).filter(([, v]) => v));
     const { state, reload } = useApiData<ListRes>(`/api/admin/reports?${filters}&page=${page}`, undefined, 'GET');
     const data = state.status === 'ok' ? state.data : null;
     const counts = data?.byStatus ?? {};
     const all = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
-    // 시안 탭: 전체·접수·진단 중·작성 중·발송 완료·상담 연결 — 검수는 건이 있을 때만
+    // 탭(사용자 결정 12-17): 전체 — 현황·엑셀 · 처리 중 — 보내기 전, 발송 마감 가까운 순(담당자 업무 탭) · 발송 완료 — 상담 전 후속 연락 대상 · 상담 연결 — 성과
     const tabs = [
         { value: '' as Tab, label: '전체', count: data ? all : undefined },
-        ...REPORT_STATUSES.filter(s => s !== 'review' || counts.review || tab === 'review').map(s => ({ value: s as Tab, label: REPORT_STATUS_LABEL[s], count: data ? (counts[s] ?? 0) : undefined })),
+        ...REPORT_GROUPS.map(g => ({ value: g.key as Tab, label: g.label, count: data ? g.statuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : undefined })),
     ];
     const pages = data ? Math.max(1, Math.ceil(data.total / SIZE)) : 1;
     const change = <T,>(set: (v: T) => void) => (v: T) => (set(v), setPage(1));

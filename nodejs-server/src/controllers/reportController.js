@@ -69,13 +69,13 @@ const parse = s => {
 };
 
 exports.list = handle(async (req, res) => {
-    const status = Report.STATUSES.includes(req.query.status) ? req.query.status : null;
+    const group = Object.hasOwn(Report.GROUPS, req.query.group) ? req.query.group : null;
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 50) : '';
     const me = req.query.assignee === 'me' ? await actorNo(req) : null;
     const assignee = req.query.assignee === 'none' ? 'none' : (me ?? positiveInt(req.query.assignee));
     const deadline = ['overdue', 'soon'].includes(req.query.deadline) ? req.query.deadline : null;
     const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : null;
-    res.json(await Report.list({ status, q, assignee, deadline, days, page: positiveInt(req.query.page) || 1, size: req.query.all === '1' ? 1000 : 30 }));
+    res.json(await Report.list({ group, q, assignee, deadline, days, page: positiveInt(req.query.page) || 1, size: req.query.all === '1' ? 1000 : 30 }));
 });
 
 exports.get = handle(async (req, res) => {
