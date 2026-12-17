@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, CalendarDays, Clock3, House, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Check, Clock3, House, LogOut, Menu, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, Suspense, useContext, useState, type ReactNode } from 'react';
@@ -72,7 +72,10 @@ export function Sidebar({ groups, badges, userName, userSub }: SidebarProps) {
                                             active ? 'bg-white/10 font-semibold text-white' : 'text-[#d4d4d8] hover:bg-white/5 hover:text-white'
                                         }`}
                                     >
-                                        <span aria-hidden className={`size-3.5 shrink-0 rounded ${active ? 'bg-primary' : 'border-[1.5px] border-muted'}`} />
+                                        {/* 시안: 선택 메뉴는 파란 체크박스(흰 체크), 나머지는 빈 체크박스 */}
+                                        <span aria-hidden className={`grid size-3.5 shrink-0 place-items-center rounded border-[1.5px] border-muted ${active ? 'bg-primary' : ''}`}>
+                                            {active && <Check className="size-2.5 text-white" strokeWidth={3.5} />}
+                                        </span>
                                         <span className="flex-1">{item.label}</span>
                                         {count > 0 && (
                                             <span className={`rounded-full px-[7px] py-px text-[11px] font-semibold text-white ${item.badge === 'inquiries' ? 'bg-error' : item.badge === 'expense' ? 'bg-warning' : 'bg-primary'}`}>
