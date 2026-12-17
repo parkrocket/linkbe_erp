@@ -91,8 +91,8 @@ export function ClientsShell({ children }: { children: ReactNode }) {
                                 </option>
                             ))}
                         </select>
-                        <Button type="submit" className="bg-ink! hover:bg-ink/85!">
-                            조회
+                        <Button type="submit" className="sr-only">
+                            조회(Enter)
                         </Button>
                     </form>
                     <div role="group" aria-label="보기" className="flex gap-2">

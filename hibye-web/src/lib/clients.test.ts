@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { clientErrorText, credentialBody, credentialToForm, emptyCredentialForm, splitServer, type Credential, isLongMemo, isWebUrl, logText, validateClientName, validateCredentialForm, REVEAL_MS } from './clients';
+import { clientErrorText, credentialBody, credentialLines, credentialToForm, emptyCredentialForm, splitServer, type Credential, isLongMemo, isWebUrl, logText, validateClientName, validateCredentialForm, REVEAL_MS } from './clients';
 
 describe('clients', () => {
     it('항목 입력 검사', () => {
@@ -64,5 +64,21 @@ describe('clients', () => {
         expect(logText({ action: 'download', target: 'file', credentialLabel: null, actorName: '홍길동', createdAt: '' })).toBe('홍길동 · 첨부 내려받기 시도');
         expect(clientErrorText(new ApiError(503, 'Secret key missing'))).toBe('암호화 키가 설정되지 않았어요. 관리자에게 알려 주세요.');
         expect(REVEAL_MS).toBe(30000);
+    });
+});
+
+describe('credentialLines — 상세 표 줄 나누기', () => {
+    const base = { id: 7, label: '운영', url: '', loginId: '', hasSecret: false, port: null, adminUrl: '', adminId: '', hasAdminSecret: false, dbHost: '', dbName: '', dbId: '', hasDbSecret: false, hasMemo: false, memo: null, memoUnreadable: false, sort: 0, updatedAt: '' };
+    it('세트는 서버·관리자·DB 줄로(빈 칸은 뺌), 메모는 첫 줄만', () => {
+        const lines = credentialLines({ ...base, kind: 'site', url: 'sftp://1.2.3.4', port: 22, loginId: 'root', hasSecret: true, adminUrl: 'https://a.kr/adm', hasAdminSecret: true, hasMemo: true, memo: '메모' });
+        expect(lines.map(l => [l.group, l.sub, l.field, l.addr, l.memo])).toEqual([
+            ['server', '서버 (SFTP)', 'secret', '1.2.3.4 · 포트 22', '메모'],
+            ['admin', '사이트 관리자', 'adminSecret', 'https://a.kr/adm', null],
+        ]);
+    });
+    it('종류별 묶음', () => {
+        expect(credentialLines({ ...base, kind: 'domain' })[0].group).toBe('domain');
+        expect(credentialLines({ ...base, kind: 'ftp' })[0].group).toBe('server');
+        expect(credentialLines({ ...base, kind: 'admin', hasSecret: true })[0]).toMatchObject({ group: 'admin', field: 'secret' });
     });
 });

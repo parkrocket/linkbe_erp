@@ -2,7 +2,7 @@
 const { str } = require('./contractValidation');
 
 const CLIENT_KINDS = ['client', 'own']; // 업체, 링크비
-const CREDENTIAL_KINDS = ['site', 'ftp', 'admin', 'hosting', 'db', 'mail', 'etc']; // site = 호스팅 세트(서버+관리자+DB)
+const CREDENTIAL_KINDS = ['site', 'ftp', 'admin', 'hosting', 'db', 'mail', 'domain', 'payment', 'service', 'etc']; // site = 호스팅 세트(서버+관리자+DB). domain·payment·service는 12-17 시안 08 묶음(도메인·DNS·결제·외부 서비스)
 // 보기 칸 → 암호문 칼럼·기록 target(VARCHAR(10))
 const REVEAL_FIELDS = { secret: ['secret_enc', 'secret'], memo: ['memo_enc', 'memo'], adminSecret: ['admin_secret_enc', 'admin_pw'], dbSecret: ['db_secret_enc', 'db_pw'] };
 const REVEAL_ACTIONS = ['view', 'copy'];

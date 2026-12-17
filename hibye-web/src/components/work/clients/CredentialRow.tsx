@@ -1,31 +1,34 @@
 'use client';
 
+import { Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { apiFetch } from '@/lib/api';
 import { useClearOnHide } from '@/lib/clearOnHide';
 import { useCanEdit } from '@/components/ui/CanEdit';
-import { clientErrorText, CREDENTIAL_KIND_LABEL, isLongMemo, isWebUrl, maskedLabel, REVEAL_MS, splitServer, type Credential, type SecretField } from '@/lib/clients';
+import { clientErrorText, isLongMemo, isWebUrl, maskedLabel, REVEAL_MS, type CredentialLine, type SecretField } from '@/lib/clients';
 
 // 가리는 칸은 비밀번호들뿐 — 메모는 화면에 바로 보임(11-04)
 type Action = 'view' | 'copy';
 const UNREADABLE = '저장된 값을 읽을 수 없어요. 암호화 키를 확인해 주세요.';
-const SECRET_NAME: Record<SecretField, string> = { secret: '비밀번호', adminSecret: '관리자 비밀번호', dbSecret: 'DB 비밀번호' };
 
-// 항목 한 줄 — 평문은 '보기' 응답만 React state에 두고 30초 뒤·화면을 떠나거나 탭이 숨겨지면 지움 (저장소·주소·콘솔에 남기지 않음)
-export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { clientId: number; credential: Credential; onEdit: () => void; onDelete: () => void }) {
-    const canEdit = useCanEdit(); // 보기 권한만이면 추가·저장·삭제 숨김
-    const [plain, setPlain] = useState<Partial<Record<SecretField, string>>>({});
+// 표 칸 너비(피그마 '관리자PC_08' 항목 212 · 아이디 202 · 비밀번호 202 · 주소·호스트 185 · 메모 231 · 복사) — 머리줄과 같이 씀
+export const LINE_GRID = 'lg:grid lg:grid-cols-[212fr_202fr_202fr_185fr_231fr_88px] lg:items-center lg:gap-3';
+
+// 표 한 줄(시안 08) — 평문은 '보기' 응답만 React state에 두고 30초 뒤·화면을 떠나거나 탭이 숨겨지면 지움 (저장소·주소·콘솔에 남기지 않음)
+export function CredentialRow({ clientId, line, onEdit, onDelete }: { clientId: number; line: CredentialLine; onEdit: () => void; onDelete: () => void }) {
+    const canEdit = useCanEdit(); // 보기 권한만이면 고치기·삭제 숨김
+    const c = line.credential;
+    const [plain, setPlain] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
-    const timers = useRef<Partial<Record<SecretField, number>>>({});
+    const [memoOpen, setMemoOpen] = useState(false);
+    const timer = useRef<number | undefined>(undefined);
     const mounted = useRef(true);
 
     // 화면을 떠나거나(숨긴 Activity로 보관돼도 state는 남으므로) 탭이 숨겨지면 평문·타이머 모두 지움
     const clearPlain = useCallback(() => {
-        Object.values(timers.current).forEach(id => window.clearTimeout(id));
-        timers.current = {};
-        setPlain({});
+        window.clearTimeout(timer.current);
+        setPlain(null);
     }, []);
     useClearOnHide(clearPlain);
     useEffect(() => {
@@ -35,33 +38,24 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
         };
     }, []);
 
-    const hide = (field: SecretField) => {
-        window.clearTimeout(timers.current[field]);
-        setPlain(prev => {
-            const next = { ...prev };
-            delete next[field];
-            return next;
-        });
-    };
-
     // 서버가 기록을 남긴 뒤에만 값을 줌 — 실패하면 값 없음
     const reveal = (field: SecretField, action: Action) =>
-        apiFetch<{ value: string | null; unreadable?: boolean }>(`/api/work/clients/${clientId}/credentials/${c.id}/reveal`, { method: 'POST', body: { field, action } });
+        apiFetch<{ value: string | null }>(`/api/work/clients/${clientId}/credentials/${c.id}/reveal`, { method: 'POST', body: { field, action } });
 
-    const view = async (field: SecretField) => {
+    const view = async () => {
+        if (!line.field) return;
+        if (plain !== null) return clearPlain();
         setBusy(true);
         setNotice('');
         try {
-            const res = await reveal(field, 'view');
-            if (res.value === null) {
-                setNotice(UNREADABLE);
-                return;
-            }
+            const res = await reveal(line.field, 'view');
+            if (res.value === null) return setNotice(UNREADABLE);
             // 응답이 오기 전에 화면을 떠났거나 탭이 숨겨졌으면 값도 타이머도 두지 않음
             if (!mounted.current || document.visibilityState === 'hidden') return;
-            window.clearTimeout(timers.current[field]);
-            setPlain(prev => ({ ...prev, [field]: res.value as string }));
-            timers.current[field] = window.setTimeout(() => hide(field), REVEAL_MS);
+            window.clearTimeout(timer.current);
+            setPlain(res.value);
+            timer.current = window.setTimeout(clearPlain, REVEAL_MS);
+            setNotice(`${REVEAL_MS / 1000}초 뒤 다시 가려져요`);
         } catch (e) {
             setNotice(clientErrorText(e));
         } finally {
@@ -69,7 +63,6 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
         }
     };
 
-    // 클립보드 쓰기만 따로 시도 — reveal 실패와 복사 실패를 구분
     const write = async (text: string) => {
         try {
             await navigator.clipboard.writeText(text);
@@ -79,12 +72,13 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
         }
     };
 
-    // 복사: 받은 값은 클립보드에만 쓰고 state에 남기지 않음
-    const copy = async (field: SecretField) => {
+    // 복사: 비밀번호가 있으면 비밀번호(기록 남김, 값은 클립보드에만), 없으면 아이디
+    const copy = async () => {
+        if (!line.field) return line.loginId ? write(line.loginId) : undefined;
         setBusy(true);
         setNotice('');
         try {
-            const res = await reveal(field, 'copy');
+            const res = await reveal(line.field, 'copy');
             if (res.value === null) setNotice(UNREADABLE);
             else await write(res.value);
         } catch (e) {
@@ -94,94 +88,80 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
         }
     };
 
-    // 칸 렌더 도우미 — 이름·값 한 쌍
-    const url = (value: string) => (value ? isWebUrl(value) ? <a href={value} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{value}</a> : value : '-');
-    const textWithCopy = (value: string, name: string) => (
-        <span className="flex flex-wrap items-center gap-2">
-            <span className="break-all">{value || '-'}</span>
-            {value && (
-                <Button variant="ghost" className="px-2 py-1 text-xs" aria-label={`${name} 복사`} onClick={() => write(value)}>
-                    복사
-                </Button>
-            )}
-        </span>
-    );
-    const secret = (field: SecretField, has: boolean) => {
-        if (!has) return '-';
-        const shown = plain[field];
-        const name = SECRET_NAME[field];
-        return (
-            <span className="flex flex-wrap items-center gap-2">
-                {shown === undefined ? <Masked /> : <span className="break-all font-mono">{shown}</span>}
-                <Button variant="ghost" className="px-2 py-1 text-xs" disabled={busy} aria-label={shown === undefined ? `${name} 보기` : `${name} 가리기`} onClick={() => (shown === undefined ? view(field) : hide(field))}>
-                    {shown === undefined ? '보기' : '가리기'}
-                </Button>
-                <Button variant="ghost" className="px-2 py-1 text-xs" disabled={busy} aria-label={`${name} 복사`} onClick={() => copy(field)}>
-                    복사
-                </Button>
-            </span>
-        );
-    };
-    const server = splitServer(c.url);
+    const memo = line.memo ?? '';
+    const memoLong = memo.includes('\n') || isLongMemo(memo) || memo.length > 30;
+    const canCopy = Boolean(line.field || line.loginId);
 
     return (
-        // 항목끼리 잘 나뉘어 보이게 기본 선(border-line)보다 진한 테두리
-        <li className="rounded-xl border border-[#cfcbdb] p-4 text-sm">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold text-muted">{CREDENTIAL_KIND_LABEL[c.kind]}</span>
-                <strong>{c.label || '(이름 없음)'}</strong>
-                <span className="ml-auto flex gap-1">
-                    {canEdit && (
-                    <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onEdit}>
-                        고치기
-                    </Button>
+        <li className="group rounded-lg bg-surface/70 px-3.5 py-2.5 text-[13px] lg:min-h-10 lg:py-2">
+            <div className={`flex flex-col gap-1 ${LINE_GRID}`}>
+                <div className="flex min-w-0 items-baseline gap-1.5">
+                    {canEdit ? (
+                        <button type="button" onClick={onEdit} title="고치기" className="min-w-0 truncate text-left text-sm font-bold hover:text-primary hover:underline">
+                            {line.label}
+                        </button>
+                    ) : (
+                        <p className="min-w-0 truncate text-sm font-bold">{line.label}</p>
                     )}
-                    {canEdit && (
-                    <Button variant="ghost" className="px-2 py-1 text-xs text-rejected-fg" onClick={onDelete}>
-                        삭제
-                    </Button>
-                    )}
-                </span>
-            </div>
-            {c.kind === 'site' ? (
-                <div className="mt-2 grid gap-3 lg:grid-cols-3">
-                    <Group title={c.url ? `서버 (${server.protocol.toUpperCase()})` : '서버'}>
-                        <Pair name="주소">{textWithCopy(server.host, '서버 주소')}</Pair>
-                        <Pair name="포트">{c.port ?? '-'}</Pair>
-                        <Pair name="아이디">{textWithCopy(c.loginId, '서버 아이디')}</Pair>
-                        <Pair name="비밀번호">{secret('secret', c.hasSecret)}</Pair>
-                    </Group>
-                    <Group title="사이트 관리자">
-                        <Pair name="주소">
-                            <span className="break-all">{url(c.adminUrl)}</span>
-                        </Pair>
-                        <Pair name="아이디">{textWithCopy(c.adminId, '관리자 아이디')}</Pair>
-                        <Pair name="비밀번호">{secret('adminSecret', c.hasAdminSecret)}</Pair>
-                    </Group>
-                    <Group title="DB">
-                        <Pair name="호스트">{textWithCopy(c.dbHost, 'DB 호스트')}</Pair>
-                        <Pair name="DB 이름">{textWithCopy(c.dbName, 'DB 이름')}</Pair>
-                        <Pair name="아이디">{textWithCopy(c.dbId, 'DB 아이디')}</Pair>
-                        <Pair name="비밀번호">{secret('dbSecret', c.hasDbSecret)}</Pair>
-                    </Group>
+                    {/* 세트는 서버·사이트 관리자·DB 구분을 이름 옆에(시안처럼 한 줄) */}
+                    {c.kind === 'site' && <span className="shrink-0 text-[11px] text-faint">{line.sub}</span>}
                 </div>
-            ) : (
-                <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[4rem_1fr]">
-                    <Pair name="주소">
-                        <span className="break-all">{url(c.url)}</span>
-                    </Pair>
-                    <Pair name="아이디">{textWithCopy(c.loginId, '아이디')}</Pair>
-                    <Pair name="비밀번호">{secret('secret', c.hasSecret)}</Pair>
-                </dl>
-            )}
-            {c.hasMemo && (
-                <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[4rem_1fr]">
-                    <Pair name="메모">{c.memoUnreadable ? <span className="text-rejected-fg">{UNREADABLE}</span> : <MemoText memo={c.memo ?? ''} />}</Pair>
-                </dl>
-            )}
-            {Object.keys(plain).length > 0 && <p className="mt-1.5 text-xs text-muted">{REVEAL_MS / 1000}초 뒤 다시 가려져요</p>}
+                <Cell name="아이디">{line.loginId || '—'}</Cell>
+                <Cell name="비밀번호">
+                    {line.field ? (
+                        <span className="flex min-w-0 items-center gap-2">
+                            {plain === null ? (
+                                <span className="font-mono tracking-[0.12em]">
+                                    <span aria-hidden>{maskedLabel}</span>
+                                    <span className="sr-only">가려짐</span>
+                                </span>
+                            ) : (
+                                <span className="truncate font-mono">{plain}</span>
+                            )}
+                            <button type="button" disabled={busy} onClick={view} className="shrink-0 text-muted hover:text-ink disabled:opacity-50">
+                                {plain === null ? '보기' : '가리기'}
+                            </button>
+                        </span>
+                    ) : (
+                        '—'
+                    )}
+                </Cell>
+                <Cell name="주소·호스트">{line.addr ? isWebUrl(line.addr) ? <a href={line.addr} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">{line.addr.replace(/^https?:\/\//, '')}</a> : line.addr : '—'}</Cell>
+                <Cell name="메모">
+                    {c.memoUnreadable && line.memo === null && c.hasMemo ? (
+                        <span className="text-rejected-fg">{UNREADABLE}</span>
+                    ) : memo ? (
+                        memoLong ? (
+                            <button type="button" aria-expanded={memoOpen} onClick={() => setMemoOpen(v => !v)} title={memoOpen ? '접기' : '펼치기'} className="block max-w-full text-left hover:text-ink">
+                                <span className={memoOpen ? 'whitespace-pre-wrap break-words' : 'block truncate'}>{memoOpen ? memo : memo.split('\n')[0]}</span>
+                            </button>
+                        ) : (
+                            <span className="block truncate">{memo}</span>
+                        )
+                    ) : (
+                        '—'
+                    )}
+                </Cell>
+                <div className="flex items-center justify-end gap-1.5 max-lg:mt-1">
+                    {canEdit && (
+                        <>
+                            <button type="button" aria-label={`${line.label} 고치기`} onClick={onEdit} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-ink focus-visible:opacity-100 max-lg:opacity-100">
+                                <Pencil aria-hidden className="size-3.5" />
+                            </button>
+                            <button type="button" aria-label={`${line.label} 삭제`} onClick={onDelete} className="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rejected-fg focus-visible:opacity-100 max-lg:opacity-100">
+                                <Trash2 aria-hidden className="size-3.5" />
+                            </button>
+                        </>
+                    )}
+                    {canCopy && (
+                        <button type="button" disabled={busy} onClick={copy} title={line.field ? '비밀번호 복사(기록이 남아요)' : '아이디 복사'} className="text-xs font-semibold text-primary hover:underline disabled:opacity-50">
+                            복사
+                        </button>
+                    )}
+                </div>
+            </div>
             {notice && (
-                <p role="status" className="mt-1.5 text-xs text-primary">
+                <p role="status" className="mt-1 text-xs text-primary">
                     {notice}
                 </p>
             )}
@@ -189,46 +169,12 @@ export function CredentialRow({ clientId, credential: c, onEdit, onDelete }: { c
     );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+// 칸 — 넓은 화면은 표 칸, 휴대폰은 '이름 값' 한 줄
+function Cell({ name, children }: { name: string; children: React.ReactNode }) {
     return (
-        <section className="rounded-md bg-surface/60 p-2.5">
-            <h4 className="mb-1.5 text-xs font-semibold text-muted">{title}</h4>
-            <dl className="grid grid-cols-[4rem_1fr] gap-x-3 gap-y-1.5">{children}</dl>
-        </section>
-    );
-}
-
-function Pair({ name, children }: { name: string; children: React.ReactNode }) {
-    return (
-        <>
-            <dt className="text-xs text-muted">{name}</dt>
-            <dd className="min-w-0">{children}</dd>
-        </>
-    );
-}
-
-// 메모 — 그대로 보여 주고, 길면 4줄로 접었다가 펼치기
-function MemoText({ memo }: { memo: string }) {
-    const [open, setOpen] = useState(false);
-    const long = isLongMemo(memo);
-    return (
-        <div className="flex flex-col items-start gap-1">
-            <p className={`max-w-full whitespace-pre-wrap break-words ${long && !open ? 'line-clamp-4' : ''}`}>{memo}</p>
-            {long && (
-                <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="rounded text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
-                    {open ? '접기' : '펼치기'}
-                </button>
-            )}
+        <div className="flex min-w-0 gap-2 text-ink max-lg:text-[13px]">
+            <span className="w-16 shrink-0 text-muted lg:hidden">{name}</span>
+            <div className="min-w-0 flex-1 truncate lg:text-[#3f3f46]">{children}</div>
         </div>
-    );
-}
-
-// 가림 표시 — 화면에는 점, 화면 낭독기에는 '가려짐'
-function Masked() {
-    return (
-        <span className="font-mono">
-            <span aria-hidden>{maskedLabel}</span>
-            <span className="sr-only">가려짐</span>
-        </span>
     );
 }
