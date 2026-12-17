@@ -1,0 +1,121 @@
+const crypto = require('crypto');
+const pool = require('../config/dbPromise');
+const Holiday = require('./holidayModel');
+const { addBusinessDays, kstToday } = require('../utils/businessDays');
+
+// 개선안 리포트(hp_report) — 시안 15-4 신청 목록 · 15-5 작성·발송
+const Report = {};
+
+const DEADLINE_DAYS = 5; // 발송 마감 = 신청일 + 영업일 5일(시안). 나중에 사이트 설정 34-2로
+const STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted'];
+Report.STATUSES = STATUSES;
+
+const LIST_COLUMNS = `r.id, r.code, r.site_url, r.host, r.company, r.name, r.marketing, r.status, r.assignee, r.reviewer,
+    DATE_FORMAT(r.deadline, '%Y-%m-%d') AS deadline, r.sent_at, r.consulted_at, r.created_at,
+    ua.user_name AS assignee_name, ur.user_name AS reviewer_name`;
+const DATETIME_F = "'%Y-%m-%d %H:%i:%s'";
+const DETAIL_COLUMNS = `${LIST_COLUMNS}, r.phone, r.email, r.check_json, r.draft_json, r.memo, r.view_token, DATE_FORMAT(r.updated_at, ${DATETIME_F}) AS updated_at`;
+const FROM = 'FROM hp_report r LEFT JOIN lk_user ua ON ua.mb_no = r.assignee LEFT JOIN lk_user ur ON ur.mb_no = r.reviewer';
+
+// 신청번호 LB-RPT-YYYYMMDD-NNNN(그날 몇 번째) — 같은 번호가 나면(동시 신청) 다음 번호로 다시
+Report.create = async ({ siteUrl, host, name, phone, email, marketing, check, ip }) => {
+    const today = kstToday();
+    const year = Number(today.slice(0, 4));
+    const holidays = new Set((await Holiday.list(`${year}-01-01`, `${year + 1}-12-31`)).map(h => h.date));
+    const deadline = addBusinessDays(today, DEADLINE_DAYS, holidays);
+    const day = today.replaceAll('-', '');
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM hp_report WHERE code LIKE ?', [`LB-RPT-${day}-%`]);
+        const code = `LB-RPT-${day}-${String(Number(n) + 1 + attempt).padStart(4, '0')}`;
+        try {
+            const [r] = await pool.query(
+                'INSERT INTO hp_report (code, site_url, host, name, phone, email, marketing, deadline, check_json, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [code, siteUrl, host, name, phone, email, marketing ? 1 : 0, deadline, check ? JSON.stringify(check) : null, ip],
+            );
+            return { id: r.insertId, code, deadline };
+        } catch (error) {
+            if (error.code !== 'ER_DUP_ENTRY') throw error;
+        }
+    }
+    throw new Error('report code conflict');
+};
+
+Report.countRecentByIp = async (ip, minutes) => {
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM hp_report WHERE ip = ? AND created_at >= NOW() - INTERVAL ? MINUTE', [ip, minutes]);
+    return Number(n);
+};
+
+// 목록 — 상태 탭·검색(사이트·회사명·신청자·신청번호)·담당자(none·번호)·마감(overdue 지남·soon 3일 안)·기간(일)
+const like = q => `%${q.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
+Report.list = async ({ status = null, q = '', assignee = null, deadline = null, days = null, page = 1, size = 30 } = {}) => {
+    const conds = [];
+    const params = [];
+    if (q) {
+        conds.push('(r.host LIKE ? OR r.company LIKE ? OR r.name LIKE ? OR r.code LIKE ?)');
+        params.push(like(q), like(q), like(q), like(q));
+    }
+    if (assignee === 'none') conds.push('r.assignee IS NULL');
+    else if (assignee) (conds.push('r.assignee = ?'), params.push(assignee));
+    if (deadline === 'overdue') conds.push("r.status NOT IN ('sent', 'consulted') AND r.deadline < CURDATE()");
+    if (deadline === 'soon') conds.push("r.status NOT IN ('sent', 'consulted') AND r.deadline BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY");
+    if (days) (conds.push('r.created_at >= NOW() - INTERVAL ? DAY'), params.push(days));
+    // 상태 탭 건수는 상태 거름만 빼고 같은 조건
+    const base = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
+    const where = status ? `${base ? `${base} AND` : ' WHERE'} r.status = ?` : base;
+    const [rows] = await pool.query(`SELECT ${LIST_COLUMNS} ${FROM}${where} ORDER BY r.id DESC LIMIT ? OFFSET ?`, [...params, ...(status ? [status] : []), size, (page - 1) * size]);
+    const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_report r${where}`, [...params, ...(status ? [status] : [])]);
+    const [counts] = await pool.query(`SELECT r.status, COUNT(*) AS n FROM hp_report r${base} GROUP BY r.status`, params);
+    return { rows, total: Number(n), byStatus: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])) };
+};
+
+Report.find = async id => {
+    const [rows] = await pool.query(`SELECT ${DETAIL_COLUMNS} ${FROM} WHERE r.id = ?`, [id]);
+    return rows[0];
+};
+
+// 저장 — 화면이 연 때의 updated_at과 다르면(다른 사람이 먼저 저장) 거절(호출부가 409)
+const FIELDS = { status: 'status', assignee: 'assignee', reviewer: 'reviewer', company: 'company', memo: 'memo', draft: 'draft_json', check: 'check_json' };
+Report.update = async (id, patch, expectedUpdatedAt = null) => {
+    const sets = [];
+    const params = [];
+    for (const [k, col] of Object.entries(FIELDS)) {
+        if (!(k in patch)) continue;
+        sets.push(`${col} = ?`);
+        params.push(k === 'draft' || k === 'check' ? (patch[k] ? JSON.stringify(patch[k]) : null) : patch[k]);
+    }
+    if (patch.status === 'sent') sets.push('sent_at = COALESCE(sent_at, NOW())');
+    if (patch.status === 'consulted') sets.push('consulted_at = COALESCE(consulted_at, NOW())');
+    if (!sets.length) return true;
+    const guard = expectedUpdatedAt ? ` AND DATE_FORMAT(updated_at, ${DATETIME_F}) = ?` : '';
+    const [r] = await pool.query(`UPDATE hp_report SET ${sets.join(', ')} WHERE id = ?${guard}`, [...params, id, ...(expectedUpdatedAt ? [expectedUpdatedAt] : [])]);
+    return r.affectedRows > 0;
+};
+
+// 사이드바 배지 — 아직 손대지 않은 신청(접수)
+Report.receivedCount = async () => {
+    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM hp_report WHERE status = 'received'");
+    return Number(n);
+};
+
+// 마감 하루 전 알림 — 그날이 마감인데 아직 안 보낸 리포트
+Report.dueOn = async date => {
+    const [rows] = await pool.query(`SELECT r.id, r.code, r.host, r.assignee, ua.user_name AS assignee_name, ua.cp_id ${FROM} WHERE r.deadline = ? AND r.status NOT IN ('sent', 'consulted') ORDER BY r.id`, [date]);
+    return rows;
+};
+
+// 다음 영업일(공휴일 표 사용)
+Report.nextBusinessDay = async (today = kstToday()) => {
+    const year = Number(today.slice(0, 4));
+    const holidays = new Set((await Holiday.list(`${year}-01-01`, `${year + 1}-12-31`)).map(h => h.date));
+    return { next: addBusinessDays(today, 1, holidays), isHoliday: holidays.has(today) };
+};
+
+// 고객 보기 링크용(2단계) — 한 번 만들면 그대로
+Report.ensureToken = async id => {
+    const token = crypto.randomBytes(16).toString('hex');
+    await pool.query('UPDATE hp_report SET view_token = COALESCE(view_token, ?) WHERE id = ?', [token, id]);
+    const [[row]] = await pool.query('SELECT view_token FROM hp_report WHERE id = ?', [id]);
+    return row?.view_token ?? null;
+};
+
+module.exports = Report;

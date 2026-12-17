@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { navFor } from '@/lib/adminNav';
-import { getAdminPendingCount, getCurrentUser, getSlackState, getNewInquiryCount, getRecruitReviewCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
+import { getAdminPendingCount, getCurrentUser, getSlackState, getNewInquiryCount, getRecruitReviewCount, getReportReceivedCount, getShopAwaitingCount, getWorkPendingCount } from '@/lib/auth';
 import { can } from '@/lib/perms';
 import { MobileTabs, SectionTabs, ShellProvider, Sidebar, TopBar } from './ShellParts';
 import { FeedbackHost } from '@/components/ui/Feedback';
@@ -43,14 +43,15 @@ async function SidebarWithUser() {
     if (!user) return <SidebarFallback />;
     const p = user.perms ?? {};
     // 배지는 그 메뉴 권한이 있을 때만(경비는 승인할 수 있는 사람)
-    const [pending, inquiries, orders, expense, recruit] = await Promise.all([
+    const [pending, inquiries, orders, expense, recruit, reports] = await Promise.all([
         can(p, 'pending') ? getAdminPendingCount() : 0,
         can(p, 'inquiries') ? getNewInquiryCount() : 0,
         can(p, 'shop') ? getShopAwaitingCount() : 0,
         can(p, 'expense', 'edit') ? getWorkPendingCount() : 0,
         can(p, 'recruit') ? getRecruitReviewCount() : 0,
+        can(p, 'inquiries') ? getReportReceivedCount() : 0,
     ]);
-    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit }} userName={user.user_name} userSub={user.user_role === 'admin' ? '최고 관리자' : '직원'} />;
+    return <Sidebar groups={navFor(p)} badges={{ pending, inquiries, orders, expense, recruit, reports }} userName={user.user_name} userSub={user.user_role === 'admin' ? '최고 관리자' : '직원'} />;
 }
 
 // 'Slack 알림 연결됨' — 사이트 설정 권한자만(연동 상태 API 결과)

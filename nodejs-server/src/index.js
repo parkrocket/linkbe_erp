@@ -31,6 +31,7 @@ if (process.env.NODE_ENV === 'production') {
     require('./controllers/holidayCron.js'); // 공휴일(특일정보 API) 매일 갱신
     require('./controllers/notificationCron.js'); // 계약 만료 알림·90일 지난 알림 정리
     require('./controllers/recruitCron.js'); // 마감일 지난 채용공고 자동 마감
+    require('./controllers/reportCron.js'); // 개선안 리포트 발송 마감 하루 전 알림
 }
 
 app.use(requestIp.mw());
@@ -107,6 +108,7 @@ app.use('/api/public/doc', require('./routes/publicDoc')); // 견적·계약서 
 app.use('/api/admin/homepage', require('./routes/adminHomepage'));
 app.use('/api/admin/shop', requireMenu('shop'), require('./routes/adminShop'));
 app.use('/api/admin/recruit', requireMenu('recruit'), require('./routes/adminRecruit')); // 채용(공고·지원자)
+app.use('/api/admin/reports', requireMenu('inquiries'), require('./routes/adminReport')); // 개선안 리포트(12-17) — 문의 메뉴 권한
 
 // 직원 업무 도구(경비 등) — requireAuth 뒤, 권한은 컨트롤러에서 확인
 // 깨진 JSON은 /api/work에서만 400 Invalid JSON(다른 경로 동작은 그대로)

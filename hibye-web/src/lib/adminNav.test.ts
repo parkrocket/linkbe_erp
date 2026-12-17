@@ -19,13 +19,13 @@ describe('navFor — 메뉴 권한별 사이드바', () => {
     it('웹사이트·직원 묶음은 권한 있는 메뉴만', () => {
         const groups = navFor({ ...NONE, inquiries: 'view', members: 'edit' });
         expect(groups.map(g => g.title)).toEqual(['내 업무', '웹사이트', '직원']);
-        expect(groups[1].items.map(i => i.label)).toEqual(['문의']);
+        expect(groups[1].items.map(i => i.label)).toEqual(['문의', '개선안 리포트']);
         expect(groups[2].items.map(i => i.href)).toEqual(['/admin/members']);
     });
-    it('웹사이트 전체: 9개 화면을 4개 메뉴로 + 채용', () => {
+    it('웹사이트 전체: 9개 화면을 4개 메뉴로 + 개선안 리포트·채용', () => {
         const groups = navFor(ALL);
         const tabs = groups[1].items.flatMap(i => i.tabs ?? [i]).map(t => t.href);
-        expect([...tabs].sort()).toEqual([...HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`), '/admin/recruit', '/admin/recruit/applicants'].sort());
+        expect([...tabs].sort()).toEqual([...HOMEPAGE_MENUS.map(m => `/admin/homepage/${m.key}`), '/admin/reports', '/admin/recruit', '/admin/recruit/applicants'].sort());
     });
     it('최고 관리자: 네 묶음, 설정에 계정·권한(탭 2개)·업무 설정에 암호화 키', () => {
         const groups = navFor(ALL);

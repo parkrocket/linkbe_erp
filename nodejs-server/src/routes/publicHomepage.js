@@ -22,6 +22,8 @@ router.get('/pages/:slug/versions/:id', ctrl.getPageVersion);
 router.get('/files/:id', ctrl.getFile);
 router.get('/site', require('../controllers/siteSettingController').publicSite); // 회사 정보·검색 문구(사이트 설정)
 router.post('/inquiries/:kind', attachments, ctrl.createInquiry);
+// 개선안 리포트 신청(파일 없음 — 글자 칸만, 점검 요약 check 포함)
+router.post('/reports', (req, res, next) => upload.none()(req, res, error => (error ? res.status(400).json({ error: 'Invalid field' }) : next())), require('../controllers/reportController').create);
 
 // 채용 — 모집 중 공고·지원(이력서 resume 1개 필수 + files 최대 2개, 각 10MB)
 const recruit = require('../controllers/publicRecruitController');

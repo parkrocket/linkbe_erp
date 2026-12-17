@@ -89,6 +89,18 @@ export const getRecruitReviewCount = cache(async (): Promise<number> => {
     }
 });
 
+// 개선안 리포트 '접수' 건수(사이드바 배지) — 문의 권한자만 부름
+export const getReportReceivedCount = cache(async (): Promise<number> => {
+    const token = (await cookies()).get('x_auth')?.value;
+    if (!token) return 0;
+    try {
+        const res = await apiFetch<{ received: number }>('/api/admin/reports/summary', { cookie: `x_auth=${token}` });
+        return Number(res.received) || 0;
+    } catch {
+        return 0;
+    }
+});
+
 // 토큰 만료 등으로 로그인에 보낼 주소 — proxy가 넘긴 지금 주소로 돌아오게(없으면 fallback). 열린 이동 검사는 로그인 화면 safeRedirect
 export async function loginPath(fallback: string): Promise<string> {
     const current = (await headers()).get(PATH_HEADER) ?? fallback;
