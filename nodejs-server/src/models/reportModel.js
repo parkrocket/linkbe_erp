@@ -91,6 +91,17 @@ Report.update = async (id, patch, expectedUpdatedAt = null) => {
     return r.affectedRows > 0;
 };
 
+// 발송 완료 — 다시 보내면 발송 시각만 새로(상담 연결 상태는 그대로)
+Report.markSent = async id => {
+    await pool.query("UPDATE hp_report SET status = IF(status = 'consulted', 'consulted', 'sent'), sent_at = NOW() WHERE id = ?", [id]);
+};
+
+// 고객 보기 링크
+Report.findByToken = async token => {
+    const [rows] = await pool.query(`SELECT ${DETAIL_COLUMNS} ${FROM} WHERE r.view_token = ?`, [token]);
+    return rows[0] ?? null;
+};
+
 // 사이드바 배지 — 아직 손대지 않은 신청(접수)
 Report.receivedCount = async () => {
     const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM hp_report WHERE status = 'received'");

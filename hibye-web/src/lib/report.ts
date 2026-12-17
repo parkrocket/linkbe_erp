@@ -60,6 +60,8 @@ export type ReportDraft = {
     items: DraftItem[];
     code: { jsonld: string; faq: string; robots: string; llms: string };
     copy: DraftCopy[];
+    summary?: { good: string; leak: string; risk: string }; // PDF 2쪽 한 장 요약
+    scoring?: { seo: string; aeo: string; geo: string; entity: string }; // PDF 부록 채점 기준(진단이 채움)
 };
 export const emptyDraft = (): ReportDraft => ({ potential: null, items: [], code: { jsonld: '', faq: '', robots: '', llms: '' }, copy: [] });
 export const emptyItem = (): DraftItem => ({ priority: '권장', page: '전체', label: '', now: '', fix: '', difficulty: '보통', owner: '개발자', effect: '' });
@@ -87,5 +89,7 @@ export function reportErrorText(reason?: string) {
     if (reason === 'Diagnose unavailable') return '진단 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
     if (reason === 'Diagnose failed' || reason === 'Invalid url' || reason === 'Fetch failed') return '사이트를 불러오지 못했어요. 주소가 열리는지 확인해 주세요.';
     if (reason === 'Invalid field') return '입력값을 확인해 주세요.';
+    if (reason === 'Report not ready') return "항목별 수정안이 있어야 보낼 수 있어요. '다시 진단'으로 초안을 만들어 주세요.";
+    if (reason === 'Mail failed') return '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.';
     return '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 }

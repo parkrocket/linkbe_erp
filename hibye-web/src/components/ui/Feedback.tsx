@@ -8,7 +8,8 @@ import { Button, buttonClass } from './Button';
 // 화면 공통 피드백(피그마 '관리자PC_49_로그인_만료'·'55_삭제_확인'·'56_저장_완료_알림') — AppShell에 한 번 붙이고 어디서나 함수로 부름
 // 서로 다른 화면 코드끼리 상태를 나누지 않도록 브라우저 이벤트로 전달
 
-type ConfirmOpts = { title: string; item?: string; sub?: string; note?: string; okLabel?: string };
+// tone 'primary': 지우는 게 아닌 확인(보내기·다시 진단 등) — 확인 버튼을 빨강 대신 대표색으로
+type ConfirmOpts = { title: string; item?: string; sub?: string; note?: string; okLabel?: string; tone?: 'danger' | 'primary' };
 type ConfirmReq = ConfirmOpts & { resolve: (ok: boolean) => void };
 
 // 저장 완료 등 짧은 알림(화면 아래 가운데, 2.5초)
@@ -75,7 +76,7 @@ export function FeedbackHost() {
                         <Button variant="secondary" onClick={() => answer(false)}>
                             취소
                         </Button>
-                        <Button className="bg-error! hover:bg-error/85!" onClick={() => answer(true)} autoFocus>
+                        <Button className={confirm.tone === 'primary' ? '' : 'bg-error! hover:bg-error/85!'} onClick={() => answer(true)} autoFocus>
                             {confirm.okLabel ?? '삭제'}
                         </Button>
                     </div>

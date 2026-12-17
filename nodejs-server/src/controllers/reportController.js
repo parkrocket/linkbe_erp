@@ -151,3 +151,65 @@ exports.diagnose = handle(async (req, res) => {
 
 // 사이드바 배지(접수 건수)
 exports.summary = handle(async (req, res) => res.json({ received: await Report.receivedCount() }));
+
+// ── 고객 보기·발송(시안 15-5 'PDF 미리보기'·'고객에게 발송', PDF 시안 Doc_개선안리포트_PDF, 메일 시안 Mail 20) ──
+// 리포트는 linkbe.kr/report/<토큰> 화면(인쇄하면 A4 PDF). 사용자 결정(견적 보내기와 같음): PDF 파일 대신 보기 링크
+const SiteSetting = require('../models/siteSettingModel');
+const mailer = require('../utils/mailer'); // 호출 시점 참조(점검 스크립트에서 가짜 교체)
+const { reportMail } = require('../utils/reportMail');
+const linkbeBase = () => (process.env.LINKBE_URL || (process.env.NODE_ENV === 'production' ? 'https://linkbe.kr' : 'http://localhost:3002')).replace(/\/+$/, '');
+const TOKEN = /^[a-f0-9]{32}$/;
+const DEFAULT_COMPANY = { name: '링크비', ceo: '조인호', bizNo: '347-47-00369', address: '서울특별시 영등포구 양평로22길 21, 710호', tel: '02-6925-1774', email: 'lkb@linkbe.kr' };
+const companyInfo = async () => {
+    const { company } = await SiteSetting.getAll().catch(() => ({ company: {} }));
+    const pick = Object.fromEntries(Object.entries(company).filter(([, v]) => typeof v === 'string' && v));
+    return { ...DEFAULT_COMPANY, ...pick };
+};
+
+// PDF 미리보기 — 보기 링크 토큰을 만들고(한 번 만들면 그대로) 주소를 돌려줌. 보내기 전 담당자 확인용
+exports.preview = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const row = id && (await Report.find(id));
+    if (!row) return fail(res, 404, 'Not found');
+    const token = await Report.ensureToken(id);
+    res.json({ url: `${linkbeBase()}/report/${token}` });
+});
+
+// 고객에게 발송 — 화면을 연 때(updatedAt)와 같은 내용일 때만(저장 안 한 내용·다른 사람 수정분이 나가지 않게)
+// 메일을 먼저 보내고 성공했을 때만 발송 완료로(실패 502). 다시 보내도 됨(발송 시각만 바뀜, 상담 연결 상태는 유지)
+exports.send = handle(async (req, res) => {
+    const id = positiveInt(req.params.id);
+    const row = id && (await Report.find(id));
+    if (!row) return fail(res, 404, 'Not found');
+    if (req.body?.updatedAt !== row.updated_at) return fail(res, 409, 'Report changed');
+    const draft = parse(row.draft_json);
+    const check = parse(row.check_json);
+    if (!draft?.items?.length || !check) return fail(res, 400, 'Report not ready');
+    const token = await Report.ensureToken(id);
+    const company = await companyInfo();
+    const base = linkbeBase();
+    const mail = reportMail({ name: row.name, host: row.host, total: check.total, potential: draft.potential, count: draft.items.length, viewUrl: `${base}/report/${token}`, consultUrl: `${base}/contact`, company });
+    try {
+        await mailer.sendMail({ to: row.email, ...mail });
+    } catch (error) {
+        console.error('report send mail failed:', error.code || error.name);
+        return fail(res, 502, 'Mail failed');
+    }
+    await Report.markSent(id);
+    const fresh = await Report.find(id);
+    res.json({ ok: true, status: fresh.status, sentAt: fresh.sent_at, updatedAt: fresh.updated_at });
+    const who = (await Admin.findByUserId(req.userCpId, req.userId))?.user_name || '담당자';
+    await slack.sendSlackMessage('#hibye-관리', `[개선안 리포트] ${escapeSlack(who)}님이 ${escapeSlack(row.host)} 리포트를 보냈어요 · ${row.code}`).catch(() => {});
+});
+
+// 공개: 고객 보기(linkbe.kr/report/<토큰>) — 연락처·메모·담당자 등은 빼고 리포트에 필요한 칸만
+exports.publicView = handle(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Robots-Tag', 'noindex');
+    const token = String(req.params.token || '');
+    const row = TOKEN.test(token) && (await Report.findByToken(token));
+    if (!row) return fail(res, 404, 'Not found');
+    res.json({
+        report: { code: row.code, host: row.host, siteUrl: row.site_url, company: row.company, sentAt: row.sent_at, check: parse(row.check_json), draft: parse(row.draft_json) },
+    });
+});

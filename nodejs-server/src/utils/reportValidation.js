@@ -60,5 +60,8 @@ exports.sanitizeDraft = raw => {
             llms: str(raw.code?.llms, 20000),
         },
         copy: list(raw.copy, 12).map(c => ({ label: str(c?.label, 60), now: str(c?.now, 500), next: str(c?.next, 500) })),
+        // PDF 2쪽 '한 장 요약' 세 칸(자동 초안 → 담당자가 다듬음) · 부록 채점 기준(진단 때 점검 규칙 배점으로 채움)
+        summary: { good: str(raw.summary?.good, 500), leak: str(raw.summary?.leak, 500), risk: str(raw.summary?.risk, 500) },
+        scoring: { seo: str(raw.scoring?.seo, 400), aeo: str(raw.scoring?.aeo, 400), geo: str(raw.scoring?.geo, 400), entity: str(raw.scoring?.entity, 400) },
     };
 };

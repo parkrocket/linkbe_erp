@@ -9,5 +9,7 @@ router.get('/assignees', ctrl.listAssignees);
 router.get('/:id', ctrl.get);
 router.post('/:id', ctrl.update);
 router.post('/:id/diagnose', ctrl.diagnose);
+router.post('/:id/preview', ctrl.preview);
+router.post('/:id/send', ctrl.send);
 
 module.exports = router;

@@ -60,7 +60,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
     const [form, setForm] = useState<Form>(() => toForm(report));
     const [saved, setSaved] = useState(() => JSON.stringify(toForm(report)));
     const [users, setUsers] = useState<User[]>([]);
-    const [busy, setBusy] = useState<'' | 'save' | 'diagnose'>('');
+    const [busy, setBusy] = useState<'' | 'save' | 'diagnose' | 'send'>('');
     const [error, setError] = useState('');
     const [allRows, setAllRows] = useState(false);
     const [codeTab, setCodeTab] = useState<CodeTab>('jsonld');
@@ -104,9 +104,9 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
 
     // 다시 진단 — 지금 사이트를 새로 점검. 이미 고친 수정안이 있으면 덮어쓸지 물음
     const diagnose = async () => {
-        if (dirty && !(await confirmDelete({ title: '저장하지 않은 내용이 있어요. 다시 진단할까요?', note: '진단 뒤 화면을 새로 불러와 저장 안 한 내용은 사라져요.', okLabel: '다시 진단' }))) return;
+        if (dirty && !(await confirmDelete({ title: '저장하지 않은 내용이 있어요. 다시 진단할까요?', note: '진단 뒤 화면을 새로 불러와 저장 안 한 내용은 사라져요.', okLabel: '다시 진단', tone: 'primary' }))) return;
         const hasItems = form.draft.items.length > 0;
-        const replace = !hasItems || (await confirmDelete({ title: '수정안도 새 진단으로 다시 만들까요?', note: '취소하면 진단 결과만 바꾸고 지금 수정안은 그대로 둬요.', okLabel: '다시 만들기' }));
+        const replace = !hasItems || (await confirmDelete({ title: '수정안도 새 진단으로 다시 만들까요?', note: '취소하면 진단 결과만 바꾸고 지금 수정안은 그대로 둬요.', okLabel: '다시 만들기', tone: 'primary' }));
         setBusy('diagnose');
         setError('');
         try {
@@ -120,6 +120,49 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
             setForm(f);
             setSaved(JSON.stringify(toForm(next)));
             toast('다시 진단했어요.');
+            router.refresh();
+        } catch (e) {
+            setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
+        }
+        setBusy('');
+    };
+
+    // PDF 미리보기 — 고객이 받을 화면(linkbe.kr/report/<토큰>)을 새 창으로. 팝업 차단을 피하려고 창을 먼저 열고 주소를 넣음
+    const preview = async () => {
+        const w = window.open('about:blank', '_blank');
+        setError('');
+        try {
+            const res = await apiFetch<{ url: string }>(`/api/admin/reports/${r.id}/preview`, { method: 'POST' });
+            if (w) {
+                w.opener = null;
+                w.location.href = res.url;
+            } else window.location.href = res.url;
+        } catch (e) {
+            w?.close();
+            setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
+        }
+    };
+
+    // 고객에게 발송 — 신청 때 적은 메일로 보기 링크(메일 시안 Mail 20). 저장된 내용 그대로
+    const send = async () => {
+        const again = Boolean(r.sent_at);
+        const ok = await confirmDelete({
+            title: again ? '리포트를 다시 보낼까요?' : '고객에게 리포트를 보낼까요?',
+            item: r.email,
+            note: '메일의 리포트 보기 링크로 지금 저장된 내용을 볼 수 있어요. 보낸 뒤 고친 내용도 같은 링크에 바로 반영돼요.',
+            okLabel: again ? '다시 발송' : '발송',
+            tone: 'primary',
+        });
+        if (!ok) return;
+        setBusy('send');
+        setError('');
+        try {
+            const res = await apiFetch<{ status: ReportStatus; sentAt: string; updatedAt: string }>(`/api/admin/reports/${r.id}/send`, { method: 'POST', body: { updatedAt: r.updated_at } });
+            const next = { ...r, status: res.status, sent_at: res.sentAt, updated_at: res.updatedAt };
+            setR(next);
+            setForm(f => ({ ...f, status: res.status }));
+            setSaved(JSON.stringify({ ...form, status: res.status }));
+            toast('리포트를 보냈어요.');
             router.refresh();
         } catch (e) {
             setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
@@ -150,11 +193,22 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                         {[r.company, r.name].filter(Boolean).join(' · ')} · 신청 {mmdd(r.created_at)} · 발송 마감 {deadlineText}
                     </p>
                 </div>
-                {canEdit && (
-                    <Button onClick={save} disabled={!dirty || busy !== ''}>
-                        {busy === 'save' ? '저장 중…' : dirty ? '저장' : '저장됨'}
+                {/* 시안: PDF 미리보기 · 고객에게 발송. 저장 안 한 내용이 있으면 저장 버튼이 앞에 나오고 두 버튼은 저장 뒤에(보내는 내용 = 저장된 내용) */}
+                <div className="flex flex-wrap gap-2">
+                    {canEdit && dirty && (
+                        <Button variant="secondary" onClick={save} disabled={busy !== ''}>
+                            {busy === 'save' ? '저장 중…' : '저장'}
+                        </Button>
+                    )}
+                    <Button variant="secondary" onClick={preview} disabled={dirty || busy !== '' || !items.length} title={dirty ? '저장한 뒤 볼 수 있어요' : undefined}>
+                        PDF 미리보기
                     </Button>
-                )}
+                    {canEdit && (
+                        <Button onClick={send} disabled={dirty || busy !== '' || !items.length} title={dirty ? '저장한 뒤 보낼 수 있어요' : undefined}>
+                            {busy === 'send' ? '보내는 중…' : r.sent_at ? '다시 발송' : '고객에게 발송'}
+                        </Button>
+                    )}
+                </div>
             </div>
 
             {/* 단계 — 누르면 그 단계로(저장해야 반영) */}
@@ -291,6 +345,34 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                                 {allRows ? '접기' : `+ 나머지 ${items.length - SHOW_ROWS}개 · 무료 진단 결과에서 자동으로 채운 뒤 다듬어요`}
                             </button>
                         )}
+                    </section>
+
+                    {/* 한 장 요약(PDF 2쪽) — 진단이 자동으로 채우고 담당자가 다듬음 */}
+                    <section className={CARD} aria-labelledby="rp-summary">
+                        <h2 id="rp-summary" className="text-lg font-bold">
+                            한 장 요약 <span className="text-sm font-normal text-muted">리포트 2쪽</span>
+                        </h2>
+                        <div className="mt-4 grid gap-3 md:grid-cols-3">
+                            {(
+                                [
+                                    ['good', '지금 잘하는 것', 'text-approved-fg'],
+                                    ['leak', '지금 새는 곳', 'text-rejected-fg'],
+                                    ['risk', '그대로 두면', 'text-pending-fg'],
+                                ] as const
+                            ).map(([k, label, color]) => (
+                                <label key={k} className="flex flex-col gap-1.5 text-[13px]">
+                                    <span className={`font-semibold ${color}`}>{label}</span>
+                                    <textarea
+                                        readOnly={!canEdit}
+                                        rows={3}
+                                        maxLength={500}
+                                        className={`${CELL} field-sizing-content min-h-20 resize-none`}
+                                        value={form.draft.summary?.[k] ?? ''}
+                                        onChange={e => setDraft({ summary: { good: '', leak: '', risk: '', ...form.draft.summary, [k]: e.target.value } })}
+                                    />
+                                </label>
+                            ))}
+                        </div>
                     </section>
 
                     {/* 코드 · 개선 문안 */}

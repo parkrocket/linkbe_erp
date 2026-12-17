@@ -85,6 +85,61 @@ const form = { site: 'Example.co.kr/path', name: ' 홍길동 ', phone: '010-1234
     res = await call(ctrl.create, { body: { ...form, email: 'x' } });
     assert.deepStrictEqual([res.code, res.body], [400, { error: 'Invalid email' }]);
 
+    // ── 초안: 요약·채점 칸 ──
+    const d2 = sanitizeDraft({ items: [], summary: { good: '잘함', leak: 5 }, scoring: { seo: 'x'.repeat(500) } });
+    assert.deepStrictEqual(d2.summary, { good: '잘함', leak: '', risk: '' });
+    assert.strictEqual(d2.scoring.seo.length, 400);
+
+    // ── 미리보기·발송·고객 보기 ──
+    const mailer = require('../src/utils/mailer');
+    const SiteSetting = require('../src/models/siteSettingModel');
+    SiteSetting.getAll = async () => ({ company: { tel: '02-1111-2222', email: '' } });
+    const mails = [];
+    mailer.sendMail = async m => mails.push(m);
+    const TOK = 'a'.repeat(32);
+    const draftJson = JSON.stringify({ potential: 85, items: [{ label: 'x' }, { label: 'y' }] });
+    let row = { id: 5, code: 'LB-RPT-1', host: 'ex<b>.kr', name: '홍<i>', email: 'h@ex.kr', phone: '010-1-2', status: 'review', updated_at: '2026-12-17 10:00:00', check_json: JSON.stringify({ total: 57 }), draft_json: draftJson, site_url: 'https://ex.kr', company: null, sent_at: null, memo: '비밀' };
+    let sent = 0;
+    Report.find = async () => row;
+    Report.ensureToken = async () => TOK;
+    Report.markSent = async () => sent++;
+    Report.findByToken = async t => (t === TOK ? row : null);
+    const adminReq = { params: { id: '5' }, userCpId: 1, userId: 'a' };
+    res = await call(ctrl.preview, adminReq);
+    assert.strictEqual(res.body.url, `http://localhost:3002/report/${TOK}`);
+    res = await call(ctrl.send, { ...adminReq, body: { updatedAt: 'old' } });
+    assert.deepStrictEqual([res.code, mails.length], [409, 0], '저장 안 한 화면이면 안 보냄');
+    res = await call(ctrl.send, { ...adminReq, body: { updatedAt: row.updated_at } });
+    assert.deepStrictEqual([res.code, sent, mails.length], [200, 1, 1]);
+    const m = mails[0];
+    assert.strictEqual(m.to, 'h@ex.kr');
+    assert.ok(m.subject.includes('ex<b>.kr') && m.html.includes('ex&lt;b&gt;.kr') && m.html.includes('홍&lt;i&gt;님') && !m.html.includes('<i>'), '메일 HTML 이스케이프');
+    assert.ok(m.html.includes(`/report/${TOK}`) && m.html.includes('02-1111-2222') && m.html.includes('lkb@linkbe.kr'), '보기 링크·회사 정보(빈 값은 기본값)');
+    assert.ok(m.html.includes('>85<') && m.html.includes('2개'), '점수·항목 수');
+    mailer.sendMail = async () => {
+        throw new Error('smtp');
+    };
+    sent = 0;
+    res = await call(ctrl.send, { ...adminReq, body: { updatedAt: row.updated_at } });
+    assert.deepStrictEqual([res.code, sent], [502, 0], '메일 실패면 발송 완료로 안 바꿈');
+    row = { ...row, draft_json: JSON.stringify({ items: [] }) };
+    res = await call(ctrl.send, { ...adminReq, body: { updatedAt: row.updated_at } });
+    assert.strictEqual(res.code, 400, '수정안 없으면 못 보냄');
+    row = { ...row, draft_json: draftJson };
+    const pub = async token => {
+        const r2 = { code: 200, body: null, headersSent: false, headers: {} };
+        r2.status = c => ((r2.code = c), r2);
+        r2.json = b => ((r2.body = b), (r2.headersSent = true), r2);
+        r2.set = (k, v) => (r2.headers[k] = v);
+        await ctrl.publicView({ params: { token } }, r2);
+        return r2;
+    };
+    res = await pub(TOK);
+    assert.deepStrictEqual(Object.keys(res.body.report).sort(), ['check', 'code', 'company', 'draft', 'host', 'sentAt', 'siteUrl'], '연락처·메모 없음');
+    assert.strictEqual(res.headers['X-Robots-Tag'], 'noindex');
+    assert.strictEqual((await pub('b'.repeat(32))).code, 404);
+    assert.strictEqual((await pub('../x')).code, 404);
+
     // ── 마감 하루 전 알림 ──
     const { remindDeadlines } = require('../src/controllers/reportCron');
     let asked = null;
