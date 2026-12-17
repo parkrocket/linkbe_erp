@@ -17,13 +17,13 @@ import { mmdd, mmddTime, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_STATUSE
 type Tab = ReportStatus | '';
 type ListRes = { rows: ReportRow[]; total: number; byStatus: Partial<Record<ReportStatus, number>> };
 const SIZE = 30; // 서버 한 페이지 건수와 같음
-const DONE: ReportStatus[] = ['sent', 'consulted'];
+const DONE: ReportStatus[] = ['sent', 'consulted', 'done'];
 // 시안: 검색·필터도 상태 탭과 같은 알약 모양
 const PILL = `${FIELD} rounded-full! px-4! py-2! text-[13px]!`;
 
 // 발송 마감 칸 — 보냈으면 'MM.DD 발송', 아니면 'MM.DD (D-n)'(하루 이하·지남은 빨강)
 function deadlineCell(r: ReportRow, today: string) {
-    if (DONE.includes(r.status)) return { text: r.sent_at ? `${mmdd(r.sent_at)} 발송` : '발송', urgent: false };
+    if (DONE.includes(r.status)) return { text: r.sent_at ? `${mmdd(r.sent_at)} 발송` : r.status === 'done' ? '완료' : '발송', urgent: false };
     const d = dDay(r.deadline, today);
     return { text: `${mmdd(r.deadline)} (${d >= 0 ? `D-${d}` : `D+${-d}`})`, urgent: d <= 1 };
 }

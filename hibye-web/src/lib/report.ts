@@ -3,7 +3,7 @@ import type { InquiryCheck } from './homepage';
 import { kstDate, kstTime } from './schedule';
 
 // 개선안 리포트(시안 관리자PC_15-4 목록·15-5 작성) — 서버 reportModel·reportValidation과 같은 칸
-export const REPORT_STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted'] as const;
+export const REPORT_STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted', 'done'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
     received: '접수',
@@ -12,6 +12,7 @@ export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
     review: '검수',
     sent: '발송 완료',
     consulted: '상담 연결',
+    done: '완료',
 };
 // 시안 색: 접수 파랑·진단/작성 주황·발송 초록·상담 회색
 export const REPORT_STATUS_TONE: Record<ReportStatus, BadgeTone> = {
@@ -21,8 +22,9 @@ export const REPORT_STATUS_TONE: Record<ReportStatus, BadgeTone> = {
     review: 'pending',
     sent: 'approved',
     consulted: 'neutral',
+    done: 'approved',
 };
-// 작성 화면 단계 칩(1. 접수 … 6. 상담 연결) — '진단 중'은 시안 이름 '정밀 진단'
+// 작성 화면 단계 칩(1. 접수 … 7. 완료) — '진단 중'은 시안 이름 '정밀 진단'
 export const REPORT_STEPS: { status: ReportStatus; label: string }[] = [
     { status: 'received', label: '접수' },
     { status: 'diagnosing', label: '정밀 진단' },
@@ -30,6 +32,7 @@ export const REPORT_STEPS: { status: ReportStatus; label: string }[] = [
     { status: 'review', label: '검수' },
     { status: 'sent', label: '발송' },
     { status: 'consulted', label: '상담 연결' },
+    { status: 'done', label: '완료' },
 ];
 
 export type ReportRow = {

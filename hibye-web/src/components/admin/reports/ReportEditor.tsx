@@ -181,7 +181,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
     };
 
     const d = dDay(r.deadline, today);
-    const late = !['sent', 'consulted'].includes(form.status) && d <= 1;
+    const late = !['sent', 'consulted', 'done'].includes(form.status) && d <= 1;
     const deadlineText = `${mmdd(r.deadline)} (${d >= 0 ? `D-${d}` : `D+${-d}`})`;
     const stepIndex = REPORT_STEPS.findIndex(s => s.status === form.status);
     const items = form.draft.items;
@@ -225,7 +225,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
                 {/* 시안: PDF 미리보기 · 고객에게 발송. 저장 안 한 내용이 있으면 저장 버튼이 앞에 나오고 두 버튼은 저장 뒤에(보내는 내용 = 저장된 내용) */}
                 <div className="flex flex-wrap gap-2">
                     {canEdit && dirty && (
-                        <Button variant="secondary" onClick={save} disabled={busy !== ''}>
+                        <Button onClick={save} disabled={busy !== ''}>
                             {busy === 'save' ? '저장 중…' : '저장'}
                         </Button>
                     )}

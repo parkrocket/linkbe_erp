@@ -7,7 +7,7 @@ const { addBusinessDays, kstToday } = require('../utils/businessDays');
 const Report = {};
 
 const DEADLINE_DAYS = 5; // 발송 마감 = 신청일 + 영업일 5일(시안). 나중에 사이트 설정 34-2로
-const STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted'];
+const STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted', 'done']; // done 완료(담당자가 마무리)
 Report.STATUSES = STATUSES;
 
 const LIST_COLUMNS = `r.id, r.code, r.site_url, r.host, r.company, r.name, r.marketing, r.status, r.assignee, r.reviewer,
@@ -57,8 +57,8 @@ Report.list = async ({ status = null, q = '', assignee = null, deadline = null, 
     }
     if (assignee === 'none') conds.push('r.assignee IS NULL');
     else if (assignee) (conds.push('r.assignee = ?'), params.push(assignee));
-    if (deadline === 'overdue') conds.push("r.status NOT IN ('sent', 'consulted') AND r.deadline < CURDATE()");
-    if (deadline === 'soon') conds.push("r.status NOT IN ('sent', 'consulted') AND r.deadline BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY");
+    if (deadline === 'overdue') conds.push("r.status NOT IN ('sent', 'consulted', 'done') AND r.deadline < CURDATE()");
+    if (deadline === 'soon') conds.push("r.status NOT IN ('sent', 'consulted', 'done') AND r.deadline BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY");
     if (days) (conds.push('r.created_at >= NOW() - INTERVAL ? DAY'), params.push(days));
     // 상태 탭 건수는 상태 거름만 빼고 같은 조건
     const base = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
@@ -94,7 +94,7 @@ Report.update = async (id, patch, expectedUpdatedAt = null) => {
 
 // 발송 완료 — 다시 보내면 발송 시각만 새로(상담 연결 상태는 그대로)
 Report.markSent = async id => {
-    await pool.query("UPDATE hp_report SET status = IF(status = 'consulted', 'consulted', 'sent'), sent_at = NOW() WHERE id = ?", [id]);
+    await pool.query("UPDATE hp_report SET status = IF(status IN ('consulted', 'done'), status, 'sent'), sent_at = NOW() WHERE id = ?", [id]);
 };
 
 // 리포트·메일 연락처용 담당자(담당자 연락처 표시일 때) — 이름·이메일(아이디)·휴대폰·직급 이름
@@ -118,7 +118,7 @@ Report.receivedCount = async () => {
 
 // 마감 하루 전 알림 — 그날이 마감인데 아직 안 보낸 리포트
 Report.dueOn = async date => {
-    const [rows] = await pool.query(`SELECT r.id, r.code, r.host, r.assignee, ua.user_name AS assignee_name, ua.cp_id ${FROM} WHERE r.deadline = ? AND r.status NOT IN ('sent', 'consulted') ORDER BY r.id`, [date]);
+    const [rows] = await pool.query(`SELECT r.id, r.code, r.host, r.assignee, ua.user_name AS assignee_name, ua.cp_id ${FROM} WHERE r.deadline = ? AND r.status NOT IN ('sent', 'consulted', 'done') ORDER BY r.id`, [date]);
     return rows;
 };
 
