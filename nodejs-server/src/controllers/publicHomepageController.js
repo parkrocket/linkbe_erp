@@ -202,5 +202,7 @@ exports.createInquiry = handle(async (req, res) => {
     } catch (error) {
         console.error('inquiry slack notice failed:', error.message);
     }
-    res.json({ ok: true });
+    // 접수 번호(시안 12-17 완료 화면) — 못 만들면 번호 없이 성공
+    const code = await Homepage.inquiryCode(inquiryId, kind).catch(() => null);
+    res.json({ ok: true, ...(code && { code }) });
 });

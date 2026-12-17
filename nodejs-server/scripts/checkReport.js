@@ -72,7 +72,7 @@ const form = { site: 'Example.co.kr/path', name: ' 홍길동 ', phone: '010-1234
 
     // ── 공개 신청 ──
     let res = await call(ctrl.create, { body: form });
-    assert.deepStrictEqual([res.code, res.body], [200, { ok: true }]);
+    assert.deepStrictEqual([res.code, res.body], [200, { ok: true, code: 'LB-RPT-20261217-0001' }]);
     assert.strictEqual(created.host, 'example.co.kr');
     assert.strictEqual(created.ip, '1.2.3.4');
     assert.ok(notices.some(n => n.channel === '#hibye-관리' && n.text.includes('LB-RPT-20261217-0001')), 'Slack 알림');

@@ -55,7 +55,7 @@ exports.create = handle(async (req, res) => {
     } catch (error) {
         console.error('report slack notice failed:', error.message);
     }
-    res.json({ ok: true });
+    res.json({ ok: true, code }); // 신청번호(완료 화면에 표시)
     autoDraft(id); // 기다리지 않음(안에서 오류를 모두 잡음)
 });
 

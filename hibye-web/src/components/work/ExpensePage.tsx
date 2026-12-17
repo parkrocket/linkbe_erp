@@ -55,13 +55,13 @@ export function ExpensePage({ canApprove }: { canApprove: boolean }) {
             <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1">
                     <IconButton label="이전 달" onClick={() => setYm(shiftMonth(ym, -1))}>
-                        <ChevronLeft className="size-5" />
+                        <ChevronLeft className="size-4" strokeWidth={2.5} />
                     </IconButton>
-                    <span className="min-w-32 text-center text-xl font-bold tabular-nums">
+                    <span className="px-1 text-xl font-bold tabular-nums">
                         {ym.slice(0, 4)}년 {Number(ym.slice(5))}월
                     </span>
                     <IconButton label="다음 달" onClick={() => setYm(shiftMonth(ym, 1))}>
-                        <ChevronRight className="size-5" />
+                        <ChevronRight className="size-4" strokeWidth={2.5} />
                     </IconButton>
                 </div>
                 <select aria-label="상태" className={SELECT_CLASS} value={status} onChange={e => setStatus(e.target.value as ExpenseStatus | '')}>

@@ -249,6 +249,13 @@ Homepage.createInquiry = async ({ kind, name, phone, company, email, category, c
 };
 
 // 문의 + 첨부를 한 트랜잭션으로 (하나라도 실패하면 둘 다 취소)
+// 접수 번호 — 접수일 + 그날 몇 번째(저장은 안 함, id로 다시 계산). 무료 점검 상담은 LB-CS, 그 밖 문의는 QNA (12-17 완료 화면 시안)
+Homepage.inquiryCode = async (id, kind) => {
+    const [[row]] = await pool.query("SELECT DATE_FORMAT(i.created_at, '%Y%m%d') AS d, (SELECT COUNT(*) FROM hp_inquiry j WHERE j.created_at >= DATE(i.created_at) AND j.id <= i.id) AS n FROM hp_inquiry i WHERE i.id = ?", [id]);
+    if (!row) return null;
+    return `${kind === 'check' ? 'LB-CS' : 'QNA'}-${row.d}-${String(row.n).padStart(4, '0')}`;
+};
+
 Homepage.createInquiryWithFiles = async (inquiry, files) => {
     const conn = await pool.getConnection();
     try {

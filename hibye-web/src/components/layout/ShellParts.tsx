@@ -29,7 +29,7 @@ export function ShellLogo({ dark = true }: { dark?: boolean }) {
             <span className={`text-[22px] font-bold tracking-[-0.04em] ${dark ? 'text-white' : 'text-ink'}`}>
                 Linkbe<span className="text-primary">.</span>
             </span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}>ADMIN</span>
+            <span className={`inline-flex h-[18px] items-center rounded-full px-2 text-[11px] leading-none font-bold ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}>ADMIN</span>
             <span className="sr-only">hibye 홈</span>
         </Link>
     );
@@ -73,7 +73,7 @@ export function Sidebar({ groups, badges, userName, userSub }: SidebarProps) {
                                         }`}
                                     >
                                         {/* 시안: 선택 메뉴는 파란 체크박스(흰 체크), 나머지는 빈 체크박스 */}
-                                        <span aria-hidden className={`grid size-3.5 shrink-0 place-items-center rounded border-[1.5px] border-muted ${active ? 'bg-primary' : ''}`}>
+                                        <span aria-hidden className={`grid size-3.5 shrink-0 place-items-center rounded ${active ? 'bg-primary' : 'border-[1.5px] border-muted'}`}>
                                             {active && <Check className="size-2.5 text-white" strokeWidth={3.5} />}
                                         </span>
                                         <span className="flex-1">{item.label}</span>

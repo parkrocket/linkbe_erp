@@ -79,7 +79,9 @@ const REASON_MAX = 100; // 서버 lk_vacation.reason과 같음
 // 종류 + 달력에서 여러 날 선택 → 안내 상자에서 차감·남는 일수 확인 후 신청 (12-14 시안: 확인 단계를 한 화면에 합침)
 export function ApplyDialog({ open, user, takenDates, onClose, onApplied, target }: Props) {
     const router = useRouter();
-    const [type, setType] = useState<LeaveType>('day');
+    // 남은 일수가 하루치도 안 되는 종류는 고를 수 없게(12-17 — 0일인데 눌러 보고 신청이 막혀 헷갈림). 관리자 대신 신청은 서버가 검사
+    const noBalance = (t: LeaveType) => !target && balanceAfter(user, t, 1)?.enough === false;
+    const [type, setType] = useState<LeaveType>(() => LEAVE_TYPES.find(t => !noBalance(t.type))?.type ?? 'home');
     const [selected, setSelected] = useState<Date[]>([]);
     const [reason, setReason] = useState('');
     const [error, setError] = useState('');
@@ -144,14 +146,19 @@ export function ApplyDialog({ open, user, takenDates, onClose, onApplied, target
                         {LEAVE_TYPES.map(({ type: value, label }) => (
                             <label
                                 key={value}
-                                title={COST_LABEL[value]}
-                                className="cursor-pointer rounded-lg border border-transparent bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors has-checked:border-primary has-checked:bg-primary-soft has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-primary"
+                                title={noBalance(value) ? `남은 ${balanceAfter(user, value, 1)?.label}가 없어요` : COST_LABEL[value]}
+                                className="cursor-pointer rounded-lg has-disabled:cursor-not-allowed has-disabled:opacity-40 border border-transparent bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors has-checked:border-primary has-checked:bg-primary-soft has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-primary"
                             >
-                                <input type="radio" name="type" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
+                                <input type="radio" name="type" value={value} checked={type === value} disabled={noBalance(value)} onChange={() => setType(value)} className="sr-only" />
                                 {label}
                             </label>
                         ))}
                     </div>
+                    {LEAVE_TYPES.some(t => noBalance(t.type)) && (
+                        <p className="mt-2 text-xs text-muted">
+                            남은 일수가 없는 종류는 고를 수 없어요(남은 연차 {balanceAfter(user, 'day', 1)?.before ?? 0}일 · 남은 휴가 {balanceAfter(user, 'vacation', 1)?.before ?? 0}일).
+                        </p>
+                    )}
                 </fieldset>
 
                 <div>
