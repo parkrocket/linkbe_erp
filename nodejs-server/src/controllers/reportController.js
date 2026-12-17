@@ -156,7 +156,7 @@ exports.diagnose = handle(async (req, res) => {
     if (out.error) return fail(res, out.code, out.error);
     const { check, draft } = out;
     const keep = req.body?.keepDraft === true && row.draft_json;
-    const patch = { check, ...(keep ? {} : { draft }), ...(row.status === 'received' || row.status === 'diagnosing' ? { status: 'writing' } : {}) };
+    const patch = { check, ...(keep ? {} : { draft }) };
     await Report.update(id, patch);
     const fresh = await Report.find(id);
     res.json({ check, draft: keep ? parse(fresh.draft_json) : draft, status: fresh.status, updatedAt: fresh.updated_at });
@@ -176,7 +176,7 @@ const autoDraft = async id => {
     }
 };
 
-// 사이드바 배지(접수 건수)
+// 사이드바 배지(처리 중 건수 — 아직 안 보낸 리포트)
 exports.summary = handle(async (req, res) => res.json({ received: await Report.receivedCount() }));
 
 // ── 고객 보기·발송(시안 15-5 'PDF 미리보기'·'고객에게 발송', PDF 시안 Doc_개선안리포트_PDF, 메일 시안 Mail 20) ──

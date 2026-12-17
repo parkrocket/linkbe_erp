@@ -181,7 +181,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
     };
 
     const d = dDay(r.deadline, today);
-    const late = !['sent', 'consulted', 'done'].includes(form.status) && d <= 1;
+    const late = form.status === 'active' && d <= 1;
     const deadlineText = `${mmdd(r.deadline)} (${d >= 0 ? `D-${d}` : `D+${-d}`})`;
     const stepIndex = REPORT_STEPS.findIndex(s => s.status === form.status);
     const items = form.draft.items;

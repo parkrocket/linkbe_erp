@@ -37,6 +37,10 @@ const form = { site: 'Example.co.kr/path', name: ' 홍길동 ', phone: '010-1234
     assert.strictEqual(addBusinessDays('2026-12-21', 5, new Set(['2026-12-25'])), '2026-12-29', '성탄절 건너뜀');
     assert.match(kstToday(), /^\d{4}-\d{2}-\d{2}$/);
 
+    // ── 상태 3단계 — 예전 값은 읽을 때 맞춤 ──
+    assert.deepStrictEqual(Report.STATUSES, ['active', 'sent', 'consulted']);
+    assert.deepStrictEqual(['received', 'writing', 'review', 'done', 'sent', 'consulted'].map(Report.normStatus), ['active', 'active', 'active', 'consulted', 'sent', 'consulted']);
+
     // ── 신청 검증 ──
     const ok = validateReportRequest(form).value;
     assert.deepStrictEqual([ok.siteUrl, ok.host, ok.name, ok.marketing, ok.check], ['https://example.co.kr/path', 'example.co.kr', '홍길동', true, null]);

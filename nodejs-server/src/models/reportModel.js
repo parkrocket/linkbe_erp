@@ -7,8 +7,14 @@ const { addBusinessDays, kstToday } = require('../utils/businessDays');
 const Report = {};
 
 const DEADLINE_DAYS = 5; // 발송 마감 = 신청일 + 영업일 5일(시안). 나중에 사이트 설정 34-2로
-const STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted', 'done']; // done 완료(담당자가 마무리)
+// 상태(사용자 결정 12-17 — 목록 탭과 같은 3단계): active 처리 중 · sent 발송 완료 · consulted 상담 연결
+// 예전 값(received·diagnosing·writing·review = 처리 중, done = 상담 연결)은 DB를 고치지 않고 읽을 때 맞춤(normStatus)
+const STATUSES = ['active', 'sent', 'consulted'];
 Report.STATUSES = STATUSES;
+const LEGACY = { received: 'active', diagnosing: 'active', writing: 'active', review: 'active', done: 'consulted' };
+const normStatus = s => LEGACY[s] ?? s;
+Report.normStatus = normStatus;
+const norm = row => row && { ...row, status: normStatus(row.status) };
 
 const LIST_COLUMNS = `r.id, r.code, r.site_url, r.host, r.company, r.name, r.marketing, r.status, r.assignee, r.reviewer,
     DATE_FORMAT(r.deadline, '%Y-%m-%d') AS deadline, r.sent_at, r.consulted_at, r.created_at,
@@ -30,7 +36,7 @@ Report.create = async ({ siteUrl, host, name, phone, email, marketing, check, ip
         const code = `LB-RPT-${day}-${String(Number(n) + 1 + attempt).padStart(4, '0')}`;
         try {
             const [r] = await pool.query(
-                'INSERT INTO hp_report (code, site_url, host, name, phone, email, marketing, deadline, check_json, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                "INSERT INTO hp_report (code, site_url, host, name, phone, email, marketing, deadline, check_json, ip, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
                 [code, siteUrl, host, name, phone, email, marketing ? 1 : 0, deadline, check ? JSON.stringify(check) : null, ip],
             );
             return { id: r.insertId, code, deadline };
@@ -47,7 +53,7 @@ Report.countRecentByIp = async (ip, minutes) => {
 };
 
 // 목록 탭(사용자 결정 12-17): 전체 · 처리 중(보내기 전, 발송 마감 가까운 순) · 발송 완료(상담 전 — 후속 연락 대상) · 상담 연결
-const GROUPS = { active: ['received', 'diagnosing', 'writing', 'review'], sent: ['sent'], consulted: ['consulted'] };
+const GROUPS = { active: ['active', 'received', 'diagnosing', 'writing', 'review'], sent: ['sent'], consulted: ['consulted', 'done'] };
 Report.GROUPS = GROUPS;
 // 목록 — 탭(group)·검색(사이트·회사명·신청자·신청번호)·담당자(none·번호)·마감(overdue 지남·soon 3일 안)·기간(일)
 const like = q => `%${q.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
@@ -71,12 +77,14 @@ Report.list = async ({ group = null, q = '', assignee = null, deadline = null, d
     const [rows] = await pool.query(`SELECT ${LIST_COLUMNS} ${FROM}${where} ORDER BY ${order} LIMIT ? OFFSET ?`, [...params, ...(only ? [only] : []), size, (page - 1) * size]);
     const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM hp_report r${where}`, [...params, ...(only ? [only] : [])]);
     const [counts] = await pool.query(`SELECT r.status, COUNT(*) AS n FROM hp_report r${base} GROUP BY r.status`, params);
-    return { rows, total: Number(n), byStatus: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])) };
+    const byStatus = {};
+    for (const c of counts) byStatus[normStatus(c.status)] = (byStatus[normStatus(c.status)] ?? 0) + Number(c.n);
+    return { rows: rows.map(norm), total: Number(n), byStatus };
 };
 
 Report.find = async id => {
     const [rows] = await pool.query(`SELECT ${DETAIL_COLUMNS} ${FROM} WHERE r.id = ?`, [id]);
-    return rows[0];
+    return norm(rows[0]);
 };
 
 // 저장 — 화면이 연 때의 updated_at과 다르면(다른 사람이 먼저 저장) 거절(호출부가 409)
@@ -99,7 +107,7 @@ Report.update = async (id, patch, expectedUpdatedAt = null) => {
 
 // 발송 완료 — 다시 보내면 발송 시각만 새로(상담 연결 상태는 그대로)
 Report.markSent = async id => {
-    await pool.query("UPDATE hp_report SET status = IF(status IN ('consulted', 'done'), status, 'sent'), sent_at = NOW() WHERE id = ?", [id]);
+    await pool.query("UPDATE hp_report SET status = IF(status IN ('consulted', 'done'), 'consulted', 'sent'), sent_at = NOW() WHERE id = ?", [id]);
 };
 
 // 리포트·메일 연락처용 담당자(담당자 연락처 표시일 때) — 이름·이메일(아이디)·휴대폰·직급 이름
@@ -112,12 +120,12 @@ Report.contactPerson = async mbNo => {
 // 고객 보기 링크
 Report.findByToken = async token => {
     const [rows] = await pool.query(`SELECT ${DETAIL_COLUMNS} ${FROM} WHERE r.view_token = ?`, [token]);
-    return rows[0] ?? null;
+    return norm(rows[0]) ?? null;
 };
 
-// 사이드바 배지 — 아직 손대지 않은 신청(접수)
+// 사이드바 배지 — 처리 중(아직 안 보낸 리포트, 예전 단계 값 포함)
 Report.receivedCount = async () => {
-    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM hp_report WHERE status = 'received'");
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM hp_report WHERE status IN (?)', [GROUPS.active]);
     return Number(n);
 };
 

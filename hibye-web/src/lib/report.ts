@@ -3,37 +3,22 @@ import type { InquiryCheck } from './homepage';
 import { kstDate, kstTime } from './schedule';
 
 // 개선안 리포트(시안 관리자PC_15-4 목록·15-5 작성) — 서버 reportModel·reportValidation과 같은 칸
-export const REPORT_STATUSES = ['received', 'diagnosing', 'writing', 'review', 'sent', 'consulted', 'done'] as const;
+// 상태(사용자 결정 12-17 — 목록 탭과 같은 3단계, 서버가 예전 단계 값을 이 셋으로 맞춰 줌)
+export const REPORT_STATUSES = ['active', 'sent', 'consulted'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
-    received: '접수',
-    diagnosing: '진단 중',
-    writing: '작성 중',
-    review: '검수',
+    active: '처리 중',
     sent: '발송 완료',
     consulted: '상담 연결',
-    done: '완료',
 };
-// 시안 색: 접수 파랑·진단/작성 주황·발송 초록·상담 회색
+// 처리 중 주황 · 발송 완료 초록 · 상담 연결 파랑
 export const REPORT_STATUS_TONE: Record<ReportStatus, BadgeTone> = {
-    received: 'info',
-    diagnosing: 'pending',
-    writing: 'pending',
-    review: 'pending',
+    active: 'pending',
     sent: 'approved',
-    consulted: 'neutral',
-    done: 'approved',
+    consulted: 'info',
 };
-// 작성 화면 단계 칩(1. 접수 … 7. 완료) — '진단 중'은 시안 이름 '정밀 진단'
-export const REPORT_STEPS: { status: ReportStatus; label: string }[] = [
-    { status: 'received', label: '접수' },
-    { status: 'diagnosing', label: '정밀 진단' },
-    { status: 'writing', label: '작성' },
-    { status: 'review', label: '검수' },
-    { status: 'sent', label: '발송' },
-    { status: 'consulted', label: '상담 연결' },
-    { status: 'done', label: '완료' },
-];
+// 작성 화면 단계 칩(1. 처리 중 → 2. 발송 완료 → 3. 상담 연결)
+export const REPORT_STEPS: { status: ReportStatus; label: string }[] = REPORT_STATUSES.map(s => ({ status: s, label: REPORT_STATUS_LABEL[s] }));
 
 export type ReportRow = {
     id: number;
@@ -100,10 +85,10 @@ export function reportErrorText(reason?: string, kind: 'save' | 'diagnose' = 'sa
     return `${kind === 'diagnose' ? '진단하지 못했어요' : '저장하지 못했어요'}. 잠시 뒤 다시 시도해 주세요.${reason ? ` (${reason})` : ''}`;
 }
 
-// 목록 탭 묶음(사용자 결정 12-17) — 서버 reportModel GROUPS와 같음. '완료'는 전체에서만
+// 목록 탭(사용자 결정 12-17) — 상태 하나가 탭 하나(서버 reportModel GROUPS)
 export type ReportGroup = 'active' | 'sent' | 'consulted';
 export const REPORT_GROUPS: { key: ReportGroup; label: string; statuses: ReportStatus[] }[] = [
-    { key: 'active', label: '처리 중', statuses: ['received', 'diagnosing', 'writing', 'review'] },
+    { key: 'active', label: '처리 중', statuses: ['active'] },
     { key: 'sent', label: '발송 완료', statuses: ['sent'] },
     { key: 'consulted', label: '상담 연결', statuses: ['consulted'] },
 ];
