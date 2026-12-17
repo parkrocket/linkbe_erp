@@ -87,12 +87,15 @@ export const mmddTime = (iso: string) => `${mmdd(iso)} ${kstTime(iso)}`;
 export const maskPhone = (p: string) => p.replace(/^(\d{2,3})-?(\d{3,4})-?(\d{4})$/, '$1-****-$3');
 export const maskEmail = (e: string) => e.replace(/^(.)[^@]*@/, '$1***@');
 
-export function reportErrorText(reason?: string) {
+// kind: 'diagnose'면 진단 실패 문구
+export function reportErrorText(reason?: string, kind: 'save' | 'diagnose' = 'save') {
+    if (reason === 'Not found' && kind === 'diagnose') return '진단 서버가 요청을 받지 않았어요. 개발 담당자에게 알려 주세요.';
     if (reason === 'Report changed') return '다른 사람이 먼저 저장했어요. 새로고침한 뒤 다시 저장해 주세요.';
     if (reason === 'Diagnose unavailable') return '진단 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-    if (reason === 'Diagnose failed' || reason === 'Invalid url' || reason === 'Fetch failed') return '사이트를 불러오지 못했어요. 주소가 열리는지 확인해 주세요.';
+    if (['Diagnose failed', 'Invalid url', 'Fetch failed', 'Unreachable', 'Timeout', 'Blocked', 'Not html'].includes(reason ?? '')) return '사이트를 불러오지 못했어요. 주소가 열리는지 확인해 주세요.';
     if (reason === 'Invalid field') return '입력값을 확인해 주세요.';
     if (reason === 'Report not ready') return "항목별 수정안이 있어야 보낼 수 있어요. '다시 진단'으로 초안을 만들어 주세요.";
     if (reason === 'Mail failed') return '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-    return '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+    // 모르는 사유는 코드도 같이 보여 줌(원인 찾기 쉽게)
+    return `${kind === 'diagnose' ? '진단하지 못했어요' : '저장하지 못했어요'}. 잠시 뒤 다시 시도해 주세요.${reason ? ` (${reason})` : ''}`;
 }

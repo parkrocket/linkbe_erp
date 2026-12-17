@@ -123,7 +123,7 @@ function ReportEditor({ report, today }: { report: ReportDetail; today: string }
             toast(auto ? '진단 결과로 수정안 초안을 채웠어요.' : '다시 진단했어요.');
             router.refresh();
         } catch (e) {
-            setError(reportErrorText(e instanceof ApiError ? e.reason : undefined));
+            setError(reportErrorText(e instanceof ApiError ? e.reason : undefined, 'diagnose'));
         }
         setBusy('');
     };
