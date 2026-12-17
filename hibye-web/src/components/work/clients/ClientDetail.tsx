@@ -373,7 +373,8 @@ export function ClientDetail({ id }: { id: string }) {
                         <p className="mt-4 text-sm text-muted">기록이 없어요.</p>
                     ))}
 
-                <p className="mt-4 rounded-xl bg-pending-bg px-4 py-3 text-[13px] text-pending-fg">&quot;보기&quot;·&quot;복사&quot;를 누르면 누가 언제 봤는지 기록돼요.</p>
+                {/* 시안 문구 — 직원을 비활성으로 바꾸면 requireAuth가 요청마다 상태를 확인해 다음 요청부터 막음 */}
+                <p className="mt-4 rounded-xl bg-pending-bg px-4 py-3 text-[13px] text-pending-fg">&quot;보기&quot;를 누르면 누가 언제 봤는지 기록됩니다. 퇴사자 계정은 즉시 차단돼요.</p>
             </section>
 
             {(dialog === 'new' || (dialog && typeof dialog === 'object')) && (
